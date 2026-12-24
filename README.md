@@ -15,7 +15,7 @@ Cross-border money is decided by the sender: they pick the payout channel, and t
 4. **Open Proof.** The page hashes the quote it shows you in your own browser and compares that hash with the hash inside the transaction that locked the money. They match.
 5. **Open any transaction below in the explorer.** Nothing here asks you to trust the screen.
 
-Live page: _link added after deploy_
+Live page: **https://payoutfirst.pages.dev**
 
 The page is a read-only replay of the recorded testnet run: it signs nothing and holds no keys. The transactions in the table below were produced by the scripts in `scripts/`, and every hash opens in the explorer.
 
