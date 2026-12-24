@@ -77,7 +77,8 @@ a { color: inherit; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
 /* reserved slot for the product mark; keeps the header stable when the mark lands */
-.mark-slot { width: 26px; height: 26px; flex: 0 0 26px; }
+.mark-slot { width: 21px; height: 32px; flex: 0 0 21px; display: block; }
+.mark-slot svg { display: block; width: 100%; height: 100%; }
 
 .brand-name {
   font-family: var(--mono);
@@ -654,7 +655,8 @@ input[type="range"]::-moz-range-thumb {
 @media (max-width: 900px) {
   .topbar { height: 58px; padding: 0 18px; gap: 10px; }
   .brand-name { font-size: 10px; letter-spacing: 0.26em; }
-  .mark-slot { width: 22px; height: 22px; flex: 0 0 22px; }
+  .mark-slot { width: 19px; height: 28px; flex: 0 0 19px; }
+  .brand { gap: 8px; }
   .crumb { display: none; }
   .net-badge { font-size: 8px; letter-spacing: 0.14em; padding: 5px 8px; }
 
