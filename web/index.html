@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PayoutFirst — recipient view</title>
+<meta name="description" content="The recipient chooses how the money arrives and sees the exact amount, before the sender pays." />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-name">PayoutFirst</span>
+    <span class="brand-tag">The recipient chooses. Then the sender pays.</span>
+  </div>
+  <div class="net-badge" id="netBadge">Stellar testnet</div>
+</header>
+
+<main>
+  <section class="hero" id="hero">
+    <div class="hero-intro">
+      <p class="eyebrow">Incoming transfer · 200.00 USDC</p>
+      <h1>The recipient chooses. Then the sender pays.</h1>
+      <p class="lede">
+        You pick how the money arrives and see the exact amount that lands.
+        The quote is locked with the sender's funds, so the price you agree to is the price that pays you.
+      </p>
+    </div>
+
+    <div class="panel" id="panel">
+      <!-- decide -->
+      <div class="screen screen-decide" data-screen="decide">
+        <div class="screen-head">
+          <h2>How do you want to receive it?</h2>
+          <p class="sub">The sender has not paid yet. Your choice sets the price.</p>
+        </div>
+
+        <div class="channels" id="channels" role="radiogroup" aria-label="Receive channel"></div>
+
+        <div class="net" aria-live="polite">
+          <div class="net-label">You receive</div>
+          <div class="net-amount"><span id="netWhole">3,183,798</span><span class="net-dec" id="netDec">.75</span><span class="net-cur" id="netCur">IDR</span></div>
+          <div class="net-meta">
+            <span id="netUsdc">197.50 USDC after fee 2.50</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span id="netRate">rate 16,120.50</span>
+          </div>
+        </div>
+
+        <div class="limits" id="limits"></div>
+
+        <div class="split">
+          <div class="split-head">
+            <h3>Split it, if you want</h3>
+            <label class="switch">
+              <input type="checkbox" id="splitToggle" />
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="switch-label">Two legs</span>
+            </label>
+          </div>
+          <div class="split-body" id="splitBody" hidden>
+            <input type="range" id="splitRange" min="0" max="100" step="5" value="60" aria-label="Share taken as cash pickup" />
+            <div class="legs">
+              <div class="leg">
+                <span class="leg-channel">Cash pickup</span>
+                <span class="leg-amount" id="legA">118.50 USDC</span>
+                <span class="leg-note" id="legANote">60%</span>
+              </div>
+              <div class="leg">
+                <span class="leg-channel">Keep as USDC</span>
+                <span class="leg-amount" id="legB">79.00 USDC</span>
+                <span class="leg-note" id="legBNote">40%</span>
+              </div>
+            </div>
+            <p class="fine">Two claimable balances, created in one transaction.</p>
+          </div>
+        </div>
+
+        <button class="cta" id="agreeBtn">Agree to this quote</button>
+        <p class="fine" id="agreeFine">Agreeing locks the price. The sender cannot change it afterwards.</p>
+      </div>
+
+      <!-- locked -->
+      <div class="screen screen-locked" data-screen="locked" hidden>
+        <div class="state-badge ok">Funds locked</div>
+        <h2>197.50 USDC is waiting for you</h2>
+        <p class="sub">Locked on Stellar testnet with the quote you agreed to. Claim before the quote expires, or the money goes back to the sender.</p>
+        <div class="lockbar" aria-hidden="true"><span></span></div>
+        <dl class="facts" id="lockFacts"></dl>
+        <button class="cta" id="claimBtn">Claim now</button>
+        <button class="ghost" id="toProofFromLock">See the proof</button>
+      </div>
+
+      <!-- claimed -->
+      <div class="screen screen-claimed" data-screen="claimed" hidden>
+        <div class="state-badge ok">Claimed</div>
+        <h2>Money is in your account</h2>
+        <p class="sub" id="claimedSub">197.50 USDC arrived. The fee was paid by a sponsor, not by you.</p>
+        <dl class="facts" id="claimFacts"></dl>
+        <button class="cta" id="toProofBtn">See the proof</button>
+      </div>
+
+      <!-- proof -->
+      <div class="screen screen-proof" data-screen="proof" hidden>
+        <div class="state-badge">Proof</div>
+        <h2>Check the quote yourself</h2>
+        <p class="sub">This page hashes the quote it shows you and compares that hash with the one inside the transaction that locked the money.</p>
+
+        <div class="hash-box">
+          <div class="hash-row">
+            <span class="k">Hash of the quote on this page</span>
+            <code id="hashLocal">computing…</code>
+          </div>
+          <div class="hash-row">
+            <span class="k">Hash inside the lock transaction</span>
+            <code id="hashChain">a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e</code>
+          </div>
+          <div class="hash-verdict" id="hashVerdict">computing…</div>
+        </div>
+
+        <details open>
+          <summary>The exact quote that was hashed</summary>
+          <pre id="quoteJson"></pre>
+        </details>
+
+        <dl class="facts" id="proofFacts"></dl>
+        <div class="links" id="proofLinks"></div>
+        <button class="ghost" id="restartBtn">Start over</button>
+      </div>
+    </div>
+
+    <div class="hero-side">
+      <ol class="rail" id="rail" aria-label="Steps">
+        <li data-step="decide" class="on"><span>1</span>Channel</li>
+        <li data-step="decide"><span>2</span>Net</li>
+        <li data-step="agree"><span>3</span>Agree</li>
+        <li data-step="locked"><span>4</span>Locked</li>
+        <li data-step="claimed"><span>5</span>Claim</li>
+        <li data-step="proof"><span>6</span>Proof</li>
+      </ol>
+
+      <div class="sender-note">
+        <div class="sender-note-row">
+          <span class="k">Sender set</span>
+          <span class="v">max fee 3.00 USDC</span>
+        </div>
+        <div class="sender-note-row">
+          <span class="k">You set</span>
+          <span class="v">minimum 3,000,000 IDR</span>
+        </div>
+        <div class="sender-note-row">
+          <span class="k">Quote expires</span>
+          <span class="v" id="countdown">in 6h 00m</span>
+        </div>
+      </div>
+
+      <div class="transfer-card">
+        <div class="tc-head">This transfer</div>
+        <div class="tc-row"><span class="k">From</span><span class="v">sender · GAL2JM…UPZJ</span></div>
+        <div class="tc-row"><span class="k">Sent</span><span class="v">200.00 USDC</span></div>
+        <div class="tc-row"><span class="k">Channel</span><span class="v" id="tcChannel">bank transfer</span></div>
+        <div class="tc-row"><span class="k">Quote hash</span><span class="v mono">a8f8d498…88ceb61e</span></div>
+      </div>
+
+      <ul class="explain">
+        <li><b>The sender locks the money</b> with your quote hash inside the transaction.</li>
+        <li><b>You claim inside the window.</b> The price cannot move, because the hash is fixed.</li>
+        <li><b>If you miss it,</b> the money goes back to the sender, not to a middleman.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rules">
+    <h2>Three rules that keep the deal honest</h2>
+    <div class="rule-cards">
+      <article class="rule-card">
+        <span class="rule-tag">Sender</span>
+        <h3>Fee cap</h3>
+        <p>The sender sets the most they will pay in fees. A channel above the cap cannot be locked.</p>
+      </article>
+      <article class="rule-card">
+        <span class="rule-tag">Recipient</span>
+        <h3>Net floor</h3>
+        <p>You set the least you will accept. If the rate drops under your floor, the app shows the gap and refuses to lock.</p>
+      </article>
+      <article class="rule-card">
+        <span class="rule-tag">Both</span>
+        <h3>Expiry and refund</h3>
+        <p>The quote has a deadline. Before it, only you can claim. After it, only the sender can take the money back.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="proofstrip">
+    <h2>Three transactions anyone can open</h2>
+    <div class="cards" id="txCards"></div>
+    <p class="fine">
+      The asset is a self-issued test token shaped like USDC, not real USDC, and the rates are simulated.
+      No anchor integration is claimed.
+    </p>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

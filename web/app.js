@@ -1,0 +1,338 @@
+/* Recipient view — static demo of the PayoutFirst flow.
+   All values come from the Stellar testnet run recorded in evidence.json.
+   No build step, no framework, no network calls. */
+
+const SENDER_MAX_FEE = 3.0;        // USDC, set by the sender
+const RECIPIENT_MIN_IDR = 3000000; // IDR, set by the recipient
+const RECIPIENT_MIN_USDC = 195.0;  // floor when the recipient keeps USDC
+
+const CHANNELS = [
+  { id: "bank_transfer", name: "Bank transfer", note: "1-2 business days", fee: 2.5, rate: 16120.5, ccy: "IDR", onchain: true },
+  { id: "ewallet", name: "E-wallet", note: "usually minutes", fee: 1.8, rate: 15980.0, ccy: "IDR" },
+  { id: "cash_pickup", name: "Cash pickup", note: "agent, same day", fee: 4.5, rate: 16040.0, ccy: "IDR" },
+  { id: "keep_usdc", name: "Keep as USDC", note: "stays on chain", fee: 0.5, rate: 1, ccy: "USDC" },
+];
+
+/* The exact quote object that was hashed and put into the lock transaction. */
+const REAL_QUOTE = {
+  asset: "USDC:GBSW2SWUGNVNT3OLCBQC4NPHCPT2R55D5FMTZMQ2PNKKSN2QCE5IX433",
+  channel: "bank_transfer",
+  channel_label: "Bank transfer, 1-2 business days",
+  expires_at: "2026-12-25T00:00:41Z",
+  fee_percent: "1.25",
+  fee_usdc: "2.50",
+  gross_usdc: "200.00",
+  label: "sandbox quote: rate and fee are simulated, not an anchor integration",
+  net_idr: "3183798.75",
+  net_usdc: "197.50",
+  quote_ttl_hours: 6,
+  rate_idr_per_usdc: "16120.50",
+  recipient: "GAJPTLOERWRFWCQVM2KG4I2V5BTR2OUGA644TXOJWXDFJZHRENKMSRS2",
+  recipient_min_net_idr: "3000000.00",
+  sender: "GAL2JMRMCWY2OAGEMILCJVRXHGPXCE7W5MLAEWXTEIKNH772XQGZUPZJ",
+  sender_max_fee_usdc: "3.00",
+};
+
+const REAL_HASH = "a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e";
+const BALANCE_ID = "00000000a8cf0f6da4b94e096bee1e5ab1346ed6773c5b6a6ad5178cc6a186cc1c346814";
+
+const TXS = [
+  { title: "Lock 197.50 USDC with the quote hash", hash: "50fbc3a092bdd911d93713a56927988f9eb2e5c826c4c17f4ec06b7d46bad306" },
+  { title: "Recipient claims inside the window", hash: "4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e" },
+  { title: "Sender reclaims after the deadline", hash: "dc7d5fdfcb9c02f00d92412cdd3e2d22b705895d1dc0270953efc85a0f99af30" },
+];
+
+/* ------------------------------------------------------------- sha256 */
+
+const K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const bitLen = bytes.length * 8;
+  const withPad = new Uint8Array((((bytes.length + 9) >> 6) + 1) << 6);
+  withPad.set(bytes);
+  withPad[bytes.length] = 0x80;
+  const view = new DataView(withPad.buffer);
+  view.setUint32(withPad.length - 4, bitLen >>> 0, false);
+  view.setUint32(withPad.length - 8, Math.floor(bitLen / 4294967296), false);
+
+  let h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const w = new Uint32Array(64);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+  for (let off = 0; off < withPad.length; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (hh + S1 + ch + K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      hh = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h = [(h[0] + a) >>> 0, (h[1] + b) >>> 0, (h[2] + c) >>> 0, (h[3] + d) >>> 0,
+         (h[4] + e) >>> 0, (h[5] + f) >>> 0, (h[6] + g) >>> 0, (h[7] + hh) >>> 0];
+  }
+  return h.map((x) => x.toString(16).padStart(8, "0")).join("");
+}
+
+/* --------------------------------------------------------- canonical */
+
+function canonical(value) {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (typeof value === "object") {
+    return "{" + Object.keys(value).sort()
+      .map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+/* ------------------------------------------------------------- helpers */
+
+const fmt = (n, digits = 2) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+function quoteFor(ch) {
+  const netUsdc = 200 - ch.fee;
+  const netIdr = ch.ccy === "IDR" ? netUsdc * ch.rate : netUsdc;
+  const feeOk = ch.fee <= SENDER_MAX_FEE;
+  const netOk = ch.ccy === "IDR" ? netIdr >= RECIPIENT_MIN_IDR : netUsdc >= RECIPIENT_MIN_USDC;
+  return { ch, netUsdc, netIdr, feeOk, netOk, allowed: feeOk && netOk };
+}
+
+function animateNumber(el, from, to, digits, duration = 420) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.textContent = fmt(to, digits);
+    return;
+  }
+  const start = performance.now();
+  const step = (t) => {
+    const p = Math.min(1, (t - start) / duration);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(from + (to - from) * eased, digits);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------------------------------------------------------------- state */
+
+const state = { screen: "decide", channel: "bank_transfer", split: 60, splitOn: false, shownNet: 200 - 2.5 };
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+function setScreen(name) {
+  state.screen = name;
+  $$(".screen").forEach((s) => { s.hidden = s.dataset.screen !== name; });
+  const order = ["decide", "decide", "agree", "locked", "claimed", "proof"];
+  const current = { decide: 0, locked: 3, claimed: 4, proof: 5 }[name];
+  $$("#rail li").forEach((li, i) => {
+    li.classList.toggle("on", i === current);
+    li.classList.toggle("done", i < current);
+  });
+  if (name === "proof") renderProof();
+  if (name !== "decide") {
+    const panel = document.querySelector(".panel");
+    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+/* -------------------------------------------------------------- render */
+
+function renderChannels() {
+  const box = $("#channels");
+  box.innerHTML = "";
+  CHANNELS.forEach((ch) => {
+    const q = quoteFor(ch);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "channel";
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", String(ch.id === state.channel));
+    btn.dataset.blocked = String(!q.allowed);
+    btn.dataset.id = ch.id;
+    btn.innerHTML = `
+      <span class="c-name">${ch.name}</span>
+      <span class="c-net">${q.allowed
+        ? (ch.ccy === "IDR" ? fmt(q.netIdr, 0) + " IDR" : fmt(q.netUsdc) + " USDC")
+        : "blocked by your limits"}</span>
+      ${q.allowed ? `<span class="c-net">${ch.note}</span>` : `<span class="c-flag">fee ${fmt(ch.fee)} USDC</span>`}
+    `;
+    btn.addEventListener("click", () => {
+      state.channel = ch.id;
+      renderChannels();
+      renderNet(true);
+    });
+    box.appendChild(btn);
+  });
+}
+
+function renderNet(animated) {
+  const q = quoteFor(CHANNELS.find((c) => c.id === state.channel));
+  const target = q.ch.ccy === "IDR" ? q.netIdr : q.netUsdc;
+  const digits = 2;
+  const whole = Math.floor(target);
+  $("#netWhole").textContent = fmt(whole, 0);
+  $("#netDec").textContent = (target - whole).toFixed(digits).slice(1);
+  $("#netCur").textContent = q.ch.ccy;
+
+  if (animated) {
+    const amount = $(".net-amount");
+    amount.classList.remove("flash");
+    void amount.offsetWidth;
+    amount.classList.add("flash");
+  }
+
+  $("#netUsdc").textContent = `${fmt(q.netUsdc)} USDC after fee ${fmt(q.ch.fee)}`;
+  $("#netRate").textContent = q.ch.ccy === "IDR" ? `rate ${fmt(q.ch.rate)}` : "no conversion";
+  const tc = $("#tcChannel");
+  if (tc) tc.textContent = q.ch.name.toLowerCase();
+
+  const limits = $("#limits");
+  limits.innerHTML = `
+    <div class="limit ${q.feeOk ? "" : "fail"}">
+      <span class="pill">${q.feeOk ? "within" : "over"}</span>
+      Sender cap: fee at most ${fmt(SENDER_MAX_FEE)} USDC${q.feeOk ? "" : `, this one is ${fmt(q.ch.fee - SENDER_MAX_FEE)} over`}
+    </div>
+    <div class="limit ${q.netOk ? "" : "fail"}">
+      <span class="pill">${q.netOk ? "meets" : "short"}</span>
+      Your floor: ${q.ch.ccy === "IDR" ? fmt(RECIPIENT_MIN_IDR, 0) + " IDR" : fmt(RECIPIENT_MIN_USDC) + " USDC"}${q.netOk ? "" : `, short by ${q.ch.ccy === "IDR" ? fmt(RECIPIENT_MIN_IDR - q.netIdr, 0) + " IDR" : fmt(RECIPIENT_MIN_USDC - q.netUsdc) + " USDC"}`}
+    </div>
+  `;
+
+  const cta = $("#agreeBtn");
+  cta.disabled = !q.allowed;
+  cta.textContent = q.allowed ? "Agree to this quote" : "This channel breaks a limit";
+  $("#agreeFine").textContent = q.allowed
+    ? "Agreeing locks the price. The sender cannot change it afterwards."
+    : "Pick another channel, or ask the sender to raise the fee cap.";
+
+  state.shownNet = target;
+  renderSplit(q);
+}
+
+function renderSplit(q) {
+  const on = state.splitOn;
+  $("#splitBody").hidden = !on;
+  if (!on) return;
+  const a = q.netUsdc * (state.split / 100);
+  const b = q.netUsdc - a;
+  $("#legA").textContent = `${fmt(a)} USDC`;
+  $("#legB").textContent = `${fmt(b)} USDC`;
+  $("#legANote").textContent = `${state.split}% of ${fmt(q.netUsdc)}`;
+  $("#legBNote").textContent = `${100 - state.split}% of ${fmt(q.netUsdc)}`;
+}
+
+function renderLockFacts() {
+  const dl = $("#lockFacts");
+  dl.innerHTML = `
+    <div><dt>Amount</dt><dd>197.50 USDC</dd></div>
+    <div><dt>Channel</dt><dd>bank transfer</dd></div>
+    <div><dt>Quote hash</dt><dd>${REAL_HASH}</dd></div>
+    <div><dt>Balance id</dt><dd>${BALANCE_ID}</dd></div>
+    <div><dt>Expires</dt><dd>${REAL_QUOTE.expires_at}</dd></div>
+  `;
+}
+
+function renderClaimFacts() {
+  $("#claimFacts").innerHTML = `
+    <div><dt>Received</dt><dd>197.50 USDC</dd></div>
+    <div><dt>Fee you paid</dt><dd>0.00 (sponsored)</dd></div>
+    <div><dt>Claim tx</dt><dd>${TXS[1].hash}</dd></div>
+  `;
+}
+
+function renderProof() {
+  const text = canonical(REAL_QUOTE);
+  const local = sha256Hex(text);
+  $("#quoteJson").textContent = JSON.stringify(REAL_QUOTE, null, 2);
+  $("#hashLocal").textContent = local;
+  const verdict = $("#hashVerdict");
+  if (local === REAL_HASH) {
+    verdict.textContent = "Match. The quote on this page is the quote that locked the money.";
+    verdict.className = "hash-verdict ok";
+  } else {
+    verdict.textContent = "No match. Do not trust this page.";
+    verdict.className = "hash-verdict bad";
+  }
+  $("#proofFacts").innerHTML = `
+    <div><dt>Balance id</dt><dd>${BALANCE_ID}</dd></div>
+    <div><dt>Net</dt><dd>197.50 USDC at 16,120.50 IDR/USDC</dd></div>
+    <div><dt>Window</dt><dd>recipient until ${REAL_QUOTE.expires_at}, sender after</dd></div>
+    <div><dt>Canonical form</dt><dd>${text.length} characters, keys sorted, no spaces</dd></div>
+  `;
+  $("#proofLinks").innerHTML = TXS.map((t) => `
+    <a href="https://stellar.expert/explorer/testnet/tx/${t.hash}" target="_blank" rel="noreferrer">
+      <span>${t.title}</span><span class="arrow">open</span>
+    </a>`).join("");
+}
+
+function renderTxCards() {
+  $("#txCards").innerHTML = TXS.map((t) => `
+    <article class="card">
+      <div class="c-title">${t.title}</div>
+      <div class="c-hash">${t.hash.slice(0, 26)}…</div>
+      <a href="https://stellar.expert/explorer/testnet/tx/${t.hash}" target="_blank" rel="noreferrer">stellar.expert</a>
+    </article>`).join("");
+}
+
+/* --------------------------------------------------------- countdown */
+
+function tick() {
+  const left = new Date(REAL_QUOTE.expires_at).getTime() - Date.now();
+  const el = $("#countdown");
+  if (left <= 0) { el.textContent = "expired"; return; }
+  const h = Math.floor(left / 3600000);
+  const m = Math.floor((left % 3600000) / 60000);
+  el.textContent = `in ${h}h ${String(m).padStart(2, "0")}m`;
+}
+
+/* ------------------------------------------------------------- wiring */
+
+function init() {
+  renderChannels();
+  renderNet(false);
+  renderLockFacts();
+  renderClaimFacts();
+  renderTxCards();
+  tick();
+  setInterval(tick, 30000);
+
+  $("#agreeBtn").addEventListener("click", () => setScreen("locked"));
+  $("#claimBtn").addEventListener("click", () => setScreen("claimed"));
+  $("#toProofBtn").addEventListener("click", () => setScreen("proof"));
+  $("#toProofFromLock").addEventListener("click", () => setScreen("proof"));
+  $("#restartBtn").addEventListener("click", () => setScreen("decide"));
+
+  $("#splitToggle").addEventListener("change", (e) => {
+    state.splitOn = e.target.checked;
+    renderNet(false);
+  });
+  $("#splitRange").addEventListener("input", (e) => {
+    state.split = Number(e.target.value);
+    renderSplit(quoteFor(CHANNELS.find((c) => c.id === state.channel)));
+  });
+
+  const wanted = new URLSearchParams(location.search).get("screen");
+  if (wanted && ["decide", "locked", "claimed", "proof"].includes(wanted)) setScreen(wanted);
+}
+
+document.addEventListener("DOMContentLoaded", init);
