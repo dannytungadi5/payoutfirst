@@ -1,0 +1,78 @@
+{
+  "note": "Two separate payments so the page can show both endings. IDs are pseudonyms derived from the balance id; the full ids are in the explorer links.",
+  "network": "Stellar testnet",
+  "asset": "USDC (self-issued test token, not real USDC)",
+  "authoritative_clock": "Stellar ledger close time",
+  "payments": [
+    {
+      "id": "PF-7D97B743B3",
+      "case": "A: claimed before the deadline",
+      "channel": "bank_transfer",
+      "locked_amount": "197.50",
+      "quote_net_usdc": "197.50",
+      "quote_hash": "a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e",
+      "state_before": {
+        "locked": "197.50",
+        "recipient_usdc": "0.00",
+        "status": "LOCKED"
+      },
+      "state_after": {
+        "locked": "0.00",
+        "recipient_usdc": "197.50",
+        "status": "CLAIMED"
+      },
+      "txs": {
+        "lock": "50fbc3a092bdd911d93713a56927988f9eb2e5c826c4c17f4ec06b7d46bad306",
+        "claim": "4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e"
+      },
+      "explorer": {
+        "balance": "https://stellar.expert/explorer/testnet/claimable-balance/00000000a8cf0f6da4b94e096bee1e5ab1346ed6773c5b6a6ad5178cc6a186cc1c346814",
+        "lock_tx": "https://stellar.expert/explorer/testnet/tx/50fbc3a092bdd911d93713a56927988f9eb2e5c826c4c17f4ec06b7d46bad306",
+        "claim_tx": "https://stellar.expert/explorer/testnet/tx/4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e"
+      }
+    },
+    {
+      "id": "PF-B5370D1CE5",
+      "case": "B: never claimed, reclaimed by the sender after the deadline",
+      "channel": "bank_transfer",
+      "locked_amount": "75.00",
+      "deadline_utc": "2026-12-24T18:00:19Z",
+      "state_before": {
+        "locked": "75.00",
+        "recipient_usdc": "200.00",
+        "sender_usdc": "725.00",
+        "status": "LOCKED"
+      },
+      "state_after": {
+        "locked": "0.00",
+        "recipient_usdc": "200.00",
+        "sender_usdc": "800.00",
+        "status": "RECLAIMED"
+      },
+      "rejections": [
+        {
+          "attempt": "sender reclaim before the deadline",
+          "result": "op_cannot_claim"
+        },
+        {
+          "attempt": "recipient claim after the deadline",
+          "result": "op_cannot_claim"
+        }
+      ],
+      "txs": {
+        "lock": "3665bf88847709f9d32da366fcedaad7c6b4edd94ed1a29a088c516b6f21faa9",
+        "reclaim": "dc7d5fdfcb9c02f00d92412cdd3e2d22b705895d1dc0270953efc85a0f99af30"
+      },
+      "explorer": {
+        "balance": "https://stellar.expert/explorer/testnet/claimable-balance/00000000cea576ad80204574416cd3edfb4469781ce584559c1ed3d46842d5e5e557fd7e",
+        "lock_tx": "https://stellar.expert/explorer/testnet/tx/3665bf88847709f9d32da366fcedaad7c6b4edd94ed1a29a088c516b6f21faa9",
+        "reclaim_tx": "https://stellar.expert/explorer/testnet/tx/dc7d5fdfcb9c02f00d92412cdd3e2d22b705895d1dc0270953efc85a0f99af30"
+      }
+    }
+  ],
+  "offchain": {
+    "label": "SIMULATION",
+    "what": "The bank and cash payout legs are simulated. Nothing left the Stellar ledger, no bank or e-wallet was credited.",
+    "why": "An explorer proves an action on the ledger, not a real credit at a bank or e-wallet."
+  }
+}
