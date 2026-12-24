@@ -581,7 +581,7 @@ input[type="range"]::-moz-range-thumb {
 .rule-card h3 { margin: 8px 0 10px; font-family: var(--display); font-size: 22px; font-weight: 400; text-transform: uppercase; }
 .rule-card p { margin: 0; font-size: 11px; line-height: 1.95; color: var(--muted); }
 
-.payments { padding: 0 56px 72px; }
+.payments { padding: 64px 56px 72px; }
 
 .pay-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 26px; }
 .payments h2 { margin: 0; font-family: var(--display); font-size: 30px; font-weight: 400; letter-spacing: 0.01em; text-transform: uppercase; }
@@ -736,7 +736,7 @@ input[type="range"]::-moz-range-thumb {
   .facts div:last-child:nth-child(odd) { grid-column: auto; }
   .col-side .facts { margin-top: 4px; }
   .proof-grid { grid-template-columns: 1fr; gap: 26px; }
-  .payments { padding: 0 20px 56px; }
+  .payments { padding: 40px 20px 56px; }
   .pay-grid { grid-template-columns: 1fr; }
   .pay-head-row { flex-direction: column; align-items: flex-start; gap: 6px; }
   .pay-case { text-align: left; }

@@ -215,12 +215,13 @@ function paintFlow() {
 function fitAmount() {
   const box = $(".screen-decide .net-amount");
   if (!box) return;
-  const avail = box.parentElement.clientWidth;
+  const narrow = window.matchMedia("(max-width: 900px)").matches;
+  const avail = box.parentElement.clientWidth - (narrow ? 16 : 0);
   if (!avail) return;
   box.style.fontSize = "150px";
   const natural = box.scrollWidth;
   if (!natural) return;
-  const cap = window.matchMedia("(max-width: 900px)").matches ? 110 : 210;
+  const cap = narrow ? 110 : 210;
   let size = Math.floor(150 * (avail / natural) * 0.97);
   size = Math.max(34, Math.min(cap, size));
   box.style.fontSize = size + "px";
