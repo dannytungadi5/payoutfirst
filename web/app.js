@@ -396,12 +396,82 @@ function renderProof() {
     </a>`).join("");
 }
 
-function renderTxCards() {
-  $("#txCards").innerHTML = TXS.map((t) => `
-    <article class="card">
-      <div class="c-title">${t.title}</div>
-      <div class="c-hash">${t.hash.slice(0, 26)}…</div>
-      <a href="https://stellar.expert/explorer/testnet/tx/${t.hash}" target="_blank" rel="noreferrer">stellar.expert</a>
+/* --------------------------------------------------- payment evidence */
+
+const PAYMENTS = [
+  {
+    id: "PF-7D97B743B3",
+    caseLabel: "A · claimed before the deadline",
+    channel: "bank transfer",
+    locked: "197.50",
+    deadline: "",
+    before: { locked: "197.50", recipient: "0.00", status: "LOCKED" },
+    after: { locked: "0.00", recipient: "197.50", status: "CLAIMED" },
+    rejections: [],
+    note: "Claimed inside the window. Once the recipient claims, the sender's reclaim path closes.",
+    claimLabel: "Claim tx",
+    links: {
+      balance: "https://stellar.expert/explorer/testnet/claimable-balance/00000000a8cf0f6da4b94e096bee1e5ab1346ed6773c5b6a6ad5178cc6a186cc1c346814",
+      lock: "https://stellar.expert/explorer/testnet/tx/50fbc3a092bdd911d93713a56927988f9eb2e5c826c4c17f4ec06b7d46bad306",
+      claim: "https://stellar.expert/explorer/testnet/tx/4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e",
+    },
+  },
+  {
+    id: "PF-B5370D1CE5",
+    caseLabel: "B · never claimed, sender took it back",
+    channel: "bank transfer",
+    locked: "75.00",
+    deadline: "2026-12-24T18:00:19Z",
+    before: { locked: "75.00", recipient: "200.00", sender: "725.00", status: "LOCKED" },
+    after: { locked: "0.00", recipient: "200.00", sender: "800.00", status: "RECLAIMED" },
+    note: "",
+    rejections: [
+      ["Sender reclaim before the deadline", "op_cannot_claim"],
+      ["Recipient claim after the deadline", "op_cannot_claim"],
+    ],
+    claimLabel: "Reclaim tx",
+    links: {
+      balance: "https://stellar.expert/explorer/testnet/claimable-balance/00000000cea576ad80204574416cd3edfb4469781ce584559c1ed3d46842d5e5e557fd7e",
+      lock: "https://stellar.expert/explorer/testnet/tx/3665bf88847709f9d32da366fcedaad7c6b4edd94ed1a29a088c516b6f21faa9",
+      claim: "https://stellar.expert/explorer/testnet/tx/dc7d5fdfcb9c02f00d92412cdd3e2d22b705895d1dc0270953efc85a0f99af30",
+    },
+  },
+];
+
+function payRows(s) {
+  const cls = s.status === "CLAIMED" ? " class=\"st-ok\"" : s.status === "LOCKED" ? " class=\"st-lock\"" : "";
+  return `
+    <div><dt>Locked</dt><dd>${s.locked}</dd></div>
+    <div><dt>Recipient</dt><dd>${s.recipient}</dd></div>
+    ${s.sender ? `<div><dt>Sender</dt><dd>${s.sender}</dd></div>` : ""}
+    <div><dt>Status</dt><dd${cls}>${s.status}</dd></div>`;
+}
+
+function renderPayments() {
+  const box = $("#payCards");
+  if (!box) return;
+  box.innerHTML = PAYMENTS.map((p) => `
+    <article class="pay-card">
+      <div class="pay-head-row">
+        <span class="pay-id">${p.id}</span>
+        <span class="pay-case">${p.caseLabel}</span>
+      </div>
+      <div class="pay-amount"><b>${p.locked}</b><span class="pay-unit">USDC locked · ${p.channel}</span></div>
+      ${p.deadline ? `<p class="pay-deadline">Deadline ${p.deadline} · missed</p>` : ""}
+      <div class="pay-states">
+        <div class="pay-state"><span class="ps-label">Before</span><dl>${payRows(p.before)}</dl></div>
+        <div class="pay-arrow" aria-hidden="true">→</div>
+        <div class="pay-state"><span class="ps-label">After</span><dl>${payRows(p.after)}</dl></div>
+      </div>
+      ${p.note ? `<p class="pay-note-body">${p.note}</p>` : ""}
+      ${p.rejections.length ? `<div class="pay-rej">${p.rejections.map((r) => `
+        <div class="rj"><span>${r[0]}</span><code>${r[1]}</code></div>`).join("")}
+        <p class="rj-note">Both refused by the ledger, not by this page.</p></div>` : ""}
+      <div class="pay-links">
+        <a href="${p.links.balance}" target="_blank" rel="noreferrer">Balance</a>
+        <a href="${p.links.lock}" target="_blank" rel="noreferrer">Lock tx</a>
+        <a href="${p.links.claim}" target="_blank" rel="noreferrer">${p.claimLabel}</a>
+      </div>
     </article>`).join("");
 }
 
@@ -424,7 +494,7 @@ function init() {
   renderNet(false);
   renderLockFacts();
   renderClaimFacts();
-  renderTxCards();
+  renderPayments();
   tick();
   setInterval(tick, 30000);
 

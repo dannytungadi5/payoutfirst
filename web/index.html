@@ -184,14 +184,31 @@
     </div>
   </section>
 
-  <section class="proofstrip">
-    <h2>Three transactions anyone can open</h2>
-    <div class="cards" id="txCards"></div>
+  <section class="payments">
+    <div class="pay-head">
+      <h2>Two payments, two endings</h2>
+      <p class="pay-note">
+        Same rule, both sides of the deadline. The IDs are pseudonyms; the full ids are in the explorer links.
+        Every time below is Stellar ledger close time.
+      </p>
+    </div>
+    <div class="pay-grid" id="payCards"></div>
+    <div class="offchain">
+      <span class="sim-tag">Simulation</span>
+      <div>
+        <p class="off-strong">The bank and cash payout legs are simulated.</p>
+        <p class="off-body">
+          Nothing left the Stellar ledger and no bank or e-wallet was credited. An explorer proves an action on
+          the ledger, not a credit at a bank.
+        </p>
+      </div>
+    </div>
     <p class="fine">
       The asset is a self-issued test token shaped like USDC, not real USDC, and the rates are simulated.
       No anchor integration is claimed.
     </p>
   </section>
+
 </main>
 
 <script src="app.js"></script>
