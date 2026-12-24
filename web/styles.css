@@ -646,9 +646,12 @@ input[type="range"]::-moz-range-thumb {
 /* ------------------------------------------------------------- responsive */
 
 @media (max-width: 1180px) {
+  .rail { display: none; }
+}
+
+@media (max-width: 640px) {
   .hero-body { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .flow-col { min-height: 360px; }
-  .rail { display: none; }
   .net-amount { font-size: 130px; }
 }
 
@@ -762,4 +765,59 @@ input[type="range"]::-moz-range-thumb {
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+}
+
+/* tablets and phones in desktop mode: keep the route list beside the number,
+   so the top right of the hero is never an empty field */
+@media (min-width: 641px) and (max-width: 1179px) {
+  .hero-body {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 0.72fr);
+    gap: 30px;
+    align-items: start;
+  }
+
+  .flow-col { min-height: 0; padding-top: 8px; }
+  .lines { display: none; }
+
+  .terminals {
+    position: relative;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+  }
+
+  .terminals::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 1px;
+    background: var(--dim);
+  }
+
+  .terminal { border-left: 0; padding: 12px 0 12px 22px; }
+
+  .terminal::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: 22px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: 1px solid #45454c;
+  }
+
+  .terminal[aria-checked="true"] { border-left: 0; box-shadow: inset 3px 0 0 var(--acid); }
+  .terminal[aria-checked="true"]::before { background: var(--acid); border-color: var(--acid); box-shadow: 0 0 12px rgba(204, 255, 0, 0.6); }
+  .terminal .t-name { font-size: 12px; }
+  .terminal[aria-checked="true"] .t-net { font-size: 17px; }
+  .hero-foot { margin-top: 24px; }
 }
