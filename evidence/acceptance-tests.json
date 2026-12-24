@@ -1,0 +1,115 @@
+{
+  "1_one_claim_per_payment": {
+    "balance_id": "00000000e03b559d720f723610c643f23e88435ec5ccb9ab6a0bcbf537344c62f30f86de",
+    "lock_tx": "9ea98ac18bd39f53eefc04d39be486bd8684c6aa6869713bc1b71e88911424c5",
+    "first_claim": {
+      "outcome": "ACCEPTED",
+      "tx": "989f06085dc530649ea8f60b3271268dcb570dd38450a422598b6b713b0cdb6e"
+    },
+    "second_claim": {
+      "outcome": "REJECTED",
+      "error_class": "BadRequestError",
+      "result_codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_does_not_exist"
+        ]
+      }
+    },
+    "recipient_before": "709.5000000",
+    "after_first": "809.5000000",
+    "after_second": "809.5000000",
+    "paid_exactly_once": true
+  },
+  "2_only_recipient": {
+    "balance_id": "000000007082e52c22d4a9b87282439282573b3d2a4430eee1dac4ef76c3e1d0fe4107a9",
+    "lock_tx": "6ce6d17140a21c951d5fa5dbbe80c5211db2f7bed92a0e2eb753f394d68e38ad",
+    "third_party_claim": {
+      "outcome": "REJECTED",
+      "error_class": "BadRequestError",
+      "result_codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_cannot_claim"
+        ]
+      }
+    },
+    "still_locked_after_third_party": "100.0000000",
+    "recipient_claim": {
+      "outcome": "ACCEPTED",
+      "tx": "9db6cd84ea9d6bdfa2aa0887de47cbbf8ba7e7a961edd35bb1cf5972c5149da4"
+    }
+  },
+  "5_split_matches_locked": {
+    "locked": "000000004d9784b249fab2a1fe8b3cb281a0adc530c409758a00aae78ea4b157b9fb5db9",
+    "lock_tx": "ce89f2deb8e612751ffc2773826498bde66bcc749286ea5a770f3758fa12da07",
+    "legs": {
+      "95.0000000": "00000000c4373f47e08d81eb8402bc18b846dc1492cafdcc43b6fb431fe3764421276e40",
+      "5.0000000": "000000009495b6178a34ae65d1c6626168caba79e0b3884c3d4ed416f193b0010503abeb"
+    },
+    "split_tx": "38443b978b25cdf5a5610e7fc9d35b97e9b3f0b8419b5e7b3d58f4d61f36e2a8",
+    "claim_tx": "ada0dd6d4fea1a55c67585db6e0be2b130d7f78c6f80bd9f3a1d3b68552ee88d",
+    "recipient_before": "909.5000000",
+    "recipient_after": "1009.5000000",
+    "paid_100": true,
+    "legs_gone": true
+  },
+  "3_6_7_reclaim_and_deadline": {
+    "balance_id": "00000000c4b8315cea7fa477ddd2ba97935d153be60c8c244740189a4ae92ec08535e913",
+    "lock_tx": "5dc0935b4462fcaa665424ec55e80cb489aa7a4d1550de65f6f21c74aea70475",
+    "deadline_utc": "2026-12-24T18:21:24Z",
+    "sender_reclaim_before_T": {
+      "outcome": "REJECTED",
+      "error_class": "BadRequestError",
+      "result_codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_cannot_claim"
+        ]
+      }
+    },
+    "third_party_reclaim_before_T": {
+      "outcome": "REJECTED",
+      "error_class": "BadRequestError",
+      "result_codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_cannot_claim"
+        ]
+      }
+    },
+    "still_locked_before_T": "100.0000000",
+    "unclaimed_after_T": "100.0000000",
+    "recipient_claim_after_T": {
+      "outcome": "REJECTED",
+      "error_class": "BadRequestError",
+      "result_codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_cannot_claim"
+        ]
+      }
+    },
+    "third_party_claim_after_T": {
+      "outcome": "REJECTED",
+      "error_class": "BadRequestError",
+      "result_codes": {
+        "transaction": "tx_failed",
+        "operations": [
+          "op_cannot_claim"
+        ]
+      }
+    },
+    "still_locked_before_reclaim": "100.0000000",
+    "sender_reclaim_after_T": {
+      "outcome": "ACCEPTED",
+      "tx": "5f8ba641fd29762c9cd7b6fc30ce2969bdb8f64f46926f877b48b0b893d592c5"
+    },
+    "sender_before": "381.0000000",
+    "sender_after": "481.0000000",
+    "recipient_before": "1109.5000000",
+    "recipient_after": "1109.5000000",
+    "refund_exactly_once": true,
+    "recipient_unchanged": true
+  }
+}

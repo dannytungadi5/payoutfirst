@@ -65,6 +65,25 @@ python3 scripts/pf.py stage5   # claim with a sponsored fee
 
 Each stage writes `evidence.json` and prints explorer links. Keys are generated locally and are never committed.
 
+---
+
+## Time, boundary and rounding
+
+- **Authoritative clock:** the Stellar ledger close time, never the browser clock. The claimants carry absolute
+  unix-second predicates, so the deadline is enforced by the network.
+- **What T means:** before T the recipient may claim and the sender may not reclaim. From T on (ledger close time
+  `>= T`) the recipient may no longer claim and the sender may reclaim. Exactly one side is valid at any moment.
+- **Rounding:** asset amounts carry 7 decimals and are exact; the fiat figure in the quote is computed once, frozen
+  in the quote hash, and never recomputed at claim time.
+
+## Acceptance tests on testnet
+
+`evidence/acceptance-tests.json` holds the machine record of each case: one claim per payment (second claim rejected
+with `op_does_not_exist`), only the designated recipient may claim (`op_cannot_claim`), reclaim rules around the
+deadline, a deadline that moves nothing on its own, and a 95 + 5 split that pays exactly 100 across two legs in one
+transaction. A mismatched-amount claim is **not** listed as a ledger rejection: a classic claim operation carries no
+amount field, so the price binding is the quote hash in the funding transaction, not a rejected claim.
+
 ## How the escrow works
 
 ```
