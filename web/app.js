@@ -108,6 +108,7 @@ function canonical(value) {
 /* ------------------------------------------------------------- helpers */
 
 const fmt = (n, digits = 2) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function quoteFor(ch) {
   const netUsdc = 200 - ch.fee;
@@ -117,42 +118,152 @@ function quoteFor(ch) {
   return { ch, netUsdc, netIdr, feeOk, netOk, allowed: feeOk && netOk };
 }
 
-function animateNumber(el, from, to, digits, duration = 420) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    el.textContent = fmt(to, digits);
-    return;
-  }
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+/* ---------------------------------------------------------------- state */
+
+const state = { screen: "decide", channel: "bank_transfer", split: 60, splitOn: false, shownNet: 200 - 2.5 };
+let flowPaths = [];
+
+/* ------------------------------------------------------------ flow lines */
+
+function drawFlow() {
+  const col = $("#flowCol");
+  const svg = $("#flowLines");
+  if (!col || !svg) return;
+  svg.innerHTML = "";
+  flowPaths = [];
+  const rect = col.getBoundingClientRect();
+  const narrow = window.matchMedia("(max-width: 900px)").matches;
+  if (narrow || rect.width < 80 || rect.height < 80) return;
+
+  const terms = $$("#channels .terminal");
+  if (!terms.length) return;
+
+  const W = rect.width;
+  const H = rect.height;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const yMid = H / 2;
+  const first = terms[0].getBoundingClientRect();
+  const firstLeft = Math.max(40, first.left - rect.left);
+  const junctionX = Math.max(28, Math.round(firstLeft * 0.32));
+  const ns = "http://www.w3.org/2000/svg";
+
+  const source = document.createElementNS(ns, "rect");
+  source.setAttribute("x", 0);
+  source.setAttribute("y", yMid - 4);
+  source.setAttribute("width", 8);
+  source.setAttribute("height", 8);
+  source.setAttribute("fill", "#4a4a52");
+  svg.appendChild(source);
+
+  const trunk = document.createElementNS(ns, "path");
+  trunk.setAttribute("d", `M8 ${yMid} H${junctionX}`);
+  trunk.setAttribute("stroke", "#4a4a52");
+  trunk.setAttribute("stroke-width", "2");
+  svg.appendChild(trunk);
+
+  const label = document.createElementNS(ns, "text");
+  label.setAttribute("x", 8);
+  label.setAttribute("y", yMid - 30);
+  label.setAttribute("fill", "#5e5e66");
+  label.setAttribute("font-family", "PlexMono, monospace");
+  label.setAttribute("font-size", "8.5");
+  label.setAttribute("letter-spacing", "2");
+  label.textContent = "SENDER LOCKED · 200.00 USDC";
+  svg.appendChild(label);
+
+  const dot = document.createElementNS(ns, "circle");
+  dot.setAttribute("cx", junctionX);
+  dot.setAttribute("cy", yMid);
+  dot.setAttribute("r", 5);
+  dot.setAttribute("fill", "#0b0b0c");
+  dot.setAttribute("stroke", "#ccff00");
+  dot.setAttribute("stroke-width", "2");
+  svg.appendChild(dot);
+
+  terms.forEach((t) => {
+    const r = t.getBoundingClientRect();
+    const x1 = Math.round(r.left - rect.left);
+    const y1 = Math.round(r.top - rect.top + r.height / 2);
+    const dx = Math.round((x1 - junctionX) * 0.55);
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", `M${junctionX} ${yMid} C ${junctionX + dx} ${yMid}, ${x1 - dx} ${y1}, ${x1} ${y1}`);
+    p.dataset.id = t.dataset.id;
+    svg.appendChild(p);
+    flowPaths.push(p);
+  });
+
+  paintFlow();
+}
+
+function paintFlow() {
+  flowPaths.forEach((p) => {
+    const ch = CHANNELS.find((c) => c.id === p.dataset.id);
+    const q = ch ? quoteFor(ch) : null;
+    const selected = p.dataset.id === state.channel;
+    const blocked = !!(q && !q.allowed);
+    p.classList.toggle("lit", selected && !blocked);
+    p.classList.toggle("blocked", blocked);
+    p.classList.toggle("dim", !selected && !blocked);
+  });
+}
+
+/* --------------------------------------------------------------- amount */
+
+function fitAmount() {
+  const box = $(".screen-decide .net-amount");
+  if (!box) return;
+  const avail = box.parentElement.clientWidth;
+  if (!avail) return;
+  box.style.fontSize = "150px";
+  const natural = box.scrollWidth;
+  if (!natural) return;
+  const cap = window.matchMedia("(max-width: 900px)").matches ? 110 : 210;
+  let size = Math.floor(150 * (avail / natural) * 0.97);
+  size = Math.max(34, Math.min(cap, size));
+  box.style.fontSize = size + "px";
+}
+
+function setNetText(v) {
+  const whole = Math.floor(v);
+  $("#netWhole").textContent = fmt(whole, 0);
+  $("#netDec").textContent = (v - whole).toFixed(2).slice(1);
+}
+
+function animateNet(from, to) {
+  if (reduceMotion() || from === to) { setNetText(to); return; }
   const start = performance.now();
+  const duration = 420;
   const step = (t) => {
     const p = Math.min(1, (t - start) / duration);
     const eased = 1 - Math.pow(1 - p, 3);
-    el.textContent = fmt(from + (to - from) * eased, digits);
+    setNetText(from + (to - from) * eased);
     if (p < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
 }
 
-/* ---------------------------------------------------------------- state */
-
-const state = { screen: "decide", channel: "bank_transfer", split: 60, splitOn: false, shownNet: 200 - 2.5 };
-
-const $ = (sel) => document.querySelector(sel);
-const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+/* -------------------------------------------------------------- screens */
 
 function setScreen(name) {
   state.screen = name;
   $$(".screen").forEach((s) => { s.hidden = s.dataset.screen !== name; });
+  const body = $("#heroBody");
+  if (body) body.dataset.screen = name;
+
   const order = ["decide", "decide", "agree", "locked", "claimed", "proof"];
   const current = { decide: 0, locked: 3, claimed: 4, proof: 5 }[name];
   $$("#rail li").forEach((li, i) => {
     li.classList.toggle("on", i === current);
     li.classList.toggle("done", i < current);
   });
+
+
   if (name === "proof") renderProof();
-  if (name !== "decide") {
-    const panel = document.querySelector(".panel");
-    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  if (name !== "decide") window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" });
+  requestAnimationFrame(drawFlow);
 }
 
 /* -------------------------------------------------------------- render */
@@ -164,47 +275,42 @@ function renderChannels() {
     const q = quoteFor(ch);
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "channel";
+    btn.className = "terminal";
     btn.setAttribute("role", "radio");
     btn.setAttribute("aria-checked", String(ch.id === state.channel));
     btn.dataset.blocked = String(!q.allowed);
     btn.dataset.id = ch.id;
+    const net = ch.ccy === "IDR" ? fmt(q.netIdr, 2) + " IDR" : fmt(q.netUsdc) + " USDC";
     btn.innerHTML = `
-      <span class="c-name">${ch.name}</span>
-      <span class="c-net">${q.allowed
-        ? (ch.ccy === "IDR" ? fmt(q.netIdr, 0) + " IDR" : fmt(q.netUsdc) + " USDC")
-        : "blocked by your limits"}</span>
-      ${q.allowed ? `<span class="c-net">${ch.note}</span>` : `<span class="c-flag">fee ${fmt(ch.fee)} USDC</span>`}
+      <span class="t-name">${ch.name}</span>
+      <span class="t-sub">${q.allowed
+        ? `${ch.note} · fee ${fmt(ch.fee)}`
+        : `fee ${fmt(ch.fee)} &gt; sender cap ${fmt(SENDER_MAX_FEE)} · blocked`}</span>
+      <span class="t-net">${net}</span>
+      <span class="t-tag">${q.allowed ? "Selected by recipient" : "Blocked · fee over cap"}</span>
     `;
     btn.addEventListener("click", () => {
       state.channel = ch.id;
       renderChannels();
       renderNet(true);
+      drawFlow();
     });
     box.appendChild(btn);
   });
+  requestAnimationFrame(drawFlow);
 }
 
 function renderNet(animated) {
   const q = quoteFor(CHANNELS.find((c) => c.id === state.channel));
   const target = q.ch.ccy === "IDR" ? q.netIdr : q.netUsdc;
-  const digits = 2;
-  const whole = Math.floor(target);
-  $("#netWhole").textContent = fmt(whole, 0);
-  $("#netDec").textContent = (target - whole).toFixed(digits).slice(1);
-  $("#netCur").textContent = q.ch.ccy;
 
-  if (animated) {
-    const amount = $(".net-amount");
-    amount.classList.remove("flash");
-    void amount.offsetWidth;
-    amount.classList.add("flash");
-  }
+  $("#netCur").textContent = q.ch.ccy;
+  if (animated) animateNet(state.shownNet, target);
+  else setNetText(target);
+  state.shownNet = target;
 
   $("#netUsdc").textContent = `${fmt(q.netUsdc)} USDC after fee ${fmt(q.ch.fee)}`;
   $("#netRate").textContent = q.ch.ccy === "IDR" ? `rate ${fmt(q.ch.rate)}` : "no conversion";
-  const tc = $("#tcChannel");
-  if (tc) tc.textContent = q.ch.name.toLowerCase();
 
   const limits = $("#limits");
   limits.innerHTML = `
@@ -225,8 +331,9 @@ function renderNet(animated) {
     ? "Agreeing locks the price. The sender cannot change it afterwards."
     : "Pick another channel, or ask the sender to raise the fee cap.";
 
-  state.shownNet = target;
   renderSplit(q);
+  fitAmount();
+  paintFlow();
 }
 
 function renderSplit(q) {
@@ -242,8 +349,9 @@ function renderSplit(q) {
 }
 
 function renderLockFacts() {
-  const dl = $("#lockFacts");
-  dl.innerHTML = `
+  const route = $("#lockRoute");
+  if (route) route.textContent = `Route · ${REAL_QUOTE.channel_label.toLowerCase()}`;
+  $("#lockFacts").innerHTML = `
     <div><dt>Amount</dt><dd>197.50 USDC</dd></div>
     <div><dt>Channel</dt><dd>bank transfer</dd></div>
     <div><dt>Quote hash</dt><dd>${REAL_HASH}</dd></div>
@@ -265,20 +373,23 @@ function renderProof() {
   const local = sha256Hex(text);
   $("#quoteJson").textContent = JSON.stringify(REAL_QUOTE, null, 2);
   $("#hashLocal").textContent = local;
+
   const verdict = $("#hashVerdict");
-  if (local === REAL_HASH) {
-    verdict.textContent = "Match. The quote on this page is the quote that locked the money.";
-    verdict.className = "hash-verdict ok";
-  } else {
-    verdict.textContent = "No match. Do not trust this page.";
-    verdict.className = "hash-verdict bad";
-  }
+  const note = $("#verdictNote");
+  const ok = local === REAL_HASH;
+  verdict.textContent = ok ? "Match" : "No match";
+  verdict.className = "verdict" + (ok ? "" : " bad");
+  note.textContent = ok
+    ? "The hash of the quote on this page equals the memo of the transaction that locked the money. Change one character in the quote and the comparison breaks."
+    : "The quote on this page does not hash to the memo on chain. Do not trust this page.";
+
   $("#proofFacts").innerHTML = `
     <div><dt>Balance id</dt><dd>${BALANCE_ID}</dd></div>
     <div><dt>Net</dt><dd>197.50 USDC at 16,120.50 IDR/USDC</dd></div>
     <div><dt>Window</dt><dd>recipient until ${REAL_QUOTE.expires_at}, sender after</dd></div>
     <div><dt>Canonical form</dt><dd>${text.length} characters, keys sorted, no spaces</dd></div>
   `;
+
   $("#proofLinks").innerHTML = TXS.map((t) => `
     <a href="https://stellar.expert/explorer/testnet/tx/${t.hash}" target="_blank" rel="noreferrer">
       <span>${t.title}</span><span class="arrow">open</span>
@@ -299,6 +410,7 @@ function renderTxCards() {
 function tick() {
   const left = new Date(REAL_QUOTE.expires_at).getTime() - Date.now();
   const el = $("#countdown");
+  if (!el) return;
   if (left <= 0) { el.textContent = "expired"; return; }
   const h = Math.floor(left / 3600000);
   const m = Math.floor((left % 3600000) / 60000);
@@ -325,14 +437,26 @@ function init() {
   $("#splitToggle").addEventListener("change", (e) => {
     state.splitOn = e.target.checked;
     renderNet(false);
+    requestAnimationFrame(drawFlow);
   });
   $("#splitRange").addEventListener("input", (e) => {
     state.split = Number(e.target.value);
     renderSplit(quoteFor(CHANNELS.find((c) => c.id === state.channel)));
   });
 
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { fitAmount(); drawFlow(); }, 120);
+  });
+
   const wanted = new URLSearchParams(location.search).get("screen");
   if (wanted && ["decide", "locked", "claimed", "proof"].includes(wanted)) setScreen(wanted);
+  else requestAnimationFrame(drawFlow);
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => { fitAmount(); drawFlow(); });
+  }
 }
 
 document.addEventListener("DOMContentLoaded", init);
