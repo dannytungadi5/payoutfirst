@@ -17,6 +17,8 @@ Cross-border money is decided by the sender: they pick the payout channel, and t
 
 Live page: _link added after deploy_
 
+The page is a read-only replay of the recorded testnet run: it signs nothing and holds no keys. The transactions in the table below were produced by the scripts in `scripts/`, and every hash opens in the explorer.
+
 ---
 
 ## What is actually on chain
