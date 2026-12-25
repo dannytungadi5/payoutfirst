@@ -110,44 +110,65 @@ def invoke(who, fn, args, case, step, expected):
     return entry
 
 
+CHANNEL_BPS = {"bank": 125, "ewallet": 90, "cash": 225, "usdc": 25}
+
+
+def fee_for(net, route):
+    """The fee the contract charges: the channel's basis points of the net, floored."""
+    return net * CHANNEL_BPS[route] // 10000
+
+
 def main():
     now = int(time.time())
     quote_a = "a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e"
     quote_b = "b8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e"
     quote_c = "c8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e"
+    one_leg = json.dumps([{"to": R1, "bps": 10000}])
+    split_legs = json.dumps([{"to": R1, "bps": 9500}, {"to": R2, "bps": 500}])
+    short_deadline = now + 90
+    deadline = now + 7200
 
     # A payment with a short deadline, locked first so the wait overlaps the other cases.
     dl = invoke("sender", "lock", [
         "--sender", SENDER, "--recipient", R1, "--token", SAC,
-        "--amount", "1000000000", "--net_amount", "1000000000", "--route", "ewallet",
-        "--quote_hash", quote_b, "--deadline", str(now + 90),
-        "--legs", json.dumps([{"to": R1, "bps": 10000}]),
+        "--net_amount", "1000000000", "--route", "ewallet",
+        "--quote_hash", quote_b, "--deadline", str(short_deadline),
+        "--legs", one_leg, "--dest", R1,
     ], "deadline", "lock a payment that will pass its deadline", "accepted, funds held by the contract")
     dl_id = str(dl["returned"])
 
     invoke("sender", "reclaim", ["--id", dl_id], "deadline", "sender tries to reclaim before the deadline", "rejected by the contract")
 
-    # Claim case: lock, claim inside the window, then claim again.
+    # Claim case: lock, settle inside the window, then settle again.
     cl = invoke("sender", "lock", [
         "--sender", SENDER, "--recipient", R1, "--token", SAC,
-        "--amount", "1975000000", "--net_amount", "1975000000", "--route", "bank",
-        "--quote_hash", quote_a, "--deadline", str(now + 7200),
-        "--legs", json.dumps([{"to": R1, "bps": 10000}]),
+        "--net_amount", "1975000000", "--route", "bank",
+        "--quote_hash", quote_a, "--deadline", str(deadline),
+        "--legs", one_leg, "--dest", R1,
     ], "claim", "lock 197.50 for the claim case", "accepted, funds held by the contract")
     cl_id = str(cl["returned"])
-    invoke("r1", "claim", ["--id", cl_id], "claim", "recipient claims inside the window", "accepted, net amount paid")
-    invoke("r1", "claim", ["--id", cl_id], "claim", "second claim on the same payment", "rejected by the contract")
+    claim_args = [
+        "--id", cl_id, "--to", R1, "--quote_hash", quote_a,
+        "--net", "1975000000", "--fee", str(fee_for(1975000000, "bank")),
+        "--expiry", str(deadline), "--legs", one_leg,
+    ]
+    invoke("r1", "claim_to", claim_args, "claim", "recipient settles inside the window", "accepted, the leg paid and the fee to the treasury")
+    invoke("r1", "claim_to", claim_args, "claim", "second settlement on the same payment", "rejected by the contract")
 
-    # Two-path quote: 200.00 gross, 197.50 net, 95% to r1 and 5% to r2, fee part back to the sender.
+    # Two-path quote: 197.50 net, 95% to r1 and 5% to r2, both paid by the one settlement.
     sp = invoke("sender", "lock", [
         "--sender", SENDER, "--recipient", R1, "--token", SAC,
-        "--amount", "2000000000", "--net_amount", "1975000000", "--route", "split",
-        "--quote_hash", quote_c, "--deadline", str(now + 7200),
-        "--legs", json.dumps([{"to": R1, "bps": 9500}, {"to": R2, "bps": 500}]),
-    ], "split", "lock a two-path quote, 200.00 gross and 197.50 net", "accepted, funds held by the contract")
+        "--net_amount", "1975000000", "--route", "ewallet",
+        "--quote_hash", quote_c, "--deadline", str(deadline),
+        "--legs", split_legs, "--dest", R1,
+    ], "split", "lock a two-path quote, 95% to r1 and 5% to r2", "accepted, funds held by the contract")
     sp_id = str(sp["returned"])
     before = {k: balance(k, state["asset"]) for k in (R1, R2, SENDER)}
-    claim_entry = invoke("r1", "claim", ["--id", sp_id], "split", "contract pays both legs and returns the fee part", "accepted, two legs paid and fee part back to the sender")
+    claim_entry = invoke("r1", "claim_to", [
+        "--id", sp_id, "--to", R1, "--quote_hash", quote_c,
+        "--net", "1975000000", "--fee", str(fee_for(1975000000, "ewallet")),
+        "--expiry", str(deadline), "--legs", split_legs,
+    ], "split", "one settlement pays both legs and the fee to the treasury", "accepted, two legs paid and the fee to the treasury")
     claim_entry["balances_before"] = before
     claim_entry["balances_after"] = {k: balance(k, state["asset"]) for k in (R1, R2, SENDER)}
 
@@ -157,7 +178,11 @@ def main():
     invoke("r1", "reclaim", ["--id", dl_id], "deadline", "someone who is not the sender tries to reclaim after the deadline", "rejected by the contract")
     invoke("sender", "reclaim", ["--id", dl_id], "deadline", "sender reclaims after the deadline", "accepted, full amount back to the sender")
     invoke("sender", "reclaim", ["--id", dl_id], "deadline", "second reclaim on the same payment", "rejected by the contract")
-    invoke("r1", "claim", ["--id", dl_id], "deadline", "recipient tries to claim a reclaimed payment", "rejected by the contract")
+    invoke("r1", "claim_to", [
+        "--id", dl_id, "--to", R1, "--quote_hash", quote_b,
+        "--net", "1000000000", "--fee", str(fee_for(1000000000, "ewallet")),
+        "--expiry", str(short_deadline), "--legs", one_leg,
+    ], "deadline", "recipient tries to settle a reclaimed payment", "rejected by the contract")
     invoke("sender", "status", ["--id", dl_id], "deadline", "status read back from the contract", "RECLAIMED")
 
     evidence = {
