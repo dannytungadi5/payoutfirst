@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PayoutFirst — receipt check</title>
+<style>
+  :root { --paper:#0b0b0d; --ink:#f2f2ef; --muted:#8a8a93; --acid:#c8ff00; --coral:#ff5b3a; --grid:#1d1d21; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; padding:28px 20px 64px; }
+  header { display:flex; align-items:baseline; gap:14px; border-bottom:1px solid var(--grid); padding-bottom:14px; margin-bottom:24px; }
+  .brand { font-weight:800; letter-spacing:.14em; font-size:13px; }
+  .brand span { color:var(--acid); }
+  h1 { font-size:26px; line-height:1.2; margin:0 0 6px; }
+  p.lede { color:var(--muted); margin:0 0 22px; max-width:70ch; }
+  textarea { width:100%; min-height:220px; background:#111114; color:var(--ink); border:1px solid var(--grid);
+    border-radius:10px; padding:14px; font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; resize:vertical; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0 8px; }
+  button { font:inherit; cursor:pointer; border-radius:999px; padding:11px 20px; border:1px solid var(--grid); background:#15151a; color:var(--ink); }
+  button.primary { background:var(--acid); color:#0b0b0d; border-color:var(--acid); font-weight:700; }
+  button:disabled { opacity:.55; cursor:progress; }
+  .verdict { margin-top:22px; border:1px solid var(--grid); border-radius:12px; padding:18px 20px; }
+  .verdict h2 { margin:0 0 6px; font-size:22px; letter-spacing:.04em; }
+  .verdict.ok h2 { color:var(--acid); }
+  .verdict.bad h2 { color:var(--coral); }
+  .verdict .why { color:var(--muted); margin:0; }
+  ul.checks { list-style:none; padding:0; margin:16px 0 0; border-top:1px solid var(--grid); }
+  ul.checks li { padding:9px 0; border-bottom:1px solid var(--grid); display:flex; gap:10px; align-items:flex-start; }
+  .tag { font:11px/1.6 ui-monospace,monospace; letter-spacing:.1em; padding:1px 8px; border-radius:999px; border:1px solid var(--grid); white-space:nowrap; }
+  .tag.pass { color:var(--acid); border-color:rgba(200,255,0,.45); }
+  .tag.fail { color:var(--coral); border-color:rgba(255,91,58,.45); }
+  .tag.info { color:var(--muted); }
+  code, .mono { font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; overflow-wrap:anywhere; word-break:normal; }
+  footer { margin-top:36px; padding-top:14px; border-top:1px solid var(--grid); color:var(--muted); font-size:12.5px; }
+  footer a { color:var(--acid); text-decoration:none; }
+  @media (max-width:560px) { h1 { font-size:21px; } .wrap { padding:20px 14px 48px; } button { width:100%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">PAYOUT<span>FIRST</span></div>
+    <div class="mono" style="color:var(--muted)">receipt check · stellar testnet</div>
+  </header>
+
+  <h1>Check a payout receipt yourself</h1>
+  <p class="lede">Paste a receipt and this page proves it on its own. It recomputes the receipt's
+  signature in your browser, then reads the escrow contract and the claim transaction from the public
+  Stellar network. No PayoutFirst server is involved in the answer.</p>
+
+  <textarea id="box" spellcheck="false" placeholder="Paste the receipt JSON here"></textarea>
+  <div class="row">
+    <button class="primary" id="verify">Verify</button>
+    <button id="sample-ok">Try a valid receipt</button>
+    <button id="sample-bad">Try a tampered one</button>
+  </div>
+
+  <section class="verdict" id="verdict" hidden>
+    <h2 id="headline">—</h2>
+    <p class="why" id="why"></p>
+    <ul class="checks" id="checks"></ul>
+  </section>
+
+  <footer>
+    <a href="https://github.com/dannytungadi5/payoutfirst">github.com/dannytungadi5/payoutfirst</a>
+    · testnet only · no real money
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js"></script>
+<script type="module">
+const VALID_RECEIPT = {
+  "payload": {
+    "kind": "payoutfirst.receipt.v1",
+    "network": "testnet",
+    "escrow": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
+    "account": "CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667",
+    "payment_id": 9,
+    "quote_hash": "b30e4b1882d5877fe478e9d9bbab663155b0fd7644698d29079c734611a381ef",
+    "net": "100000000",
+    "fee": "1250000",
+    "payout_address": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
+    "payout_id": 2001,
+    "channel": "bank",
+    "claim_tx": "039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10",
+    "claim_ledger": 6429231,
+    "claim_closed_at": "2026-12-25T03:36:54Z"
+  },
+  "signature": "b5b622184e2f5aaf88fae02ff2a88f0048eea74df43590965cfe136fe0d210256ed89fe64f5fe8b20a4281ea5830818196df69935ead771405215f92acf96419",
+  "signer_public_key": "044a9f4415d89cadd6135b5ac5963e84335cb87bde845c4207d9994a5affd58cc06448f2c83a69fc7fba4ff939442f68c91cb879a11aae3988a4fd23e403c1b25d",
+  "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
+  "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
+};
+const TAMPERED_RECEIPT = {
+  "payload": {
+    "kind": "payoutfirst.receipt.v1",
+    "network": "testnet",
+    "escrow": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
+    "account": "CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667",
+    "payment_id": 9,
+    "quote_hash": "b30e4b1882d5877fe478e9d9bbab663155b0fd7644698d29079c734611a381ef",
+    "net": "100000001",
+    "fee": "1250000",
+    "payout_address": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
+    "payout_id": 2001,
+    "channel": "bank",
+    "claim_tx": "039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10",
+    "claim_ledger": 6429231,
+    "claim_closed_at": "2026-12-25T03:36:54Z"
+  },
+  "signature": "b5b622184e2f5aaf88fae02ff2a88f0048eea74df43590965cfe136fe0d210256ed89fe64f5fe8b20a4281ea5830818196df69935ead771405215f92acf96419",
+  "signer_public_key": "044a9f4415d89cadd6135b5ac5963e84335cb87bde845c4207d9994a5affd58cc06448f2c83a69fc7fba4ff939442f68c91cb879a11aae3988a4fd23e403c1b25d",
+  "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
+  "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
+};
+
+const RPC = "https://soroban-testnet.stellar.org";
+const HORIZON = "https://horizon-testnet.stellar.org";
+const KNOWN_ESCROW = "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA";
+
+const $ = (id) => document.getElementById(id);
+const hexToBytes = (h) => Uint8Array.from(h.match(/.{1,2}/g).map((b) => parseInt(b, 16)));
+const bytesToHex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// canonical JSON: keys sorted, no whitespace - the same shape the signer hashed
+function canonical(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+// WebCrypto wants DER; receipts carry raw r||s (64 bytes)
+function rawToDer(raw) {
+  const r = raw.subarray(0, 32), s = raw.subarray(32);
+  const trim = (b) => { let i = 0; while (i < b.length - 1 && b[i] === 0) i++; let v = b.subarray(i); if (v[0] & 0x80) v = Uint8Array.from([0, ...v]); return v; };
+  const R = trim(r), S = trim(s);
+  const body = Uint8Array.from([0x02, R.length, ...R, 0x02, S.length, ...S]);
+  return Uint8Array.from([0x30, body.length, ...body]);
+}
+
+async function verifySignature(receipt) {
+  const point = hexToBytes(receipt.signer_public_key);          // 04 || X || Y
+  const key = await crypto.subtle.importKey("raw", point, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  const data = new TextEncoder().encode(canonical(receipt.payload));
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  const raw = hexToBytes(receipt.signature);
+  // receipts carry raw r||s. Some browsers take that form directly, older ones want DER,
+  // so the page tries both and accepts the receipt only if one of them verifies.
+  let ok = false;
+  try { ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, raw, data); } catch (e) { ok = false; }
+  if (!ok) {
+    try { ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, rawToDer(raw), data); } catch (e) { ok = false; }
+  }
+  return { ok, digest: bytesToHex(new Uint8Array(digest)) };
+}
+
+// read-only contract call: simulate payment_view, take the contract's own answer
+async function readPayment(escrow, id) {
+  const S = window.StellarSdk;                       // loaded by the script tag above
+  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
+  const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, nativeToScVal, scValToNative, rpc } = S;
+  const server = new rpc.Server(RPC);
+  const c = new Contract(escrow);
+  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(c.call("payment_view", nativeToScVal(BigInt(id), { type: "u64" }))).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return scValToNative(sim.result.retval);
+}
+
+function line(state, label, detail) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="tag ${state}">${state === "pass" ? "PASS" : state === "fail" ? "FAIL" : "INFO"}</span>
+    <span><strong>${label}</strong><br><span class="mono" style="color:var(--muted)">${detail}</span></span>`;
+  $("checks").appendChild(li);
+}
+
+function verdict(ok, headline, why) {
+  const v = $("verdict");
+  v.hidden = false;
+  v.className = "verdict " + (ok ? "ok" : "bad");
+  $("headline").textContent = headline;
+  $("why").textContent = why;
+}
+
+async function run() {
+  $("checks").innerHTML = "";
+  $("verdict").hidden = true;
+  const raw = $("box").value.trim();
+  if (!raw) { verdict(false, "INVALID", "There is no receipt in the box. Paste the JSON first."); return; }
+
+  let receipt;
+  try { receipt = JSON.parse(raw); }
+  catch (e) { verdict(false, "INVALID", "That is not valid JSON, so it cannot be a receipt."); return; }
+
+  if (!receipt || !receipt.payload || !receipt.signature || !receipt.signer_public_key) {
+    verdict(false, "INVALID", "The receipt is missing its payload, its signature or the public key that should have signed it.");
+    return;
+  }
+  const p = receipt.payload;
+  $("verify").disabled = true;
+
+  // 1. the signature, recomputed here
+  let sig;
+  try { sig = await verifySignature(receipt); }
+  catch (e) { verdict(false, "INVALID", "The signature could not even be checked: " + e.message); $("verify").disabled = false; return; }
+
+  line(sig.ok ? "pass" : "fail", "Signature over the receipt's own payload",
+    `sha256 of the canonical payload: ${sig.digest.slice(0, 32)}…`);
+  if (!sig.ok) {
+    verdict(false, "INVALID",
+      "The signature does not match this payload. Some value in the receipt was changed after it was signed, so nothing else in it can be trusted.");
+    $("verify").disabled = false;
+    return;
+  }
+  line("pass", "Signer key", receipt.signer_public_key.slice(0, 24) + "… (the key carried in the receipt)");
+
+  // 2. the contract's own record
+  let view = null;
+  try {
+    view = await readPayment(p.escrow, p.payment_id);
+    line("pass", "Contract answered", `payment ${p.payment_id} on ${p.escrow.slice(0, 12)}…`);
+  } catch (e) {
+    line("fail", "Contract could not be read", String((e && (e.stack || e.message)) || e).slice(0, 300));
+  }
+
+  const normal = (v) => (v instanceof Uint8Array ? bytesToHex(v) : (v && typeof v === "object" ? JSON.stringify(v) : String(v)));
+  const compare = (label, receiptValue, chainValue) => {
+    const same = normal(receiptValue) === normal(chainValue);
+    line(same ? "pass" : "fail", label, `receipt ${normal(receiptValue)} · chain ${normal(chainValue)}`);
+    return same;
+  };
+  let matches = true;
+  if (view) {
+    matches = compare("Net amount", p.net, view.net_amount) && matches;
+    matches = compare("Fee", p.fee, view.fee) && matches;
+    matches = compare("Channel", p.channel, view.route) && matches;
+    matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
+    matches = compare("Payout address", p.payout_address, view.dest) && matches;
+    matches = compare("Payout id (muxed id)", p.payout_id, view.dest_muxed_id) && matches;
+    matches = compare("Recipient account", p.account, view.recipient) && matches;
+    matches = compare("Status", "CLAIMED", view.status) && matches;
+    if (p.escrow !== KNOWN_ESCROW) line("info", "Different escrow contract", p.escrow);
+  }
+
+  // 3. the claim transaction on Horizon
+  let txOk = false;
+  try {
+    const res = await fetch(`${HORIZON}/transactions/${p.claim_tx}`);
+    if (!res.ok) throw new Error("Horizon answered " + res.status);
+    const tx = await res.json();
+    txOk = tx.successful === true && Number(tx.ledger) === Number(p.claim_ledger);
+    line(txOk ? "pass" : "fail", "Claim transaction",
+      `tx ${String(p.claim_tx).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${p.claim_ledger}`);
+  } catch (e) {
+    line("fail", "Claim transaction could not be read", String(e.message || e).slice(0, 200));
+  }
+
+  if (!view) {
+    verdict(false, "INVALID",
+      "The signature is genuine, but the escrow contract could not be read from this browser, so the receipt cannot be confirmed. Nothing here says the receipt is wrong - it says the check could not finish.");
+    $("verify").disabled = false;
+    return;
+  }
+  if (matches && txOk) {
+    verdict(true, "VALID",
+      `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} in token units to ${String(p.payout_address).slice(0, 8)}…, the contract records it as CLAIMED, and claim transaction ${String(p.claim_tx).slice(0, 10)}… succeeded in ledger ${p.claim_ledger}.`);
+  } else {
+    verdict(false, "INVALID",
+      "The signature is genuine, but the receipt does not agree with the chain. One of the lines below shows where it differs, so treat the receipt as wrong.");
+  }
+  $("verify").disabled = false;
+}
+
+$("verify").addEventListener("click", run);
+$("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
+$("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
+</script>
+</body>
+</html>
