@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>PayoutFirst — the judge path</title>
+<meta name="description" content="The exact route through the live PayoutFirst demo: two browsers, two wallets, one escrowed payment, and a receipt checked against the chain." />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="stylesheet" href="./app.css" />
+<style>
+  .judge { max-width: 880px; margin: 0 auto; padding: 32px 24px 72px; }
+  .judge h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.05; margin: 8px 0 14px; }
+  .judge .lede { color: var(--ink); max-width: 62ch; }
+  .judge .note { border: 1px solid var(--grid); border-radius: 12px; padding: 16px 18px; margin: 22px 0; background: #15151a; }
+  .judge .note strong { display: block; margin-bottom: 6px; }
+  .judge ol.path { list-style: none; counter-reset: step; padding: 0; margin: 26px 0 0; }
+  .judge ol.path > li { counter-increment: step; border-top: 1px solid var(--grid); padding: 18px 0 4px 46px; position: relative; }
+  .judge ol.path > li::before { content: counter(step, decimal-leading-zero); position: absolute; left: 0; top: 18px; font: 12px/1.6 ui-monospace, monospace; color: var(--muted); letter-spacing: .08em; }
+  .judge h2 { font-size: 19px; margin: 0 0 6px; letter-spacing: .01em; }
+  .judge p { margin: 0 0 10px; }
+  .judge .see { border-left: 2px solid var(--acid); padding: 2px 0 2px 12px; color: var(--muted); font: 13px/1.6 ui-monospace, monospace; }
+  .judge code { font: 13px/1.5 ui-monospace, monospace; background: #15151a; border: 1px solid var(--grid); border-radius: 6px; padding: 1px 6px; }
+  .judge .fine { color: var(--muted); font-size: 13px; }
+  .judge a { color: inherit; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="PayoutFirst">
+    <span class="brand-name">PayoutFirst</span>
+  </a>
+  <div class="topbar-right">
+    <span class="badge">Stellar testnet</span>
+    <a class="toplink" href="https://github.com/dannytungadi5/payoutfirst">Source</a>
+  </div>
+</header>
+
+<main class="judge">
+  <p class="eyebrow">The judge path</p>
+  <h1>One payment, two browsers,<br />and a receipt you check yourself.</h1>
+  <p class="lede">This page is the route through the live demo, in the order a judge should walk it. Every step says what you should see before you move on. Nothing here asks you to trust a screenshot or a claim: the payment settles on Stellar testnet, and the last step checks the receipt against the public ledger in your own browser.</p>
+
+  <div class="note">
+    <strong>Before you start: this is testnet, and it is not money.</strong>
+    <p>The token is a self-issued test asset called PFT on Stellar testnet. Every wallet, fee and transaction you see is testnet only. The payout channels are simulated: choosing a channel changes the fee the escrow contract charges, not a real bank or e-wallet payout.</p>
+    <p class="fine">Wallets are made in the browser and funded by the testnet friendbot. If the friendbot rate-limits your network, the wallet page says so and offers a retry; a wallet that already holds testnet XLM and a PFT trustline works without it. Nothing in this flow asks for a card, a bank account or real funds.</p>
+  </div>
+
+  <ol class="path">
+    <li>
+      <h2>Open the sender page and make a wallet</h2>
+      <p>Go to <a href="./send.html">/send</a>. The key is created in your browser and stays there. Press <em>Create my wallet</em> and let it fund itself from the testnet friendbot.</p>
+      <p class="see">You should see: an address starting with G, a XLM balance, a PFT balance of 0, and TRUSTLINE yes.</p>
+    </li>
+    <li>
+      <h2>Make a request</h2>
+      <p>Enter an amount (0.05 PFT is plenty), pick a claim window, and press <em>Create the request</em>. Copy the link it gives you.</p>
+      <p class="see">You should see: "request for 0.05 PFT open until …", and a link that ends in <code>#req=</code>.</p>
+    </li>
+    <li>
+      <h2>Open that link in a second browser or a private window</h2>
+      <p>This is the whole point of the demo: the recipient is a different person with a different wallet. Paste the request link into a second browser profile. Press <em>Create my wallet</em> there too.</p>
+      <p class="see">You should see: the same sender address and amount, and a wallet address different from the sender's.</p>
+    </li>
+    <li>
+      <h2>Choose how it lands, then sign</h2>
+      <p>Pick a channel and a split. Read the three numbers the page shows: the amount you receive, the channel fee, and what the sender pays. Then press <em>Sign this lock</em> and copy the answer link it produces.</p>
+      <p class="see">You should see: "signed. You agreed to 0.05 PFT to you, a … channel fee, and … paid by the sender." The signature covers those numbers.</p>
+    </li>
+    <li>
+      <h2>Lock it from the sender page</h2>
+      <p>Back in the first browser, paste the answer link into <em>Their answer</em> and press <em>Read the answer</em>. Check that the fee as signed and the fee the contract charges now are the same number. Then press <em>Lock and pay</em>.</p>
+      <p class="see">You should see: "the answer matches the request you made: same sender, amount, quote hash, deadline and channel fee", then a payment number, status LOCKED, and a lock transaction link.</p>
+      <p class="fine">If the contract's fee for that channel ever differs from the fee the recipient signed, this page refuses the lock and names both numbers. There is no "continue anyway".</p>
+    </li>
+    <li>
+      <h2>Claim it in the recipient's browser</h2>
+      <p>Take the claim link (<code>/receive#claim=…</code>) into the second browser and press <em>Claim to my wallet</em>.</p>
+      <p class="see">You should see: status CLAIMED, and "the net was paid to your wallet on chain".</p>
+    </li>
+    <li>
+      <h2>Build the receipt and check it yourself</h2>
+      <p>In the sender browser, press <em>Make the receipt</em>. It reads the contract, the lock transaction and the settlement transaction, and gives you a link. Open that link.</p>
+      <p class="see">You should see: <strong>CHAIN-VERIFIED</strong>, a line for every value read again from the chain, "Lock arguments match the receipt", and the sentence that says the receipt carries no attestor signature.</p>
+      <p class="fine">Try changing one number in the receipt before you press Verify. It comes back INVALID and names the field that disagrees. If the chain cannot be read at all, the page says COULD NOT FINISH instead, and never falls back to a pass.</p>
+    </li>
+  </ol>
+
+  <div class="note">
+    <strong>What this does not do</strong>
+    <p>No mainnet, no real payout rails, no card or bank details. The channels are fee schedules in the escrow contract, not integrations with a bank. The receipt is a statement about the chain that you re-check yourself; it is not a signature by PayoutFirst.</p>
+    <p class="fine">Everything on this path is the same live build. There is no separate demo build, no paid quote and no alternate route that behaves differently.</p>
+  </div>
+
+  <p class="fine">Other pages: <a href="./">one-browser demo</a> · <a href="./track.html">track a payment</a> · <a href="./receipt.html">check a receipt</a> · <a href="https://github.com/dannytungadi5/payoutfirst">source</a></p>
+</main>
+</body>
+</html>
