@@ -110,6 +110,18 @@
     });
   }
 
+  /* the brand goes home: first panel, top of the page, address bar clean */
+  var brand = document.querySelector("a.brand");
+  if (brand) {
+    brand.addEventListener("click", function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      if (stops.length) activate(IDS[0], false, false);
+      if (history.replaceState) history.replaceState(null, "", location.pathname);
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    });
+  }
+
   /* --------------------------------------------------- reveal on the way in
      transform and opacity only: no layout work, so narrow widths stay smooth */
   if (!reduce) {
@@ -173,17 +185,20 @@
     var caps = Array.prototype.slice.call(document.querySelectorAll(".limit")).map(function (l) {
       return l.textContent.replace(/\s+/g, " ").trim();
     });
-    var html = '<table class="cmp"><thead><tr><th scope="col">Route</th><th scope="col">Net you receive</th><th scope="col">Fee</th><th scope="col">Rate</th><th scope="col">Time</th><th scope="col">Cap and floor</th></tr></thead><tbody>';
+    var html = '<div class="cmp-grid">';
     rows.forEach(function (r) {
-      var status = r.blocked ? '<span class="cmp-no">Over fee cap</span>' : (r.sel ? '<span class="cmp-ok">Selected</span>' : '<span class="cmp-yes">Available</span>');
-      html += '<tr' + (r.sel ? ' class="on"' : "") + '><th scope="row">' + r.name + '</th>'
-        + '<td class="num" data-k="Net ">' + r.net + '</td>'
-        + '<td data-k="Fee ">' + r.fee + '</td>'
-        + '<td data-k="Rate ">' + r.rate + '</td>'
-        + '<td data-k="Time ">' + r.time + '</td>'
-        + '<td data-k="Status ">' + status + '</td></tr>';
+      var status = r.blocked ? '<span class="cmp-flag cmp-no">Over fee cap</span>'
+        : (r.sel ? '<span class="cmp-flag cmp-ok">Selected</span>' : '<span class="cmp-flag cmp-yes">Available</span>');
+      html += '<article class="cmp-card' + (r.sel ? ' is-on' : '') + (r.blocked ? ' is-no' : '') + '">'
+        + '<div class="cmp-h"><h3 class="cmp-name">' + r.name + '</h3>' + status + '</div>'
+        + '<p class="cmp-net"><span class="cmp-k">Net you receive</span><b>' + r.net + '</b></p>'
+        + '<dl class="cmp-rows">'
+        + '<div class="cmp-row"><dt>Fee</dt><dd>' + r.fee + '</dd></div>'
+        + '<div class="cmp-row"><dt>Rate</dt><dd>' + r.rate + '</dd></div>'
+        + '<div class="cmp-row"><dt>Time</dt><dd>' + r.time + '</dd></div>'
+        + '</dl></article>';
     });
-    html += "</tbody></table>";
+    html += '</div>';
     if (caps.length) html += '<ul class="cmp-foot">' + caps.map(function (c) { return "<li>" + c + "</li>"; }).join("") + "</ul>";
     wrap.innerHTML = html;
   }
