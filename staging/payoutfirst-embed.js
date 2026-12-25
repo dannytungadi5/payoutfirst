@@ -117,7 +117,7 @@
       <div class="pf-kv"><span>session wallet</span><span data-wallet>none</span></div>
       <button data-start>Create session wallet</button>
       <button data-copy>Copy wallet address</button>
-      <p class="pf-note">Test tokens are sent manually for now: send this address to the operator.</p>
+      <p class="pf-note">The session wallet receives testnet XLM and test tokens after setup.</p>
       <pre class="pf-log" data-walletlog>idle</pre>
 
       <div class="pf-step">
@@ -347,6 +347,7 @@
       if (state.timer) { clearInterval(state.timer); state.timer = null; }
       localStorage.removeItem("payoutfirst.wallet");
       localStorage.removeItem("payoutfirst.dripped");
+      localStorage.removeItem("payoutfirst.testTokenDripped");
       $("[data-wallet]").textContent = "none";
       $("[data-walletlog]").textContent = "idle";
       $("[data-locklog]").textContent = "idle";
@@ -398,11 +399,38 @@
           }
         }
         const native = acct.balances.find((b) => b.asset_type === "native");
-        const tok = acct.balances.find((b) => b.asset_code === "USDC" && b.asset_issuer === cfg.tokenIssuer);
-        say("[data-walletlog]", tok
-          ? "balance " + tok.balance + " " + cfg.tokenLabel
-          : "no trustline yet for " + cfg.tokenLabel + " · add the trustline, then ask for test tokens");
-        renderQuote();   // the fee comes from the contract, so the quote has to be re-asked now that a wallet exists
+        let tok = acct.balances.find((b) => b.asset_code === "USDC" && b.asset_issuer === cfg.tokenIssuer);
+        if (!tok) {
+          say("[data-walletlog]", "no trustline yet for " + cfg.tokenLabel + " · add the trustline, then try again");
+        } else {
+          let tokenBalance = Number(tok.balance || "0");
+          const required = Number($("[data-amount]").value || "1");
+          if (tokenBalance < required && localStorage.getItem("payoutfirst.testTokenDripped") !== "1") {
+            try {
+              const response = await fetch("/api/faucet", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ address: state.wallet.publicKey }),
+              });
+              const result = await response.json();
+              if (!response.ok) {
+                say("[data-walletlog]", "test-token faucet " + response.status + ": " +
+                  (result.error || "request failed") + (result.detail ? " (" + result.detail + ")" : ""));
+              } else {
+                localStorage.setItem("payoutfirst.testTokenDripped", "1");
+                say("[data-walletlog]", "test-token faucet sent " + result.sent + " " + cfg.tokenLabel +
+                  " · tx " + result.hash + " · " + result.explorer);
+                acct = await horizon.loadAccount(state.wallet.publicKey);
+                tok = acct.balances.find((b) => b.asset_code === "USDC" && b.asset_issuer === cfg.tokenIssuer);
+                tokenBalance = Number((tok && tok.balance) || "0");
+              }
+            } catch (e) {
+              say("[data-walletlog]", "test-token faucet ERROR " + e.message);
+            }
+          }
+          say("[data-walletlog]", "balance " + tokenBalance + " " + cfg.tokenLabel);
+        }
+        renderQuote();
       } catch (e) { say("[data-walletlog]", "ERROR " + e.message); cb.onError && cb.onError({ step: "wallet", error: e.message }); }
     });
 
