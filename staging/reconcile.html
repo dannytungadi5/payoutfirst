@@ -397,7 +397,10 @@ async function reconcile() {
         if (ledger > top) top = ledger;
         // several events can share one ledger, and a full page can stop in the middle of one, so
         // the identity of an event is what it says, not the token that points at it
-        const key = [e.txHash, e.ledger, (e.topic || []).join("|"), e.value, e.pagingToken].join("~");
+        // the event id is unique per event and stable across re-asks. Without it, two transfers in
+        // one transaction with the same destination and the same amount collapse into one, and a
+        // split paid in two equal legs reads as a single payment.
+        const key = e.id || [e.txHash, e.ledger, e.transactionIndex, e.operationIndex, (e.topic || []).join("|"), e.value].join("~");
         if (seen.has(key)) continue;
         seen.add(key); events.push(e); fresh += 1;
       }
