@@ -24,16 +24,30 @@
   .clock{font-variant-numeric:tabular-nums;color:var(--ink)}
   .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#1b2413;color:var(--ink)}
   .warn{color:var(--bad);font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th{text-align:left;color:var(--dim);font-weight:500;font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:5px 6px;border-bottom:1px solid var(--line)}
+  td{padding:6px;border-bottom:1px dashed #1b2413;word-break:break-all}
+  td.mono{font-family:ui-monospace,monospace;font-size:11px}
 </style>
 </head>
 <body>
 <h1>PayoutFirst — staging</h1>
 <p class="disc">
-  <strong>Testnet demo.</strong> Test XLM on Stellar testnet, no real money moves. Only the channel fee is simulated.
+  <strong>Testnet demo.</strong> USDC (test token) on Stellar testnet, no real money moves. Fee and net are the contract's own fee_for/total_for answers.
 </p>
 <p class="disc" id="rateLine" style="border-color:#26331a">
   rate: <span id="rateValue">loading…</span>
 </p>
+
+<section id="live-demo">
+  <h2>Demo — live flow <span class="tag">LIVE · USDC TEST TOKEN</span></h2>
+  <p class="disc" style="margin:0 0 12px">
+    <strong>USDC (test token) on Stellar testnet.</strong> Wallet session, channel and split, lock, then claim. Every step
+    below is a real testnet transaction: the wallet is funded by friendbot, the fee comes from the contract's fee_for for the chosen channel, paid by the sender on top, and the recipient receives the amount exactly. The demo locks the test token CCH2TQ6L…3N77PM3 (USDC,
+    issuer GAXV423…MR7ZC). A wallet needs a trustline for that asset and test tokens from the issuer before it can lock.
+  </p>
+  <div id="pf-demo"></div>
+</section>
 
 <section>
   <h2>1. Wallet</h2>
@@ -44,7 +58,7 @@
 
 <section>
   <h2>2. Sender: choose a route, then lock</h2>
-  <label>Amount (XLM)</label><input id="amount" value="1" />
+  <label>Amount (USDC, test token)</label><input id="amount" value="1" />
   <label>Route the recipient wants</label>
   <select id="route">
     <option value="bank">bank transfer</option>
@@ -67,6 +81,9 @@
 <section>
   <h2>3. Payment</h2>
   <div class="kv"><span>payment id</span><span id="pid">—</span></div>
+  <div class="kv"><span>payout id</span><span id="ppayout">—</span></div>
+  <div class="kv"><span>muxed id on the treasury</span><span id="pmuxid">—</span></div>
+  <div class="kv"><span>payout address (muxed, M…)</span><span id="pwaddr">—</span></div>
   <div class="kv"><span>route locked in the contract</span><span id="proute">—</span></div>
   <div class="kv"><span>legs locked in the contract</span><span id="plegs">—</span></div>
   <div class="kv"><span>status from the contract</span><span id="pstatus">—</span></div>
@@ -79,6 +96,20 @@
 </section>
 
 <section>
+  <h2>Sender: payouts and their payout addresses</h2>
+  <p class="disc" style="margin:0 0 10px">
+    One treasury account, one muxed address per payout. The recipient sees the same address on their screen,
+    and the treasury's transfer events carry that muxed id, so reconciliation needs no memo.
+    These are muxed account addresses (M…), not the muxed contract address (W…).
+  </p>
+  <table>
+    <thead><tr><th>payout</th><th>muxed id</th><th>payout address</th><th>net</th><th>state</th></tr></thead>
+    <tbody id="payoutRows"><tr><td colspan="5" style="color:var(--dim)">no payouts in this session yet</td></tr></tbody>
+  </table>
+  <button id="toReconcile" class="ghost">Open reconciliation</button>
+</section>
+
+<section>
   <h2>Recorded runs <span class="tag">RECORDED, not live</span></h2>
   <p class="disc" style="margin:8px 0 0">
     These are fixed transactions from earlier runs. They are evidence, not state: the buttons above never read them.
@@ -88,6 +119,8 @@ split 60/40      lock a89103b4650c4079a85dfeab344b0f005e241fdcde5fd179ec651d1d82
 </section>
 
 <script src="sdk.js"></script>
+<script src="payoutfirst-embed.js"></script>
+<script src="muxed.js"></script>
 <script type="module">
 import * as pf from "./plumbing.js";
 const $ = (id) => document.getElementById(id);
@@ -103,8 +136,8 @@ let rateTimer = null;
 const RATE_URL = "https://open.er-api.com/v6/latest/USD";
 const RATE_MAX_AGE_MS = 5 * 60 * 1000;
 
-function fmtWita(d) {
-  return new Date(d).toLocaleTimeString("id-ID", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit" }) + " WITA";
+function fmtClock(d) {
+  return new Date(new Date(d).getTime() + 8 * 3600 * 1000).toISOString().slice(11, 16) + " UTC+8";
 }
 
 function renderRate() {
@@ -115,11 +148,11 @@ function renderRate() {
     return;
   }
   const age = Date.now() - rate.fetchedAt;
-  const staleNote = rateStale ? ` · STALE, last good ${fmtWita(rate.fetchedAt)}` : "";
+  const staleNote = rateStale ? ` · STALE, last good ${fmtClock(rate.fetchedAt)}` : "";
   $("rateLine").innerHTML =
     `rate: <strong>${rate.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> IDR/USD` +
-    ` · source ${rate.source} · fetched ${fmtWita(rate.fetchedAt)}` +
-    ` · provider updated ${fmtWita(rate.providerUpdatedAt)}${staleNote}`;
+    ` · source ${rate.source} · fetched ${fmtClock(rate.fetchedAt)}` +
+    ` · provider updated ${fmtClock(rate.providerUpdatedAt)}${staleNote}`;
   if (age > RATE_MAX_AGE_MS) $("rateLine").innerHTML += " · too old, lock disabled";
 }
 
@@ -153,14 +186,17 @@ function renderQuote() {
 }
 pf.setEscrowAdapter(pf.contractAdapter());
 
-function resetAll() {
+function resetAll(keepSession) {
   wallet = null; paymentId = null; deadlineUnix = null; status = null;
   if (ticker) { clearInterval(ticker); ticker = null; }
-  localStorage.removeItem("payoutfirst.wallet");
-  localStorage.removeItem("payoutfirst.dripped");
+  if (!keepSession) {   // a reload must not throw the session wallet away; only "Start over" does
+    localStorage.removeItem("payoutfirst.wallet");
+    localStorage.removeItem("payoutfirst.dripped");
+  }
   $("wallet").textContent = "none"; $("walletLog").textContent = "idle";
   $("lockLog").textContent = "idle"; $("claimLog").textContent = "idle";
   $("pid").textContent = "—"; $("proute").textContent = "—"; $("plegs").textContent = "—";
+  $("ppayout").textContent = "—"; $("pmuxid").textContent = "—"; $("pwaddr").textContent = "—";
   $("pstatus").textContent = "—"; $("qhash").textContent = "—"; $("clock").textContent = "—";
   $("route").value = "bank"; $("split").value = "off"; $("amount").value = "1"; $("deadline").value = "90";
   $("routeWarn").hidden = false ? false : true;
@@ -168,6 +204,23 @@ function resetAll() {
 }
 
 function routeBlocked() { return BLOCKED.has($("route").value); }
+
+function payoutIdFor(id) { return "PF-" + String(id).padStart(4, "0"); }
+
+function renderPayoutList() {
+  const rows = window.PFMuxed.readRegistry().filter((r) => !r.treasury || r.treasury === window.PFMuxed.TREASURY);
+  if (!rows.length) {
+    $("payoutRows").innerHTML = '<tr><td colspan="5" style="color:var(--dim)">no payouts in this session yet</td></tr>';
+    return;
+  }
+  $("payoutRows").innerHTML = rows.map((r) => `<tr>
+      <td class="mono">${r.payout}</td>
+      <td class="mono">${r.muxedId}</td>
+      <td class="mono">${r.wAddress}</td>
+      <td class="mono">${r.expected} USDC (test token)</td>
+      <td class="mono">${r.state || "LOCKED, not sent"}</td>
+    </tr>`).join("");
+}
 
 function syncControls() {
   const blocked = routeBlocked();
@@ -201,6 +254,10 @@ async function refresh() {
   $("plegs").textContent = p.legs.map((l) => `${l.bps / 100}% → ${l.to.slice(0, 6)}…`).join(", ");
   $("pstatus").textContent = p.status;
   $("qhash").textContent = p.quoteHash.slice(0, 16) + "…";
+  const muxId = window.PFMuxed.muxIdFor(p.id);
+  $("ppayout").textContent = payoutIdFor(p.id);
+  $("pmuxid").textContent = muxId;
+  $("pwaddr").textContent = window.PFMuxed.payoutAddressFor(muxId);
   startClock(); syncControls();
 }
 
@@ -213,7 +270,7 @@ $("start").addEventListener("click", async () => {
     $("wallet").textContent = wallet.publicKey.slice(0, 8) + "…" + wallet.publicKey.slice(-4);
     say($("walletLog"), "wallet " + wallet.publicKey);
     say($("walletLog"), "drip " + JSON.stringify(await pf.dripOnce(wallet.publicKey)));
-    say($("walletLog"), "balance " + (await pf.balance(wallet.publicKey)).xlm + " XLM");
+    say($("walletLog"), "balance " + (await pf.balance(wallet.publicKey)).xlm + " (native XLM, not the test token)");
   } catch (e) { say($("walletLog"), "ERROR " + e.message); }
 });
 
@@ -239,6 +296,21 @@ $("lock").addEventListener("click", async () => {
     });
     say($("lockLog"), `lock route=${route} split=${split} ` + JSON.stringify(res));
     paymentId = res.returned !== null && res.returned !== undefined ? String(res.returned) : null;
+    if (paymentId !== null) {
+      const muxId = window.PFMuxed.muxIdFor(paymentId);
+      window.PFMuxed.addPayout({
+        payout: payoutIdFor(paymentId),
+        paymentId: String(paymentId),
+        muxedId: muxId,
+        wAddress: window.PFMuxed.payoutAddressFor(muxId),
+        treasury: window.PFMuxed.TREASURY,
+        expected: (net / 1e7).toFixed(7),
+        route,
+        tx: res.hash || null,
+        state: "LOCKED, not sent",
+      });
+      renderPayoutList();
+    }
     await refresh();
   } catch (e) { say($("lockLog"), "ERROR " + e.message); }
 });
@@ -260,10 +332,26 @@ $("reclaim").addEventListener("click", async () => {
 });
 
 $("reset").addEventListener("click", resetAll);
+$("toReconcile").addEventListener("click", () => { window.location.href = "./reconcile.html"; });
 
-resetAll();
+if (window.PayoutFirst) {
+  try {
+    window.PayoutFirst.init(document.getElementById("pf-demo"), {
+      sdkUrl: "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js",
+    });
+  } catch (e) {
+    document.getElementById("pf-demo").textContent = "live flow failed to start: " + e.message;
+  }
+}
+resetAll(true);   // keep the saved session wallet across reloads
+renderPayoutList();
 fetchRate();
 rateTimer = setInterval(fetchRate, 60000);
 </script>
+
+<footer style="max-width:1100px;margin:48px auto 32px;padding:18px 20px;border-top:1px solid #222;font:13px/1.6 ui-monospace,monospace;color:#8a8a93">
+  <a href="https://github.com/dannytungadi5/payoutfirst" style="color:#c8ff00;text-decoration:none">github.com/dannytungadi5/payoutfirst</a>
+  <span> · testnet only · amounts are USDC (test token), not real money</span>
+</footer>
 </body>
 </html>
