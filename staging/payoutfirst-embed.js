@@ -510,10 +510,40 @@ async function start() {
     paint();
     await fundOne("sender", say);
     await fundOne("recipient", say);
-    state.log = "both wallets are funded and can hold " + cfg.tokenCode;
+    const senderPft = state.wallet.sender && typeof state.wallet.sender.pft === "number" ? state.wallet.sender.pft : null;
+    if (senderPft === null) {
+      state.log = "wallets created; the sender balance has not come back from Horizon yet";
+    } else if (senderPft <= 0) {
+      state.log = "wallets created, but the faucet has not sent " + cfg.tokenCode + " to the sender wallet, so there is nothing to lock. The testnet faucet rate-limits by address and by network, so it can refuse for a few minutes: press Retry funding, or start a new round later.";
+    } else {
+      state.log = "both wallets are funded and can hold " + cfg.tokenCode;
+    }
     await readFees();
   } catch (e) {
     state.log = "ERROR " + readableError(e);
+  }
+  state.busy = null;
+  paint();
+}
+
+// the faucet refuses while it is rate-limiting, and the only honest way out is to ask again
+async function retryFunding() {
+  if (state.busy) return;
+  if (!state.wallet.sender || !state.wallet.recipient) { await start(); return; }
+  state.busy = "funding";
+  state.log = "asking the faucet again...";
+  paint();
+  const say = (line) => { state.log = line; paint(); };
+  try {
+    await fundOne("sender", say);
+    await fundOne("recipient", say);
+    await refreshBalances();
+    const pft = typeof state.wallet.sender.pft === "number" ? state.wallet.sender.pft : null;
+    state.log = pft !== null && pft > 0
+      ? "the faucet answered: the sender wallet holds " + units(Math.round(pft * 1e7)) + " " + cfg.tokenCode
+      : "the faucet still has not sent " + cfg.tokenCode + " to the sender wallet; try again in a minute";
+  } catch (e) {
+    state.log = "funding failed: " + readableError(e);
   }
   state.busy = null;
   paint();
@@ -657,6 +687,7 @@ async function boot() {
   view.onAction("claim", claim);
   view.onAction("reclaim", reclaim);
   view.onAction("forget", forget);
+  view.onAction("fund", retryFunding);
 
   restoreWallets();
   paint();
