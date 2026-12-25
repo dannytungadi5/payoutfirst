@@ -400,7 +400,6 @@ function renderClaimFacts() {
   $("#claimFacts").innerHTML = `
     <div><dt>Received</dt><dd>200.00 USDC</dd></div>
     <div><dt>Fee you paid</dt><dd>0.00 (sponsored)</dd></div>
-    <div><dt>Claim tx</dt><dd>4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e</dd></div>
   `;
 }
 

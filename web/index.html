@@ -456,12 +456,12 @@
   <section class="panel" id="proof" role="tabpanel" aria-labelledby="tab-proof" tabindex="0">
     <p class="sec-kick">Proof</p>
     <h2 class="sec-h">Every number here can be checked.</h2>
-    <p class="sec-sub">Four locks, two claims, one reclaim and three rejections were recorded against the deployed contract. Every hash opens in the explorer, and the repo holds the raw records.</p>
+    <p class="sec-sub">This is the regression run on the deployed contract: four locks, two claims, one reclaim, one third-party claim rejected on chain, and two rejections in simulation. Every hash opens in the explorer.</p>
     <ul class="proof-facts">
       <li><b>Contract</b> CDXKQBS, Stellar testnet. Every hash below is an escrow transaction on it and opens in the explorer.</li>
       <li><b>Four locks</b> ledgers 6430374 to 6430385, one per payment.</li>
       <li><b>Two claims and one reclaim</b> including a 95 / 5 split paid in one transaction.</li>
-      <li><b>Three rejections</b> one third-party claim failed on chain because the recipient did not authorise it; a second claim and a second reclaim were rejected in simulation with contract error 6.</li>
+      <li><b>Rejections</b> one third-party claim failed on chain because the recipient did not authorise it. A second claim and a second reclaim were rejected in simulation with contract error 6, so they carry no ledger hash.</li>
       <li><b>Repository</b> <a href="https://github.com/dannytungadi5/payoutfirst" target="_blank" rel="noopener noreferrer">source, scripts and evidence files</a>.</li>
     </ul>
     <p class="panel-actions"><a class="btn-solid" href="?screen=proof#demo">Open the recorded proof screen</a> <a class="btn-line" href="#demo">Back to the replay</a></p>
