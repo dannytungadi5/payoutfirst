@@ -725,10 +725,23 @@ export function decodeRequest(code) {
   return req;
 }
 
-export function splitLegs(dest, split) {
-  if (split === "60") return [[dest, 6000], [dest, 4000]];
-  if (split === "50") return [[dest, 5000], [dest, 5000]];
+/* The legs the recipient signs. `second` is a second destination they name for the minority
+ * share: a split can pay two different addresses, not one address twice. Empty means the whole
+ * payout goes to their own wallet, split or not. */
+export function splitLegs(dest, split, second) {
+  const other = String(second || "").trim() || dest;
+  if (split === "60") return [[dest, 6000], [other, 4000]];
+  if (split === "50") return [[dest, 5000], [other, 5000]];
   return [[dest, 10000]];
+}
+
+/* A Stellar account id, checked before it can become a payout destination: a typo here would pay
+ * a stranger, so the page refuses anything that is not a valid public key. */
+export function isAccountId(value) {
+  try {
+    sdkSync().StrKey.decodeEd25519PublicKey(String(value || "").trim());
+    return true;
+  } catch (e) { return false; }
 }
 
 /* Reads a code, or a link that carries one, out of whatever was pasted. */
