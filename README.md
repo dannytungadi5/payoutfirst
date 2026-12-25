@@ -87,7 +87,7 @@ The full record, including the legs, the balances before and after, and the resu
 
 ## Receipt
 
-[`evidence/receipt-8.json`](evidence/receipt-8.json) is the receipt for the passkey settlement of payment 8 on the canonical escrow. It carries the escrow, the account, the payment id, the net, the fee, the payout address and the legs, signed with the account's P-256 passkey over the canonical payload. A verifier checks three things: the signature against the account's signer, that the claim transaction is a settlement of that payment on that escrow, and that every leg in the receipt was paid in that transaction.
+[`evidence/receipt-8.json`](evidence/receipt-8.json) is the receipt for the passkey settlement of payment 8 on the canonical escrow. It carries the escrow, the account, the payment id, the net, the fee, the payout address and the legs, signed with the account's P-256 passkey over the canonical payload. A verifier checks three things: the signature against the account's signer, that the claim transaction is a settlement of that payment on that escrow, and that every leg in the receipt was paid in that transaction. That receipt is v1: `scripts/verify_receipt.py` reads the v2 format, so it refuses this file and says why. [`evidence/receipt-8-v2.json`](evidence/receipt-8-v2.json) is the v2 receipt for the same settlement, with the asset and the settlement kind bound in, and that is the file the verifier accepts.
 
 `evidence/receipt-9.json` and `evidence/receipt-9-tampered.json` belong to the earlier deployment described below. They are not receipts for the canonical contract.
 
@@ -180,16 +180,16 @@ Check the receipts, including the forged one:
 python3 scripts/test_verify_receipt.py
 ```
 
-Expected: `Ran 9 tests` then `OK`, with printed lines that include `receipt-8.json: VALID - signature, escrow record and settlement transaction all agree` and `receipt-9-forged-anytx.json: INVALID - signature does not verify against the signer recorded in account contract ...`. These tests read testnet RPC and Horizon. They sign nothing and send nothing.
+Expected: `Ran 14 tests` then `OK`. The suite builds its tamper cases from the real payment 8 receipt and prints a line for each one. The good case reads `case: VALID - signature, escrow record and settlement transaction all agree, and the settlement binds this payment`. Each tampered case reads `case: INVALID - signature does not verify against the signer recorded in account contract ...` and then names the disagreement: a changed net, a leg paid to another address, legs that add up to 9000 bps instead of 10000, a settlement transaction that is not this payment's claim. The v1 receipts in `evidence/` are refused earlier, because the verifier reads v2. These tests read testnet RPC and Horizon. They sign nothing and send nothing.
 
 One receipt at a time:
 
 ```
+python3 scripts/verify_receipt.py evidence/receipt-8-v2.json
 python3 scripts/verify_receipt.py evidence/receipt-8.json
-python3 scripts/verify_receipt.py evidence/receipt-9-forged-anytx.json
 ```
 
-Expected output: `VALID: signature, escrow record and settlement transaction all agree` for the first, `INVALID: signature does not verify against the signer recorded in account contract ...` for the second.
+Expected output: `VALID: signature, escrow record and settlement transaction all agree, and the settlement binds this payment` for the first. For the second, `INVALID: this verifier reads payoutfirst.receipt.v2 ... this receipt says 'payoutfirst.receipt.v1'`: it predates the v2 format, so the verifier cannot tie it to the escrow's token or to the settlement, and says that instead of guessing.
 
 Check the deployment this submission names, with no keys and no setup:
 
