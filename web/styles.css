@@ -1319,7 +1319,6 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after { transition: none
 .ts-cta { margin: 18px 0 0; }
 
 @media (max-width: 900px) {
-  .qr-block { display: none; }
   .ts-cta .btn-solid { width: 100%; }
 }
 
@@ -1408,7 +1407,6 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after { transition: none
   .why-lead p { margin: 0 0 10px; font-size: 16px; line-height: 1.6; color: var(--body); }
   .why-lead p:last-child { margin-bottom: 0; }
   .hero-aside { align-self: start; }
-  .hero-aside .qr-block { display: none; }
 }
 
 /* ------------------------------------------- live flow container (demo tab) */
@@ -1658,7 +1656,6 @@ html.anim .beat.rev .beat-viz path, html.anim .beat.rev .beat-viz rect, html.ani
   .beat-viz svg { width: 64px; height: 34px; }
   .beat-k { grid-area: k; margin: 0; }
   .beat-t { grid-area: t; font-size: 13.5px; max-width: 32ch; margin: 0 auto; }
-  .hero-aside .qr-block { display: none; }
 }
 
 @media (max-width: 380px) {

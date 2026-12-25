@@ -1,14 +1,14 @@
 /* Landing: tabs, plus three moves that each carry a meaning. */
 (function () {
   /* one place to change when the end-to-end flow is live */
-  var REPLAY_URL = "https://landing.payoutfirst.pages.dev/#demo";
+  var LIVE_APP = "https://feat-settlement-v2.payoutfirst-staging.pages.dev/";
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) document.documentElement.classList.add("no-anim");
   requestAnimationFrame(function () { document.body.classList.add("ready"); });
 
-  /* the replay stays on this page; the QR encodes the same address */
+  /* the QR is the only thing here that leaves the page for the app itself */
   var qr = document.querySelector(".qr-block");
-  if (qr && qr.getAttribute("data-url") !== REPLAY_URL) { qr.hidden = true; console.warn("QR hidden: it encodes a different URL than the replay anchor"); }
+  if (qr && qr.getAttribute("data-url") !== LIVE_APP) { qr.hidden = true; console.warn("QR hidden: it encodes a different URL than the live app"); }
 
   /* --------------------------------------------------------------- page map */
   var track = document.querySelector(".sm-track");
