@@ -202,6 +202,7 @@
     <div class="col-block">
       <p class="cap">More</p>
       <ul class="col-links">
+        <li><a href="./track.html" data-footer-track>Track a payment</a></li>
         <li><a href="./receipt.html">Check a payout receipt</a></li>
         <li><a href="./reconcile.html">Open reconciliation</a></li>
         <li><a href="https://github.com/dannytungadi5/payoutfirst">Source repository</a></li>
@@ -215,5 +216,25 @@
 </main>
 
 <script type="module" src="./payoutfirst-embed.js"></script>
+<script>
+  // the footer link follows the payment the page is showing, when there is one, so a sender
+  // can share the same answer the card offers. With no payment open it stays a plain link.
+  (function () {
+    var link = document.querySelector("[data-footer-track]");
+    if (!link) return;
+    function sync() {
+      var id = document.querySelector("[data-tape-id]");
+      var text = id ? String(id.textContent || "").trim().replace(/^#/, "") : "";
+      var ok = /^[0-9]+$/.test(text);
+      link.setAttribute("href", ok ? "./track.html?id=" + text : "./track.html");
+    }
+    sync();
+    // the tape fills in after the contract answers, so watch for it rather than guess a timing
+    var tape = document.querySelector(".tape");
+    if (tape && window.MutationObserver) {
+      new MutationObserver(sync).observe(tape, { childList: true, subtree: true, characterData: true });
+    }
+  })();
+</script>
 </body>
 </html>
