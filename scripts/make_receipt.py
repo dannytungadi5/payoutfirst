@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric import utils as ecutils
 from stellar_sdk import Keypair
 
-ESCROW = "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA"
+ESCROW = os.environ.get("PF_ESCROW", "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA")
 PAYMENT_ID = int(sys.argv[1]) if len(sys.argv) > 1 else 9
 CLAIM_TX = sys.argv[2] if len(sys.argv) > 2 else "039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10"
 
@@ -40,11 +40,16 @@ def main():
         "escrow": ESCROW,
         "account": state["account_contract"],
         "payment_id": PAYMENT_ID,
-        "quote_hash": view["quote_hash"],
+        "quote_hash": view["quote_hash"] if isinstance(view["quote_hash"], str) else view["quote_hash"].hex(),
         "net": str(view["net_amount"]),
         "fee": str(view["fee"]),
         "payout_address": view["dest"] if isinstance(view["dest"], str) else str(view["dest"]),
         "payout_id": view["dest_muxed_id"],
+        "legs": [
+            {"to": leg["to"] if isinstance(leg["to"], str) else str(leg["to"]),
+             "bps": int(leg["bps"])}
+            for leg in (view.get("legs") or [])
+        ],
         "channel": view["route"],
         "claim_tx": CLAIM_TX,
         "ledger_time": int(tx["created_at"].replace("-", "").replace(":", "").replace("T", "").replace("Z", "")[:14])
