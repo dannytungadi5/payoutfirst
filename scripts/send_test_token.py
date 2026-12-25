@@ -18,6 +18,8 @@ from stellar_sdk.exceptions import BadRequestError
 HORIZON = "https://horizon-testnet.stellar.org"
 PASSPHRASE = Network.TESTNET_NETWORK_PASSPHRASE
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from pf_state import load_state
+
 server = Server(HORIZON)
 
 
@@ -26,7 +28,7 @@ def main():
         print(__doc__)
         return 1
     destination, amount = sys.argv[1], sys.argv[2]
-    state = json.load(open(os.path.join(ROOT, "keys", "state-escrow.json")))
+    state = load_state(os.path.join(ROOT, "keys", "state-escrow.json"), "scripts/send_test_token.py")
     issuer = Keypair.from_secret(state["issuer"]["secret"])
     asset = Asset("USDC", issuer.public_key)
     print("asset %s:%s" % (asset.code, asset.issuer))

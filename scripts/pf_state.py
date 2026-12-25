@@ -56,7 +56,7 @@ file with PF_STATE=/path/to/state-escrow.json.
 
 def load_state(path=None, what="this script"):
     """Return the parsed state file, or exit with a message that says what to do next."""
-    chosen = path or os.environ.get("PF_STATE") or DEFAULT
+    chosen = os.environ.get("PF_STATE") or path or DEFAULT
     if not os.path.exists(chosen):
         sys.exit(MISSING.format(what=what, path=chosen, default=DEFAULT, script="scripts/" + os.path.basename(sys.argv[0])))
     try:

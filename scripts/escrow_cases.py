@@ -18,10 +18,12 @@ HORIZON = "https://horizon-testnet.stellar.org"
 STELLAR = os.environ.get("STELLAR_BIN", "stellar")
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+from pf_state import load_state
+
 STATE = os.path.join(ROOT, "keys", "state-escrow.json")
 EVIDENCE = os.path.join(ROOT, "evidence", "escrow-contract.json")
 
-state = json.load(open(STATE))
+state = load_state(STATE, "scripts/escrow_cases.py")
 CID = state["contract_id"]
 SAC = state["sac"]
 SENDER = state["sender"]["public"]

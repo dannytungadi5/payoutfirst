@@ -29,10 +29,12 @@ PASSPHRASE = Network.TESTNET_NETWORK_PASSPHRASE
 BASE_FEE = 100000
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from pf_state import load_state
+
 STATE_PATH = os.path.join(ROOT, "keys", "state-escrow.json")
 EVIDENCE = os.path.join(ROOT, "evidence", "relayer-claim.json")
 
-state = json.load(open(STATE_PATH))
+state = load_state(STATE_PATH, "scripts/relayer_claim.py")
 server = SorobanServer(RPC)
 horizon = __import__("stellar_sdk").Server(HORIZON)
 
