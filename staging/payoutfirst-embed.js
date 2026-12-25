@@ -184,8 +184,9 @@
         <div class="pf-kv"><span>channel fee (from the contract)</span><span data-feebps>—</span></div>
         <div class="pf-kv"><span>you pay</span><span data-totalq>—</span></div>
         <div class="pf-kv"><span>recipient receives</span><span data-netq>—</span></div>
-        <div class="pf-kv"><span>in IDR at the live rate</span><span data-idr>—</span></div>
+        <div class="pf-kv"><span>in IDR (demo convention: 1 PFT = 1 USD)</span><span data-idr>—</span></div>
         <div class="pf-kv"><span>legs at lock</span><span data-legsq>—</span></div>
+        <p class="pf-note">The IDR figure uses the live USD/IDR rate on the demo convention that 1 PFT counts as 1 USD. PFT is a self-issued test token; that is not a market price for it.</p>
         <p class="pf-warn" data-validate hidden></p>
         <button data-lock disabled>Lock</button>
         <pre class="pf-log" data-locklog>idle</pre>
