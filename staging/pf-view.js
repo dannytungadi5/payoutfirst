@@ -47,10 +47,13 @@ export function createView(root) {
     stage.dataset.phase = state.phase;
 
     /* ---------------------------------------------------------- sender side */
-    set("[data-sender-addr]", state.sender ? short(state.sender.address) : "no wallet yet");
-    set("[data-recipient-addr]", state.recipient ? short(state.recipient.address) : "no wallet yet");
-    if (state.sender) $("[data-sender-addr]").title = state.sender.address;
-    if (state.recipient) $("[data-recipient-addr]").title = state.recipient.address;
+    // a wallet restored from this browser's storage carries its public key, not an "address"
+    // field, so the header has to fall back to it instead of drawing a bare dash
+    const addrOf = (w) => (w ? w.address || w.publicKey : null);
+    set("[data-sender-addr]", addrOf(state.sender) ? short(addrOf(state.sender)) : "no wallet yet");
+    set("[data-recipient-addr]", addrOf(state.recipient) ? short(addrOf(state.recipient)) : "no wallet yet");
+    if (addrOf(state.sender)) $("[data-sender-addr]").title = addrOf(state.sender);
+    if (addrOf(state.recipient)) $("[data-recipient-addr]").title = addrOf(state.recipient);
 
     const net = Number(state.amount) || 0;
     const quote = state.quote;
@@ -157,7 +160,8 @@ export function createView(root) {
       link.href = "./track.html?id=" + encodeURIComponent(pay.id);
       set("[data-lock-status]", payRead ? (pay.status || "-") : "reading...");
       set("[data-lock-clock]", !payRead ? "-"
-        : pay.status === "CLAIMED" || pay.status === "RECLAIMED" ? pay.status.toLowerCase()
+        : pay.status === "CLAIMED" ? "settled before the deadline"
+        : pay.status === "RECLAIMED" ? "passed before a claim"
         : state.clock === null ? "-" : state.clock > 0 ? state.clock + "s left" : "deadline passed");
     }
 
@@ -217,7 +221,9 @@ export function createView(root) {
     // never "idle" once there is a payment: the line says what state the money is in
     const stateLine = pay
       ? "payment #" + pay.id + (payRead ? " is " + pay.status + " on the ledger" : " is being read from the contract")
-      : "no payment yet: both wallets are ready, the recipient picks a route first";
+      : wallets
+        ? "no payment yet: both wallets are ready, the recipient picks a route first"
+        : "no payment yet: create the two wallets, then the recipient picks a route";
     set("[data-log]", state.log && state.log !== "idle" ? state.log : stateLine);
     set("[data-claim-log]", state.claimLog && state.claimLog !== "idle" ? state.claimLog : (pay ? stateLine : "idle"));
 
