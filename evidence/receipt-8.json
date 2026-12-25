@@ -1,0 +1,28 @@
+{
+  "payload": {
+    "kind": "payoutfirst.receipt.v1",
+    "network": "testnet",
+    "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+    "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "payment_id": 8,
+    "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
+    "net": "30000000",
+    "fee": "375000",
+    "payout_address": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+    "payout_id": null,
+    "legs": [
+      {
+        "to": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+        "bps": 10000
+      }
+    ],
+    "channel": "bank",
+    "claim_tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+    "claim_ledger": 6431727,
+    "claim_closed_at": "2026-12-25T07:04:54Z"
+  },
+  "signature": "b7bca1b173c6bc007d318a425efc03a04d4c2cad27ff389a926fefe0549d8e7c41e445be65f26a15f46636e26217a23844abdb7e0b53c12c2fe8b3c73e766a00",
+  "signer_public_key": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87",
+  "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
+  "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
+}

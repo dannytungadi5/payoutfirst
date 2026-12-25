@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PayoutFirst — receipt check</title>
+<style>
+  :root { --paper:#0b0b0d; --ink:#f2f2ef; --muted:#8a8a93; --acid:#c8ff00; --coral:#ff5b3a; --grid:#1d1d21; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; padding:28px 20px 64px; }
+  header { display:flex; align-items:baseline; gap:14px; border-bottom:1px solid var(--grid); padding-bottom:14px; margin-bottom:24px; }
+  .brand { font-weight:800; letter-spacing:.14em; font-size:13px; }
+  .brand span { color:var(--acid); }
+  h1 { font-size:26px; line-height:1.2; margin:0 0 6px; }
+  p.lede { color:var(--muted); margin:0 0 22px; max-width:70ch; }
+  textarea { width:100%; min-height:220px; background:#111114; color:var(--ink); border:1px solid var(--grid);
+    border-radius:10px; padding:14px; font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; resize:vertical; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0 8px; }
+  button { font:inherit; cursor:pointer; border-radius:999px; padding:11px 20px; border:1px solid var(--grid); background:#15151a; color:var(--ink); }
+  button.primary { background:var(--acid); color:#0b0b0d; border-color:var(--acid); font-weight:700; }
+  button:disabled { opacity:.55; cursor:progress; }
+  .verdict { margin-top:22px; border:1px solid var(--grid); border-radius:12px; padding:18px 20px; }
+  .verdict h2 { margin:0 0 6px; font-size:22px; letter-spacing:.04em; }
+  .verdict.ok h2 { color:var(--acid); }
+  .verdict.bad h2 { color:var(--coral); }
+  .verdict .why { color:var(--muted); margin:0; }
+  ul.checks { list-style:none; padding:0; margin:16px 0 0; border-top:1px solid var(--grid); }
+  ul.checks li { padding:9px 0; border-bottom:1px solid var(--grid); display:flex; gap:10px; align-items:flex-start; }
+  .tag { font:11px/1.6 ui-monospace,monospace; letter-spacing:.1em; padding:1px 8px; border-radius:999px; border:1px solid var(--grid); white-space:nowrap; }
+  .tag.pass { color:var(--acid); border-color:rgba(200,255,0,.45); }
+  .tag.fail { color:var(--coral); border-color:rgba(255,91,58,.45); }
+  .tag.info { color:var(--muted); }
+  code, .mono { font-family: ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; overflow-wrap:anywhere; word-break:normal; }
+  footer { margin-top:36px; padding-top:14px; border-top:1px solid var(--grid); color:var(--muted); font-size:12.5px; }
+  footer a { color:var(--acid); text-decoration:none; }
+  @media (max-width:560px) { h1 { font-size:21px; } .wrap { padding:20px 14px 48px; } button { width:100%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">PAYOUT<span>FIRST</span></div>
+    <div class="mono" style="color:var(--muted)">receipt check · stellar testnet</div>
+  </header>
+
+  <h1>Check a payout receipt yourself</h1>
+  <p class="lede">Paste a receipt and this page proves it on its own. It recomputes the receipt's
+  signature in your browser, then reads the escrow contract v2 and the claim transaction from the public
+  Stellar network. It checks the payout legs too, because the settlement pays each leg separately. No PayoutFirst server is involved in the answer.</p>
+
+  <textarea id="box" spellcheck="false" placeholder="Paste the receipt JSON here"></textarea>
+  <div class="row">
+    <button class="primary" id="verify">Verify</button>
+    <button id="sample-ok">Try a valid v2 receipt</button>
+    <button id="sample-v1">Try the v1 receipt</button>
+    <button id="sample-bad">Try a tampered one</button>
+  </div>
+
+  <section class="verdict" id="verdict" hidden>
+    <h2 id="headline">—</h2>
+    <p class="why" id="why"></p>
+    <ul class="checks" id="checks"></ul>
+  </section>
+
+  <footer>
+    <a href="https://github.com/dannytungadi5/payoutfirst">github.com/dannytungadi5/payoutfirst</a>
+    · testnet only · no real money
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js"></script>
+<script type="module">
+const V1_RECEIPT = {
+  "payload": {
+    "kind": "payoutfirst.receipt.v1",
+    "network": "testnet",
+    "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+    "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "payment_id": 8,
+    "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
+    "net": "30000000",
+    "fee": "375000",
+    "payout_address": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+    "payout_id": null,
+    "legs": [
+      {
+        "to": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+        "bps": 10000
+      }
+    ],
+    "channel": "bank",
+    "claim_tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+    "claim_ledger": 6431727,
+    "claim_closed_at": "2026-12-25T07:04:54Z"
+  },
+  "signature": "b7bca1b173c6bc007d318a425efc03a04d4c2cad27ff389a926fefe0549d8e7c41e445be65f26a15f46636e26217a23844abdb7e0b53c12c2fe8b3c73e766a00",
+  "signer_public_key": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87",
+  "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
+  "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
+};
+// payoutfirst.receipt.v2, signed by the recipient's passkey for payment 8: it names the asset, the
+// token contract and the settlement that closed the payment. evidence/receipt-8-v2.json
+const VALID_RECEIPT = {
+  "payload": {
+    "kind": "payoutfirst.receipt.v2",
+    "network": "testnet",
+    "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+    "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "payment_id": 8,
+    "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
+    "net": "30000000",
+    "fee": "375000",
+    "payout_address": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+    "payout_id": null,
+    "legs": [
+      {
+        "to": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+        "bps": 10000
+      }
+    ],
+    "channel": "bank",
+    "asset": "PFT:GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
+    "token": "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+    "settlement_kind": "claim",
+    "settlement_tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+    "settlement_ledger": 6431727,
+    "claim_closed_at": "2026-12-25T07:04:54Z"
+  },
+  "signature": "f6fd653f25f74be24850a27c88af4f81077a2377bf15e12cd351daebc5d0479f141c3ef1f78f8a34247665904660c7537b71ad03e280b3d8d53b8f296d12f315",
+  "signer_public_key": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87",
+  "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
+  "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
+};
+
+const TAMPERED_RECEIPT = {
+  "payload": {
+    "kind": "payoutfirst.receipt.v1",
+    "network": "testnet",
+    "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+    "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "payment_id": 8,
+    "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
+    "net": "30000001",
+    "fee": "375000",
+    "payout_address": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+    "payout_id": null,
+    "legs": [
+      {
+        "to": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+        "bps": 10000
+      }
+    ],
+    "channel": "bank",
+    "claim_tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+    "claim_ledger": 6431727,
+    "claim_closed_at": "2026-12-25T07:04:54Z"
+  },
+  "signature": "b7bca1b173c6bc007d318a425efc03a04d4c2cad27ff389a926fefe0549d8e7c41e445be65f26a15f46636e26217a23844abdb7e0b53c12c2fe8b3c73e766a00",
+  "signer_public_key": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87",
+  "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
+  "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
+};
+
+const RPC = "https://soroban-testnet.stellar.org";
+const HORIZON = "https://horizon-testnet.stellar.org";
+const KNOWN_ESCROW = "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3";
+
+const $ = (id) => document.getElementById(id);
+const hexToBytes = (h) => Uint8Array.from(h.match(/.{1,2}/g).map((b) => parseInt(b, 16)));
+const bytesToHex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// canonical JSON: keys sorted, no whitespace - the same shape the signer hashed
+function canonical(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (value && typeof value === "object") {
+    return "{" + Object.keys(value).sort().map((k) => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+// WebCrypto wants DER; receipts carry raw r||s (64 bytes)
+function rawToDer(raw) {
+  const r = raw.subarray(0, 32), s = raw.subarray(32);
+  const trim = (b) => { let i = 0; while (i < b.length - 1 && b[i] === 0) i++; let v = b.subarray(i); if (v[0] & 0x80) v = Uint8Array.from([0, ...v]); return v; };
+  const R = trim(r), S = trim(s);
+  const body = Uint8Array.from([0x02, R.length, ...R, 0x02, S.length, ...S]);
+  return Uint8Array.from([0x30, body.length, ...body]);
+}
+
+async function verifySignature(receipt) {
+  const point = hexToBytes(receipt.signer_public_key);          // 04 || X || Y
+  const key = await crypto.subtle.importKey("raw", point, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  const data = new TextEncoder().encode(canonical(receipt.payload));
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  const raw = hexToBytes(receipt.signature);
+  // receipts carry raw r||s. Some browsers take that form directly, older ones want DER,
+  // so the page tries both and accepts the receipt only if one of them verifies.
+  let ok = false;
+  try { ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, raw, data); } catch (e) { ok = false; }
+  if (!ok) {
+    try { ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, rawToDer(raw), data); } catch (e) { ok = false; }
+  }
+  return { ok, digest: bytesToHex(new Uint8Array(digest)) };
+}
+
+// read-only contract call: simulate the method, take the contract's own answer
+async function readPayment(escrow, id) {
+  const S = window.StellarSdk;                       // loaded by the script tag above
+  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
+  const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, nativeToScVal, scValToNative, rpc } = S;
+  const server = new rpc.Server(RPC);
+  const c = new Contract(escrow);
+  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(c.call("payment_view", nativeToScVal(BigInt(id), { type: "u64" }))).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return scValToNative(sim.result.retval);
+}
+
+// the escrow's own record of the payment: it names the token contract the payment was made in
+async function readEscrowRecord(escrow, id) {
+  const S = window.StellarSdk;
+  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
+  const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, nativeToScVal, scValToNative, rpc } = S;
+  const server = new rpc.Server(RPC);
+  const c = new Contract(escrow);
+  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(c.call("read_payment", nativeToScVal(BigInt(id), { type: "u64" }))).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return scValToNative(sim.result.retval);
+}
+
+// what the token contract calls itself: the asset code a receipt names has to be this one
+async function readTokenName(token) {
+  const S = window.StellarSdk;
+  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load");
+  const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, scValToNative, rpc } = S;
+  const server = new rpc.Server(RPC);
+  const c = new Contract(token);
+  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(c.call("name")).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return scValToNative(sim.result.retval);
+}
+
+// the signer the account contract itself records: the key a receipt must have been signed with
+async function readSigner(account) {
+  const S = window.StellarSdk;
+  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the account cannot be read");
+  const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, rpc } = S;
+  const server = new rpc.Server(RPC);
+  const c = new Contract(account);
+  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(c.call("signer")).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return S.scValToNative(sim.result.retval);
+}
+
+function line(state, label, detail) {
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="tag ${state}">${state === "pass" ? "PASS" : state === "fail" ? "FAIL" : "INFO"}</span>
+    <span><strong>${label}</strong><br><span class="mono" style="color:var(--muted)">${detail}</span></span>`;
+  $("checks").appendChild(li);
+}
+
+function verdict(ok, headline, why) {
+  const v = $("verdict");
+  v.hidden = false;
+  v.className = "verdict " + (ok ? "ok" : "bad");
+  $("headline").textContent = headline;
+  $("why").textContent = why;
+  // the answer is the point of the page, and on a phone it lands below the fold: show it
+  v.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+
+async function run() {
+  $("checks").innerHTML = "";
+  $("verdict").hidden = true;
+  const raw = $("box").value.trim();
+  if (!raw) { verdict(false, "INVALID", "There is no receipt in the box. Paste the JSON first."); return; }
+
+  let receipt;
+  try { receipt = JSON.parse(raw); }
+  catch (e) { verdict(false, "INVALID", "That is not valid JSON, so it cannot be a receipt."); return; }
+
+  if (!receipt || !receipt.payload || !receipt.signature || !receipt.signer_public_key) {
+    verdict(false, "INVALID", "The receipt is missing its payload, its signature or the public key that should have signed it.");
+    return;
+  }
+  const p = receipt.payload;
+  const kind = String(p.kind || "");
+  // v2 binds the asset and the settlement kind; v1 does not, so a v1 receipt is read as a payment
+  // proof with those two checks named as missing, never as a full v2 and never as a refusal.
+  const legacy = kind === "payoutfirst.receipt.v1";
+  if (!legacy && kind !== "payoutfirst.receipt.v2") {
+    verdict(false, "INVALID",
+      "This receipt says " + (kind ? "\"" + kind + "\"" : "nothing about its version") + ", and this page reads payoutfirst.receipt.v1 and payoutfirst.receipt.v2. Ask for a receipt in one of those two versions.");
+    return;
+  }
+  if (legacy) {
+    line("info", "This is a v1 receipt",
+      "v1 proves the payment, the signer and the claim transaction, but it does not name the asset it paid or the kind of settlement that closed it, so those two checks are not run here. A v2 receipt binds both.");
+  }
+  $("verify").disabled = true;
+
+  // 1. the signature, recomputed here
+  let sig;
+  try { sig = await verifySignature(receipt); }
+  catch (e) { verdict(false, "INVALID", "The signature could not even be checked: " + e.message); $("verify").disabled = false; return; }
+
+  line(sig.ok ? "pass" : "fail", "Signature over the receipt's own payload",
+    `sha256 of the canonical payload: ${sig.digest.slice(0, 32)}…`);
+  if (!sig.ok) {
+    verdict(false, "INVALID",
+      "The signature does not match this payload. Some value in the receipt was changed after it was signed, so nothing else in it can be trusted.");
+    $("verify").disabled = false;
+    return;
+  }
+  // 1b. the key that signed must be the key the account contract records, not just a key the
+  // receipt carries: a receipt cannot vouch for its own signer.
+  let chainSigner = null;
+  try {
+    chainSigner = await readSigner(p.account);
+    const same = bytesToHex(chainSigner) === String(receipt.signer_public_key).toLowerCase();
+    line(same ? "pass" : "fail", "Signer recorded by the account contract",
+      `account ${String(p.account).slice(0, 12)}… says ${bytesToHex(chainSigner).slice(0, 24)}… · receipt carries ${String(receipt.signer_public_key).slice(0, 24)}…`);
+    if (!same) {
+      verdict(false, "INVALID", "The signature is genuine, but it was not made by the key the account contract records. A receipt cannot name its own signer.");
+      $("verify").disabled = false;
+      return;
+    }
+  } catch (e) {
+    // a receipt is only worth something if the key that signed it is the key the account records.
+    // If that cannot be read, the answer is INVALID, never a quiet pass.
+    const detail = String((e && (e.message || e.error || e.name)) || e || "the RPC call returned nothing").slice(0, 200);
+    line("fail", "Account signer could not be read", detail || "the RPC call returned nothing");
+    verdict(false, "INVALID",
+      "The signature is genuine, but the signer recorded by the account contract could not be read, so nothing ties this receipt to the account it names. Treat it as unproven.");
+    $("verify").disabled = false;
+    return;
+  }
+
+  // 2. the contract's own record
+  let view = null;
+  try {
+    view = await readPayment(p.escrow, p.payment_id);
+    line("pass", "Contract answered", `payment ${p.payment_id} on ${p.escrow.slice(0, 12)}…`);
+  } catch (e) {
+    line("fail", "Contract could not be read", String((e && (e.stack || e.message)) || e).slice(0, 300));
+  }
+
+  const normal = (v) => (v instanceof Uint8Array ? bytesToHex(v) : (v && typeof v === "object" ? JSON.stringify(v) : String(v)));
+  const compare = (label, receiptValue, chainValue) => {
+    const same = normal(receiptValue) === normal(chainValue);
+    line(same ? "pass" : "fail", label, `receipt ${normal(receiptValue)} · chain ${normal(chainValue)}`);
+    return same;
+  };
+  let matches = true;
+  if (view) {
+    matches = compare("Net amount", p.net, view.net_amount) && matches;
+    matches = compare("Fee", p.fee, view.fee) && matches;
+    matches = compare("Channel", p.channel, view.route) && matches;
+    matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
+    matches = compare("Payout address", p.payout_address, view.dest) && matches;
+    matches = compare("Payout id (muxed id)", p.payout_id, view.dest_muxed_id) && matches;
+    const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
+    matches = compare("Payout legs (bps @ address)", legsKey(p.legs), legsKey(view.legs)) && matches;
+    matches = compare("Recipient account", p.account, view.recipient) && matches;
+    if (legacy) {
+      matches = compare("Status", "CLAIMED", view.status) && matches;
+    } else {
+      // the settlement kind the receipt claims has to be the state the contract records
+      const kindState = p.settlement_kind === "claim" ? "CLAIMED" : p.settlement_kind === "reclaim" ? "RECLAIMED" : "unknown";
+      matches = compare("Status", kindState, view.status) && matches;
+    }
+    if (p.escrow !== KNOWN_ESCROW) line("info", "Different escrow contract", p.escrow);
+
+    // the asset: the token contract the escrow recorded is the chain fact, and the code the
+    // receipt names has to be the name that token contract answers with
+    if (!legacy) try {
+      const record = await readEscrowRecord(p.escrow, p.payment_id);
+      const token = record && record.token ? String(record.token) : null;
+      if (!token) {
+        line("fail", "Asset contract", "the escrow record did not name a token contract");
+        matches = false;
+      } else {
+        matches = compare("Asset contract (token)", p.token, token) && matches;
+        const assetFull = String(p.asset || "");
+        const parts = (v) => { const [code, issuer] = String(v).split(":"); return { code, issuer: issuer || null }; };
+        try {
+          const onChainName = String(await readTokenName(token));
+          const a = parts(assetFull), b = parts(onChainName);
+          // a token contract may answer with the bare code or with code:issuer; both are the same
+          // asset only when the codes match and any issuer either side names matches too
+          const sameAsset = a.code === b.code && (!a.issuer || !b.issuer || a.issuer === b.issuer);
+          line(sameAsset ? "pass" : "fail", "Asset",
+            `receipt ${assetFull} · the token contract answers ${onChainName}`);
+          if (!sameAsset) matches = false;
+        } catch (e) {
+          // the token contract did not answer its name: the address is still checked, and the page
+          // says plainly that the code itself was not read from the chain
+          line("info", "Asset code not read from the chain", `${assetFull} · the token contract did not answer name(): ${String(e.message || e).slice(0, 120)}`);
+        }
+      }
+    } catch (e) {
+      line("fail", "Asset contract could not be read", String((e && (e.message || e.name)) || e).slice(0, 200));
+      matches = false;
+    }
+  }
+
+  // 3. the settlement transaction on Horizon: the one that closed this payment, claim or reclaim
+  // (a v1 receipt names it claim_tx and has no settlement kind)
+  const txHash = legacy ? p.claim_tx : p.settlement_tx;
+  const txLedger = legacy ? p.claim_ledger : p.settlement_ledger;
+  let txOk = false;
+  try {
+    const res = await fetch(`${HORIZON}/transactions/${txHash}`);
+    if (!res.ok) throw new Error("Horizon answered " + res.status);
+    const tx = await res.json();
+    txOk = tx.successful === true && Number(tx.ledger) === Number(txLedger);
+    line(txOk ? "pass" : "fail", legacy ? "Claim transaction" : "Settlement transaction (" + String(p.settlement_kind || "unknown") + ")",
+      `tx ${String(txHash).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${txLedger}`);
+  } catch (e) {
+    line("fail", "Settlement transaction could not be read", String(e.message || e).slice(0, 200));
+  }
+
+  if (!view) {
+    verdict(false, "INVALID",
+      "The signature is genuine, but the escrow contract could not be read from this browser, so the receipt cannot be confirmed. Nothing here says the receipt is wrong - it says the check could not finish.");
+    $("verify").disabled = false;
+    return;
+  }
+  if (matches && txOk && legacy) {
+    verdict(true, "VALID (v1 receipt)",
+      `This receipt is real for the payment it names: payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} in token units to ${String(p.payout_address).slice(0, 8)}…, the contract records it as CLAIMED, and claim transaction ${String(txHash).slice(0, 10)}… succeeded in ledger ${txLedger}. It is a v1 receipt, so it does not name the asset it paid or the kind of settlement that closed it; a v2 receipt binds both.`);
+  } else if (matches && txOk) {
+    verdict(true, "VALID",
+      `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} ${String(p.asset || "").split(":")[0]} to ${String(p.payout_address).slice(0, 8)}…, the contract records it as ${p.settlement_kind === "reclaim" ? "RECLAIMED" : "CLAIMED"}, and the ${p.settlement_kind} transaction ${String(p.settlement_tx).slice(0, 10)}… succeeded in ledger ${p.settlement_ledger}.`);
+  } else {
+    verdict(false, "INVALID",
+      "The signature is genuine, but the receipt does not agree with the chain. One of the lines below shows where it differs, so treat the receipt as wrong.");
+  }
+  $("verify").disabled = false;
+}
+
+// the box starts with a real signed receipt, so the first click on Verify shows a result that
+// holds, not a refusal: the v1 and tampered samples stay as separate buttons
+$("box").value = JSON.stringify(VALID_RECEIPT, null, 2);
+$("verify").addEventListener("click", run);
+$("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
+$("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); run(); });
+$("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
+</script>
+</body>
+</html>

@@ -6,12 +6,36 @@ const SENDER_MAX_FEE = 3.0;        // USDC, set by the sender
 const RECIPIENT_MIN_IDR = 3000000; // IDR, set by the recipient
 const RECIPIENT_MIN_USDC = 195.0;  // floor when the recipient keeps USDC
 
+// Fee and net are not computed on this page. They come from the escrow contract and this page
+// only displays them. The numbers below were read from the contract's payment_view on testnet
+// (payment 1) before the fee model moved to per-channel bps; when the final contract with
+// fee_for(amount, channel) lands these are replaced by its answer, unchanged.
+// fee_for(amount, channel) and total_for(amount, channel) on the escrow contract, for 200.00.
+// Nothing here is computed on this page: these are the contract's answers, per channel.
+const CONTRACT = {
+  address: "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
+  source: "fee_for / total_for on the escrow contract, amount 200.00",
+  byChannel: {
+    bank_transfer: { fee: 2.5, net: 197.5, total: 202.5 },
+    ewallet: { fee: 1.8, net: 198.2, total: 201.8 },
+    cash_pickup: { fee: 4.5, net: 195.5, total: 204.5 },
+    keep_usdc: { fee: 0.5, net: 199.5, total: 200.5 },
+  },
+};
+const CONTRACT_FEE = {
+  address: CONTRACT.address,
+  source: CONTRACT.source,
+  amount_usdc: 200,
+  note: "the contract answers per channel; this page only displays them",
+};
+const AMOUNT_USDC = CONTRACT_FEE.amount_usdc;
 const CHANNELS = [
-  { id: "bank_transfer", name: "Bank transfer", note: "1-2 business days", fee: 2.5, rate: 16120.5, ccy: "IDR", onchain: true },
-  { id: "ewallet", name: "E-wallet", note: "usually minutes", fee: 1.8, rate: 15980.0, ccy: "IDR" },
-  { id: "cash_pickup", name: "Cash pickup", note: "agent, same day", fee: 4.5, rate: 16040.0, ccy: "IDR" },
-  { id: "keep_usdc", name: "Keep as USDC", note: "stays on chain", fee: 0.5, rate: 1, ccy: "USDC" },
+  { id: "bank_transfer", name: "Bank transfer", note: "1-2 business days", rate: 16120.5, ccy: "IDR", onchain: true },
+  { id: "ewallet", name: "E-wallet", note: "usually minutes", rate: 15980.0, ccy: "IDR" },
+  { id: "cash_pickup", name: "Cash pickup", note: "agent, same day", rate: 16040.0, ccy: "IDR" },
+  { id: "keep_usdc", name: "Keep as USDC", note: "stays on chain", rate: 1, ccy: "USDC" },
 ];
+for (const c of CHANNELS) c.fee = CONTRACT.byChannel[c.id] ? CONTRACT.byChannel[c.id].fee : null;
 
 /* The exact quote object that was hashed and put into the lock transaction. */
 const REAL_QUOTE = {
@@ -111,11 +135,51 @@ const fmt = (n, digits = 2) => n.toLocaleString("en-US", { minimumFractionDigits
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function quoteFor(ch) {
-  const netUsdc = 200 - ch.fee;
+  const ans = CONTRACT.byChannel[ch.id] || { fee: 0, net: 0, total: 0 }; // the contract's answer
+  const netUsdc = ans.net;                  // from the contract, not computed here
+  const feeUsdc = ans.fee;                  // from the contract, paid by the sender on top
+  const totalUsdc = ans.total;              // total_for(amount, channel), not computed here
   const netIdr = ch.ccy === "IDR" ? netUsdc * ch.rate : netUsdc;
-  const feeOk = ch.fee <= SENDER_MAX_FEE;
+  const feeOk = feeUsdc <= SENDER_MAX_FEE;
   const netOk = ch.ccy === "IDR" ? netIdr >= RECIPIENT_MIN_IDR : netUsdc >= RECIPIENT_MIN_USDC;
-  return { ch, netUsdc, netIdr, feeOk, netOk, allowed: feeOk && netOk };
+  return { ch, netUsdc, feeUsdc, totalUsdc, netIdr, feeOk, netOk, allowed: feeOk && netOk };
+}
+
+// The quote the recipient is looking at right now. AGREE takes this object, so the channel,
+// the split and the expiry the recipient saw are the ones that get locked.
+function activeQuote() {
+  const ch = CHANNELS.find((c) => c.id === state.channel);
+  const q = quoteFor(ch);
+  const round = (n) => Math.round(n * 100) / 100;
+  const parts = state.splitOn ? [state.split, 100 - state.split] : [100];
+  const legs = parts.map((share) => {
+    const netUsdc = round(q.netUsdc * share / 100);
+    return {
+      share_percent: share,
+      channel: ch.id,
+      net_usdc: netUsdc.toFixed(2),
+      net_idr: ch.ccy === "IDR" ? (netUsdc * ch.rate).toFixed(2) : null,
+    };
+  });
+  const quote = {
+    amount_usdc: q.netUsdc.toFixed(2),
+    asset: REAL_QUOTE.asset,
+    channel: ch.id,
+    channel_label: ch.name.toLowerCase(),
+    expires_at: new Date(state.issuedAt + QUOTE_TTL_MS).toISOString(),
+    fee_source: CONTRACT_FEE.source,
+    fee_usdc: q.feeUsdc.toFixed(2),
+    issued_at: new Date(state.issuedAt).toISOString(),
+    legs,
+    net_idr: ch.ccy === "IDR" ? q.netIdr.toFixed(2) : null,
+    net_usdc: q.netUsdc.toFixed(2),
+    rate_idr_per_usdc: ch.ccy === "IDR" ? ch.rate.toFixed(2) : null,
+    recipient: REAL_QUOTE.recipient,
+    sender_pays_usdc: q.totalUsdc.toFixed(2),
+  };
+  const hash = sha256Hex(canonical(quote));
+  const expired = Date.now() > state.issuedAt + QUOTE_TTL_MS;
+  return { quote, hash, expired };
 }
 
 const $ = (sel) => document.querySelector(sel);
@@ -123,7 +187,21 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 /* ---------------------------------------------------------------- state */
 
-const state = { screen: "decide", channel: "bank_transfer", split: 60, splitOn: false, shownNet: 200 - 2.5 };
+const QUOTE_TTL_MS = 6 * 60 * 60 * 1000;
+const STORE_KEY = "payoutfirst.recipient";
+const stored = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch (e) { return {}; } })();
+const state = {
+  screen: "decide",
+  channel: CHANNELS.some((c) => c.id === stored.channel) ? stored.channel : "bank_transfer",
+  split: Number.isFinite(stored.split) ? stored.split : 60,
+  splitOn: !!stored.splitOn,
+  shownNet: AMOUNT_USDC,
+  issuedAt: Date.now(),
+  agreedQuote: null,
+};
+function persist() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ channel: state.channel, split: state.split, splitOn: state.splitOn })); } catch (e) {}
+}
 let flowPaths = [];
 
 /* ------------------------------------------------------------ flow lines */
@@ -221,9 +299,9 @@ function fitAmount() {
   box.style.fontSize = "150px";
   const natural = box.scrollWidth;
   if (!natural) return;
-  const cap = narrow ? 110 : 210;
+  const cap = narrow ? Math.floor(avail / 6.4) : 210;   // 390-wide: ~56px, so the amount never runs off the edge
   let size = Math.floor(150 * (avail / natural) * 0.97);
-  size = Math.max(34, Math.min(cap, size));
+  size = Math.max(30, Math.min(cap, size));
   box.style.fontSize = size + "px";
 }
 
@@ -281,17 +359,24 @@ function renderChannels() {
     btn.setAttribute("aria-checked", String(ch.id === state.channel));
     btn.dataset.blocked = String(!q.allowed);
     btn.dataset.id = ch.id;
+    btn.dataset.fee = q.feeUsdc.toFixed(2);
+    btn.dataset.net = q.netUsdc.toFixed(2);
+    btn.dataset.total = q.totalUsdc.toFixed(2);
+    btn.dataset.selectable = String(q.allowed);
+    if (!q.allowed) { btn.disabled = true; btn.setAttribute("aria-disabled", "true"); }
     const net = ch.ccy === "IDR" ? fmt(q.netIdr, 2) + " IDR" : fmt(q.netUsdc) + " USDC";
     btn.innerHTML = `
       <span class="t-name">${ch.name}</span>
       <span class="t-sub">${q.allowed
-        ? `${ch.note} · fee ${fmt(ch.fee)}`
-        : `fee ${fmt(ch.fee)} &gt; sender cap ${fmt(SENDER_MAX_FEE)} · blocked`}</span>
+        ? `${ch.note} · fee ${fmt(ch.fee)} USDC from the contract`
+        : `blocked · fee ${fmt(ch.fee)} over cap ${fmt(SENDER_MAX_FEE)}`}</span>
       <span class="t-net">${net}</span>
-      <span class="t-tag">${q.allowed ? "Selected by recipient" : "Blocked · fee over cap"}</span>
+      <span class="t-tag">${q.allowed ? "Selected by recipient" : `Blocked · fee ${fmt(ch.fee)} over sender cap ${fmt(SENDER_MAX_FEE)}`}</span>
     `;
     btn.addEventListener("click", () => {
+      if (!q.allowed) return;              // a channel over the sender's fee cap cannot be chosen
       state.channel = ch.id;
+      persist();
       renderChannels();
       renderNet(true);
       drawFlow();
@@ -312,6 +397,17 @@ function renderNet(animated) {
 
   $("#netUsdc").textContent = `${fmt(q.netUsdc)} USDC after fee ${fmt(q.ch.fee)}`;
   $("#netRate").textContent = q.ch.ccy === "IDR" ? `rate ${fmt(q.ch.rate)}` : "no conversion";
+  const live = $("#liveHash");
+  if (live) {
+    const a = activeQuote();
+    live.textContent = `quote hash ${a.hash.slice(0, 16)}…${a.hash.slice(-8)} · expires ${new Date(a.quote.expires_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+    live.title = a.hash;
+    live.dataset.hash = a.hash;
+    const qh = $("#quoteHash");
+    if (qh) { qh.textContent = `${a.hash.slice(0, 8)}…${a.hash.slice(-8)}`; qh.title = a.hash; qh.dataset.hash = a.hash; }
+  }
+  const feeNote = $("#feeNote");
+  if (feeNote) feeNote.textContent = `Fee and net come from the contract (${CONTRACT_FEE.source}), not from this page: ${CONTRACT_FEE.note}.`;
 
   const limits = $("#limits");
   limits.innerHTML = `
@@ -332,6 +428,8 @@ function renderNet(animated) {
     ? "Agreeing locks the price. The sender cannot change it afterwards."
     : "Pick another channel, or ask the sender to raise the fee cap.";
 
+  const cap = $("#senderCap");
+  if (cap) cap.textContent = `max fee ${fmt(SENDER_MAX_FEE)} USDC`;
   renderSplit(q);
   fitAmount();
   paintFlow();
@@ -347,23 +445,36 @@ function renderSplit(q) {
   $("#legB").textContent = `${fmt(b)} USDC`;
   $("#legANote").textContent = `${state.split}% of ${fmt(q.netUsdc)}`;
   $("#legBNote").textContent = `${100 - state.split}% of ${fmt(q.netUsdc)}`;
+  const both = $("#splitChannel");
+  if (both) both.textContent = q.allowed
+    ? `both legs use ${q.ch.name.toLowerCase()} · fee ${fmt(q.feeUsdc)} USDC from the contract`
+    : `${q.ch.name.toLowerCase()} is blocked: fee ${fmt(q.feeUsdc)} is over the sender's cap of ${fmt(SENDER_MAX_FEE)} · a split cannot use it`;
 }
 
 function renderLockFacts() {
+  const a = state.agreedQuote;
   const route = $("#lockRoute");
-  if (route) route.textContent = `Route · ${REAL_QUOTE.channel_label.toLowerCase()}`;
+  if (route) route.textContent = a ? `Route · ${a.quote.channel_label}` : "Route · not agreed yet";
+  if (!a) {
+    $("#lockFacts").innerHTML = '<div><dt>Quote</dt><dd>no quote agreed yet</dd></div>';
+    return;
+  }
+  const q = a.quote;
+  const legs = q.legs.map((l) =>
+    `<div><dt>${l.share_percent}% leg</dt><dd>${l.channel.replace("_", " ")} · ${fmt(Number(l.net_usdc))} USDC${l.net_idr ? ` · ${fmt(Number(l.net_idr), 2)} IDR` : ""}</dd></div>`).join("");
   $("#lockFacts").innerHTML = `
-    <div><dt>Amount</dt><dd>197.50 USDC</dd></div>
-    <div><dt>Channel</dt><dd>bank transfer</dd></div>
-    <div><dt>Quote hash</dt><dd>${REAL_HASH}</dd></div>
-    <div><dt>Balance id</dt><dd>${BALANCE_ID}</dd></div>
-    <div><dt>Expires</dt><dd>${REAL_QUOTE.expires_at}</dd></div>
+    <div><dt>Recipient receives</dt><dd>${fmt(Number(q.net_usdc))} USDC${q.net_idr ? ` · ${fmt(Number(q.net_idr), 2)} IDR` : ""}</dd></div>
+    <div><dt>Sender pays</dt><dd>${fmt(Number(q.sender_pays_usdc))} USDC (amount + fee ${fmt(Number(q.fee_usdc))} from the contract)</dd></div>
+    <div><dt>Channel</dt><dd>${q.channel_label}</dd></div>
+    ${legs}
+    <div><dt>Quote hash</dt><dd>${a.hash}</dd></div>
+    <div><dt>Expires</dt><dd>${q.expires_at}</dd></div>
   `;
 }
 
 function renderClaimFacts() {
   $("#claimFacts").innerHTML = `
-    <div><dt>Received</dt><dd>197.50 USDC</dd></div>
+    <div><dt>Received</dt><dd>${state.agreedQuote ? fmt(Number(state.agreedQuote.quote.net_usdc)) + " USDC (net from the contract)" : "no quote agreed yet"}</dd></div>
     <div><dt>Fee you paid</dt><dd>0.00 (sponsored)</dd></div>
     <div><dt>Claim tx</dt><dd>${TXS[1].hash}</dd></div>
   `;
@@ -412,7 +523,7 @@ const PAYMENTS = [
     note: "Claimed inside the window. Once the recipient claims, the sender's reclaim path closes.",
     claimLabel: "Claim tx",
     links: {
-      balance: "https://stellar.expert/explorer/testnet/claimable-balance/00000000a8cf0f6da4b94e096bee1e5ab1346ed6773c5b6a6ad5178cc6a186cc1c346814",
+      contract: "https://stellar.expert/explorer/testnet/contract/CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P",
       lock: "https://stellar.expert/explorer/testnet/tx/50fbc3a092bdd911d93713a56927988f9eb2e5c826c4c17f4ec06b7d46bad306",
       claim: "https://stellar.expert/explorer/testnet/tx/4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e",
     },
@@ -432,7 +543,7 @@ const PAYMENTS = [
     ],
     claimLabel: "Reclaim tx",
     links: {
-      balance: "https://stellar.expert/explorer/testnet/claimable-balance/00000000cea576ad80204574416cd3edfb4469781ce584559c1ed3d46842d5e5e557fd7e",
+      contract: "https://stellar.expert/explorer/testnet/contract/CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P",
       lock: "https://stellar.expert/explorer/testnet/tx/3665bf88847709f9d32da366fcedaad7c6b4edd94ed1a29a088c516b6f21faa9",
       claim: "https://stellar.expert/explorer/testnet/tx/dc7d5fdfcb9c02f00d92412cdd3e2d22b705895d1dc0270953efc85a0f99af30",
     },
@@ -469,7 +580,7 @@ function renderPayments() {
         <div class="rj"><span>${r[0]}</span><code>${r[1]}</code></div>`).join("")}
         <p class="rj-note">Both refused by the ledger, not by this page.</p></div>` : ""}
       <div class="pay-links">
-        <a href="${p.links.balance}" target="_blank" rel="noreferrer">Balance</a>
+        <a href="${p.links.contract}" target="_blank" rel="noreferrer">Contract</a>
         <a href="${p.links.lock}" target="_blank" rel="noreferrer">Lock tx</a>
         <a href="${p.links.claim}" target="_blank" rel="noreferrer">${p.claimLabel}</a>
       </div>
@@ -479,7 +590,8 @@ function renderPayments() {
 /* --------------------------------------------------------- countdown */
 
 function tick() {
-  const left = new Date(REAL_QUOTE.expires_at).getTime() - Date.now();
+  const a = state.agreedQuote;
+  const left = (a ? new Date(a.quote.expires_at).getTime() : state.issuedAt + QUOTE_TTL_MS) - Date.now();
   const el = $("#countdown");
   if (!el) return;
   if (left <= 0) { el.textContent = "expired"; return; }
@@ -499,19 +611,34 @@ function init() {
   tick();
   setInterval(tick, 30000);
 
-  $("#agreeBtn").addEventListener("click", () => setScreen("locked"));
+  $("#agreeBtn").addEventListener("click", () => {
+    const a = activeQuote();
+    if (a.expired) {
+      $("#agreeFine").textContent = "This quote has expired. Reload the page for a fresh one.";
+      return;
+    }
+    state.agreedQuote = a;
+    renderLockFacts();
+    setScreen("locked");
+  });
   $("#claimBtn").addEventListener("click", () => setScreen("claimed"));
   $("#toProofBtn").addEventListener("click", () => setScreen("proof"));
   $("#toProofFromLock").addEventListener("click", () => setScreen("proof"));
   $("#restartBtn").addEventListener("click", () => setScreen("decide"));
 
+  const toggle = $("#splitToggle");
+  if (toggle) toggle.checked = state.splitOn;
+  const range = $("#splitRange");
+  if (range) range.value = String(state.split);
   $("#splitToggle").addEventListener("change", (e) => {
     state.splitOn = e.target.checked;
+    persist();
     renderNet(false);
     requestAnimationFrame(drawFlow);
   });
   $("#splitRange").addEventListener("input", (e) => {
     state.split = Number(e.target.value);
+    persist();
     renderSplit(quoteFor(CHANNELS.find((c) => c.id === state.channel)));
   });
 

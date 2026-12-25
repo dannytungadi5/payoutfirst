@@ -1,0 +1,595 @@
+#![cfg(test)]
+extern crate std;
+
+use super::*;
+use soroban_sdk::{
+    testutils::{Address as _, Events as _, Ledger as _, MockAuth, MockAuthInvoke, MuxedAddress as _},
+    token, Address, BytesN, Env, IntoVal, MuxedAddress, Symbol, TryFromVal, Val, Vec,
+};
+
+struct Fixture {
+    env: Env,
+    client: PayoutFirstEscrowClient<'static>,
+    contract: Address,
+    token: Address,
+    sender: Address,
+    recipient: Address,
+    destination: Address,
+    treasury: Address,
+}
+
+/// A deployed escrow with a funded sender and no authorization mocked, so a test can choose
+/// between `mock_all_auths` and an explicit list of signatures.
+fn setup() -> Fixture {
+    let env = Env::default();
+    // Mocked while the test token is minted. A test that needs to check a refusal replaces this
+    // with an explicit list of signatures through `env.mock_auths`.
+    env.mock_all_auths();
+    let treasury = Address::generate(&env);
+    let contract = env.register(PayoutFirstEscrow, PayoutFirstEscrowArgs::__constructor(&treasury));
+    let client = PayoutFirstEscrowClient::new(&env, &contract);
+    let sac = env.register_stellar_asset_contract_v2(Address::generate(&env));
+    let token = sac.address();
+    let sender = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let destination = Address::generate(&env);
+    token::StellarAssetClient::new(&env, &token).mint(&sender, &10_000_0000000i128);
+    env.ledger().with_mut(|li| li.timestamp = 1_000_000);
+    Fixture { env, client, contract, token, sender, recipient, destination, treasury }
+}
+
+fn quote(env: &Env, seed: u8) -> BytesN<32> {
+    BytesN::from_array(env, &[seed; 32])
+}
+
+fn one_leg(env: &Env, to: &Address) -> Vec<Leg> {
+    let mut legs = Vec::new(env);
+    legs.push_back(Leg { to: to.clone(), bps: 10_000 });
+    legs
+}
+
+fn split_legs(env: &Env, first: &Address, second: &Address) -> Vec<Leg> {
+    let mut legs = Vec::new(env);
+    legs.push_back(Leg { to: first.clone(), bps: 9_500 });
+    legs.push_back(Leg { to: second.clone(), bps: 500 });
+    legs
+}
+
+/// What a locked payment agreed to, so a claim can quote it back exactly.
+struct Locked {
+    id: u64,
+    legs: Vec<Leg>,
+    net: i128,
+    fee: i128,
+    deadline: u64,
+    to: MuxedAddress,
+}
+
+fn lock_one_leg(f: &Fixture, channel: &Symbol, seed: u8) -> Locked {
+    let legs = one_leg(&f.env, &f.destination);
+    let to = MuxedAddress::from(f.destination.clone());
+    let id = f.client.lock(
+        &f.sender,
+        &f.recipient,
+        &f.token,
+        &2_000_000_000,
+        channel,
+        &quote(&f.env, seed),
+        &1_000_600,
+        &legs,
+        &to,
+    );
+    let view = f.client.payment_view(&id);
+    Locked { id, legs, net: view.net_amount, fee: view.fee, deadline: view.expiry, to }
+}
+
+#[test]
+fn the_fee_comes_from_the_channel() {
+    let f = setup();
+    let amount = 2_000_000_000i128; // 200.00
+    assert_eq!(f.client.fee_for(&amount, &symbol_short!("bank")), 25_000_000); // 2.50
+    assert_eq!(f.client.fee_for(&amount, &symbol_short!("ewallet")), 18_000_000); // 1.80
+    assert_eq!(f.client.fee_for(&amount, &symbol_short!("cash")), 45_000_000); // 4.50
+    assert_eq!(f.client.fee_for(&amount, &symbol_short!("usdc")), 5_000_000); // 0.50
+    assert_eq!(f.client.total_for(&amount, &symbol_short!("ewallet")), 2_018_000_000); // 201.80
+}
+
+#[test]
+fn an_unknown_channel_is_refused() {
+    let f = setup();
+    f.env.mock_all_auths();
+    assert!(f.client.try_fee_for(&2_000_000_000i128, &symbol_short!("paypal")).is_err());
+    assert!(f
+        .client
+        .try_lock(
+            &f.sender,
+            &f.recipient,
+            &f.token,
+            &2_000_000_000,
+            &symbol_short!("paypal"),
+            &quote(&f.env, 1),
+            &1_000_600,
+            &one_leg(&f.env, &f.destination),
+            &MuxedAddress::from(f.destination.clone()),
+        )
+        .is_err());
+}
+
+#[test]
+fn a_channel_fee_above_the_ceiling_is_refused() {
+    let f = setup();
+    f.env.mock_all_auths();
+    // 250 bps is the ceiling and is allowed.
+    f.client.set_channel_bps(&symbol_short!("bank"), &250);
+    assert_eq!(f.client.channel_bps(&symbol_short!("bank")), 250);
+    // Anything above it is not.
+    assert!(f.client.try_set_channel_bps(&symbol_short!("bank"), &251).is_err());
+    assert!(f.client.try_set_channel_bps(&symbol_short!("bank"), &300).is_err());
+}
+
+#[test]
+fn lock_charges_the_channel_fee_on_top_and_records_the_quote() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let locked = lock_one_leg(&f, &symbol_short!("ewallet"), 7);
+    let token = token::Client::new(&f.env, &f.token);
+    // 200.00 net plus the e-wallet fee of 1.80.
+    assert_eq!(token.balance(&f.sender), 10_000_0000000 - 2_018_000_000);
+    assert_eq!(token.balance(&f.contract), 2_018_000_000);
+
+    let view = f.client.payment_view(&locked.id);
+    assert_eq!(view.net_amount, 2_000_000_000);
+    assert_eq!(view.fee, 18_000_000);
+    assert_eq!(view.dest, f.destination);
+    assert_eq!(view.dest_muxed_id, None);
+    assert_eq!(view.legs, locked.legs);
+    assert_eq!(view.status, symbol_short!("LOCKED"));
+}
+
+#[test]
+fn a_split_quote_pays_every_leg_and_the_fee_through_the_single_path() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let second = Address::generate(&f.env);
+    let legs = split_legs(&f.env, &f.destination, &second);
+    let to = MuxedAddress::from(f.destination.clone());
+    let id = f.client.lock(
+        &f.sender,
+        &f.recipient,
+        &f.token,
+        &2_000_000_000,
+        &symbol_short!("ewallet"),
+        &quote(&f.env, 9),
+        &1_000_600,
+        &legs,
+        &to,
+    );
+    let view = f.client.payment_view(&id);
+    f.env.ledger().with_mut(|li| li.timestamp = 1_000_100);
+    f.client.claim_to(
+        &id,
+        &to,
+        &quote(&f.env, 9),
+        &view.net_amount,
+        &view.fee,
+        &view.expiry,
+        &legs,
+    );
+
+    let token = token::Client::new(&f.env, &f.token);
+    // 95% of the 200.00 net to the first leg, 5% to the second, and the fee to the treasury.
+    assert_eq!(token.balance(&f.destination), 1_900_000_000);
+    assert_eq!(token.balance(&second), 100_000_000);
+    assert_eq!(token.balance(&f.treasury), 18_000_000);
+    assert_eq!(token.balance(&f.contract), 0);
+    assert_eq!(f.client.payment_view(&id).status, symbol_short!("CLAIMED"));
+}
+
+#[test]
+fn a_settlement_to_another_destination_is_refused() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let locked = lock_one_leg(&f, &symbol_short!("bank"), 3);
+    let elsewhere = MuxedAddress::from(Address::generate(&f.env));
+    assert!(f
+        .client
+        .try_claim_to(
+            &locked.id,
+            &elsewhere,
+            &quote(&f.env, 3),
+            &locked.net,
+            &locked.fee,
+            &locked.deadline,
+            &locked.legs,
+        )
+        .is_err());
+    // Nothing moved and the payment is still claimable.
+    assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
+}
+
+#[test]
+fn a_settlement_to_another_muxed_id_is_refused() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let legs = one_leg(&f.env, &f.destination);
+    let to = MuxedAddress::new(f.destination.clone(), 2001);
+    let id = f.client.lock(
+        &f.sender,
+        &f.recipient,
+        &f.token,
+        &2_000_000_000,
+        &symbol_short!("bank"),
+        &quote(&f.env, 12),
+        &1_000_600,
+        &legs,
+        &to,
+    );
+    let view = f.client.payment_view(&id);
+    assert_eq!(view.dest_muxed_id, Some(2001));
+
+    // Same account, different payout id: refused.
+    let other_id = MuxedAddress::new(f.destination.clone(), 2002);
+    assert!(f
+        .client
+        .try_claim_to(
+            &id,
+            &other_id,
+            &quote(&f.env, 12),
+            &view.net_amount,
+            &view.fee,
+            &view.expiry,
+            &legs,
+        )
+        .is_err());
+    // Same account, no id at all: also refused.
+    let no_id = MuxedAddress::from(f.destination.clone());
+    assert!(f
+        .client
+        .try_claim_to(
+            &id,
+            &no_id,
+            &quote(&f.env, 12),
+            &view.net_amount,
+            &view.fee,
+            &view.expiry,
+            &legs,
+        )
+        .is_err());
+
+    // The id that was locked is paid, and the transfer keeps the id.
+    f.env.ledger().with_mut(|li| li.timestamp = 1_000_100);
+    f.client.claim_to(&id, &to, &quote(&f.env, 12), &view.net_amount, &view.fee, &view.expiry, &legs);
+    let token = token::Client::new(&f.env, &f.token);
+    assert_eq!(token.balance(&f.destination), 2_000_000_000);
+    assert_eq!(token.balance(&f.contract), 0);
+}
+
+#[test]
+fn a_settlement_with_a_changed_quote_is_refused() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let locked = lock_one_leg(&f, &symbol_short!("bank"), 4);
+    let (id, to, net, fee, expiry) = (locked.id, locked.to.clone(), locked.net, locked.fee, locked.deadline);
+    let legs = locked.legs.clone();
+    assert!(f.client.try_claim_to(&id, &to, &quote(&f.env, 4), &(net + 1), &fee, &expiry, &legs).is_err());
+    assert!(f.client.try_claim_to(&id, &to, &quote(&f.env, 4), &net, &(fee - 1), &expiry, &legs).is_err());
+    assert!(f.client.try_claim_to(&id, &to, &quote(&f.env, 4), &net, &fee, &(expiry + 1), &legs).is_err());
+    assert!(f.client.try_claim_to(&id, &to, &quote(&f.env, 5), &net, &fee, &expiry, &legs).is_err());
+    // Every refusal left the payment unsettled, and the exact quote still settles.
+    assert_eq!(f.client.payment_view(&id).status, symbol_short!("LOCKED"));
+    f.env.ledger().with_mut(|li| li.timestamp = 1_000_100);
+    f.client.claim_to(&id, &to, &quote(&f.env, 4), &net, &fee, &expiry, &legs);
+    assert_eq!(f.client.payment_view(&id).status, symbol_short!("CLAIMED"));
+}
+
+#[test]
+fn a_settlement_with_different_legs_is_refused() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let locked = lock_one_leg(&f, &symbol_short!("bank"), 13);
+    let elsewhere = Address::generate(&f.env);
+    // Redirecting the payout by handing the contract a different split is refused.
+    let hijacked = one_leg(&f.env, &elsewhere);
+    assert!(f
+        .client
+        .try_claim_to(
+            &locked.id,
+            &locked.to,
+            &quote(&f.env, 13),
+            &locked.net,
+            &locked.fee,
+            &locked.deadline,
+            &hijacked,
+        )
+        .is_err());
+    // So is a split that keeps the destination but adds a second leg.
+    let widened = split_legs(&f.env, &f.destination, &elsewhere);
+    assert!(f
+        .client
+        .try_claim_to(
+            &locked.id,
+            &locked.to,
+            &quote(&f.env, 13),
+            &locked.net,
+            &locked.fee,
+            &locked.deadline,
+            &widened,
+        )
+        .is_err());
+    assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
+}
+
+#[test]
+fn a_settlement_from_someone_other_than_the_recipient_is_refused() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let locked = lock_one_leg(&f, &symbol_short!("bank"), 14);
+
+    // Only a third party signs the settlement. The recorded recipient never does.
+    let stranger = Address::generate(&f.env);
+    let args = soroban_sdk::vec![
+        &f.env,
+        locked.id.into_val(&f.env),
+        locked.to.clone().into_val(&f.env),
+        quote(&f.env, 14).into_val(&f.env),
+        locked.net.into_val(&f.env),
+        locked.fee.into_val(&f.env),
+        locked.deadline.into_val(&f.env),
+        locked.legs.clone().into_val(&f.env),
+    ];
+    let auths = [MockAuth {
+        address: &stranger,
+        invoke: &MockAuthInvoke {
+            contract: &f.contract,
+            fn_name: "claim_to",
+            args,
+            sub_invokes: &[],
+        },
+    }];
+    f.env.mock_auths(&auths);
+    assert!(f
+        .client
+        .try_claim_to(
+            &locked.id,
+            &locked.to,
+            &quote(&f.env, 14),
+            &locked.net,
+            &locked.fee,
+            &locked.deadline,
+            &locked.legs,
+        )
+        .is_err());
+    assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
+}
+
+#[test]
+fn a_second_settlement_is_refused() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let locked = lock_one_leg(&f, &symbol_short!("bank"), 2);
+    f.env.ledger().with_mut(|li| li.timestamp = 1_000_100);
+    f.client.claim_to(
+        &locked.id,
+        &locked.to,
+        &quote(&f.env, 2),
+        &locked.net,
+        &locked.fee,
+        &locked.deadline,
+        &locked.legs,
+    );
+    assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("CLAIMED"));
+    assert!(f
+        .client
+        .try_claim_to(
+            &locked.id,
+            &locked.to,
+            &quote(&f.env, 2),
+            &locked.net,
+            &locked.fee,
+            &locked.deadline,
+            &locked.legs,
+        )
+        .is_err());
+    // The second call moved nothing.
+    let token = token::Client::new(&f.env, &f.token);
+    assert_eq!(token.balance(&f.destination), 2_000_000_000);
+}
+
+#[test]
+fn a_settlement_after_the_deadline_is_refused() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let locked = lock_one_leg(&f, &symbol_short!("cash"), 6);
+    f.env.ledger().with_mut(|li| li.timestamp = 1_000_600);
+    assert!(f
+        .client
+        .try_claim_to(
+            &locked.id,
+            &locked.to,
+            &quote(&f.env, 6),
+            &locked.net,
+            &locked.fee,
+            &locked.deadline,
+            &locked.legs,
+        )
+        .is_err());
+}
+
+#[test]
+fn reclaim_returns_the_net_plus_the_fee_and_keeps_nothing() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let locked = lock_one_leg(&f, &symbol_short!("usdc"), 8);
+    f.env.ledger().with_mut(|li| li.timestamp = 1_000_500);
+    assert!(f.client.try_reclaim(&locked.id).is_err());
+
+    f.env.ledger().with_mut(|li| li.timestamp = 1_000_600);
+    f.client.reclaim(&locked.id);
+    let token = token::Client::new(&f.env, &f.token);
+    assert_eq!(token.balance(&f.sender), 10_000_0000000);
+    assert_eq!(token.balance(&f.treasury), 0);
+    assert_eq!(token.balance(&f.contract), 0);
+    // A reclaimed payment cannot be settled afterwards.
+    assert!(f
+        .client
+        .try_claim_to(
+            &locked.id,
+            &locked.to,
+            &quote(&f.env, 8),
+            &locked.net,
+            &locked.fee,
+            &locked.deadline,
+            &locked.legs,
+        )
+        .is_err());
+}
+
+#[test]
+fn leg_shares_must_add_up_to_one_hundred_percent() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let mut legs = Vec::new(&f.env);
+    legs.push_back(Leg { to: f.destination.clone(), bps: 9_000 });
+    legs.push_back(Leg { to: f.destination.clone(), bps: 500 });
+    assert!(f
+        .client
+        .try_lock(
+            &f.sender,
+            &f.recipient,
+            &f.token,
+            &2_000_000_000,
+            &symbol_short!("bank"),
+            &quote(&f.env, 10),
+            &1_000_600,
+            &legs,
+            &MuxedAddress::from(f.destination.clone()),
+        )
+        .is_err());
+}
+
+#[test]
+fn lock_without_the_recipient_signature_is_refused() {
+    let f = setup();
+    let legs = one_leg(&f.env, &f.destination);
+    let to = MuxedAddress::from(f.destination.clone());
+    let net = 2_000_000_000i128;
+    let fee = f.client.fee_for(&net, &symbol_short!("bank"));
+    let total = net + fee;
+
+    // The sender signs the lock and the token transfer it makes. The recipient does not sign.
+    let lock_args = soroban_sdk::vec![
+        &f.env,
+        f.sender.clone().into_val(&f.env),
+        f.recipient.clone().into_val(&f.env),
+        f.token.clone().into_val(&f.env),
+        net.into_val(&f.env),
+        symbol_short!("bank").into_val(&f.env),
+        quote(&f.env, 11).into_val(&f.env),
+        1_000_600u64.into_val(&f.env),
+        legs.clone().into_val(&f.env),
+        to.clone().into_val(&f.env),
+    ];
+    let transfer_args = soroban_sdk::vec![
+        &f.env,
+        f.sender.clone().into_val(&f.env),
+        f.contract.clone().into_val(&f.env),
+        total.into_val(&f.env),
+    ];
+    let sub = [MockAuthInvoke {
+        contract: &f.token,
+        fn_name: "transfer",
+        args: transfer_args,
+        sub_invokes: &[],
+    }];
+    let auths = [MockAuth {
+        address: &f.sender,
+        invoke: &MockAuthInvoke {
+            contract: &f.contract,
+            fn_name: "lock",
+            args: lock_args,
+            sub_invokes: &sub,
+        },
+    }];
+    f.env.mock_auths(&auths);
+
+    // A lock the recipient never agreed to cannot be created.
+    assert!(f
+        .client
+        .try_lock(
+            &f.sender,
+            &f.recipient,
+            &f.token,
+            &net,
+            &symbol_short!("bank"),
+            &quote(&f.env, 11),
+            &1_000_600,
+            &legs,
+            &to,
+        )
+        .is_err());
+    assert_eq!(f.client.count(), 0);
+    let token = token::Client::new(&f.env, &f.token);
+    assert_eq!(token.balance(&f.sender), 10_000_0000000);
+}
+
+/// The data of the first event with this name, from the events of the last invocation.
+fn find_event(env: &Env, name: Symbol) -> Option<Val> {
+    for event in env.events().all().events() {
+        let body = match &event.body {
+            soroban_sdk::xdr::ContractEventBody::V0(body) => body,
+        };
+        let topics = soroban_sdk::xdr::ScVal::Vec(Some(body.topics.clone().into()));
+        let topics = Val::try_from_val(env, &topics).unwrap();
+        let topics = Vec::<Val>::try_from_val(env, &topics).unwrap();
+        let topic = Symbol::try_from_val(env, &topics.get(0).unwrap()).unwrap();
+        if topic == name {
+            return Some(Val::try_from_val(env, &body.data).unwrap());
+        }
+    }
+    None
+}
+
+#[test]
+fn the_settlement_event_carries_the_destination_its_id_and_every_leg() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let second = Address::generate(&f.env);
+    let legs = split_legs(&f.env, &f.destination, &second);
+    let to = MuxedAddress::new(f.destination.clone(), 2001);
+    let id = f.client.lock(
+        &f.sender,
+        &f.recipient,
+        &f.token,
+        &2_000_000_000,
+        &symbol_short!("bank"),
+        &quote(&f.env, 15),
+        &1_000_600,
+        &legs,
+        &to,
+    );
+    // The lock event is on the ledger before anything is settled, and it carries the split.
+    // Read it before any other call, because the event list covers only the last invocation.
+    let lock_event = find_event(&f.env, symbol_short!("lock")).unwrap();
+    let view = f.client.payment_view(&id);
+    let lock_event = Vec::<Val>::try_from_val(&f.env, &lock_event).unwrap();
+    assert_eq!(lock_event.len(), 11);
+    let locked_legs = Vec::<Leg>::try_from_val(&f.env, &lock_event.get(10).unwrap()).unwrap();
+    assert_eq!(locked_legs, legs);
+    let locked_dest = Address::try_from_val(&f.env, &lock_event.get(8).unwrap()).unwrap();
+    assert_eq!(locked_dest, f.destination);
+
+    f.env.ledger().with_mut(|li| li.timestamp = 1_000_100);
+    f.client.claim_to(&id, &to, &quote(&f.env, 15), &view.net_amount, &view.fee, &view.expiry, &legs);
+
+    // The settlement event carries the destination, its muxed id and every leg, so a receipt can
+    // prove the split from the ledger alone.
+    let settlement = find_event(&f.env, symbol_short!("claimto")).unwrap();
+    let settlement = Vec::<Val>::try_from_val(&f.env, &settlement).unwrap();
+    assert_eq!(settlement.len(), 7);
+    let dest = Address::try_from_val(&f.env, &settlement.get(1).unwrap()).unwrap();
+    let dest_id = Option::<u64>::try_from_val(&f.env, &settlement.get(2).unwrap()).unwrap();
+    let paid_legs = Vec::<Leg>::try_from_val(&f.env, &settlement.get(6).unwrap()).unwrap();
+    assert_eq!(dest, f.destination);
+    assert_eq!(dest_id, Some(2001));
+    assert_eq!(paid_legs, legs);
+}

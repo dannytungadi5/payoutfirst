@@ -1,0 +1,10 @@
+{
+  "original": {
+    "file": "evidence/receipt-9.json",
+    "result": "VALID: signature, escrow record and ledger all agree"
+  },
+  "tampered_net_plus_one": {
+    "file": "evidence/receipt-9-tampered.json",
+    "result": "INVALID: signature does not verify against the passkey public key in the receipt"
+  }
+}

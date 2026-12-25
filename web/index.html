@@ -43,9 +43,11 @@
           <div class="net" aria-live="polite">
             <div class="net-amount"><span id="netWhole">3,183,798</span><span class="net-dec" id="netDec">.75</span><span class="net-cur" id="netCur">IDR</span></div>
             <div class="net-meta">
-              <span id="netUsdc">197.50 USDC after fee 2.50</span>
+              <span id="netUsdc">amount and fee from the contract</span>
               <span class="dot" aria-hidden="true">·</span>
-              <span id="netRate">rate 16,120.50</span>
+              <span id="netRate">rate shown per channel</span>
+              <span id="feeNote" class="fee-note"></span>
+              <span id="liveHash" class="live-hash"></span>
             </div>
           </div>
 
@@ -61,20 +63,21 @@
               </label>
             </div>
             <div class="split-body" id="splitBody" hidden>
-              <input type="range" id="splitRange" min="0" max="100" step="5" value="60" aria-label="Share taken as cash pickup" />
+              <p class="fine" id="splitChannel"></p>
+              <input type="range" id="splitRange" min="0" max="100" step="5" value="60" aria-label="Share moved to the second leg" />
               <div class="legs">
                 <div class="leg">
                   <span class="leg-channel">Cash pickup</span>
-                  <span class="leg-amount" id="legA">118.50 USDC</span>
+                  <span class="leg-amount" id="legA">—</span>
                   <span class="leg-note" id="legANote">60%</span>
                 </div>
                 <div class="leg">
                   <span class="leg-channel">Keep as USDC</span>
-                  <span class="leg-amount" id="legB">79.00 USDC</span>
+                  <span class="leg-amount" id="legB">—</span>
                   <span class="leg-note" id="legBNote">40%</span>
                 </div>
               </div>
-              <p class="fine">Two claimable balances, created in one transaction.</p>
+              <p class="fine">Two payouts, locked in the escrow contract.</p>
             </div>
           </div>
 
@@ -112,7 +115,7 @@
           <div class="two-col">
             <div class="col-main">
               <div class="big-amount"><span>197.50</span><span class="unit">USDC</span></div>
-              <p class="sub" id="claimedSub">Money is in your account. The fee was paid by a sponsor, not by you.</p>
+              <p class="sub" id="claimedSub">Money is in your account. The fee was paid by the sender on top of the amount, not taken out of your net.</p>
               <button class="cta" id="toProofBtn">See the proof</button>
               <p class="fine">Claim recorded on testnet. This page shows the receipt, it does not move funds.</p>
             </div>
@@ -156,10 +159,10 @@
     </div>
 
     <div class="hero-foot">
-      <div class="hf"><span class="k">Sender set</span><span class="v">max fee 3.00 USDC</span></div>
+      <div class="hf"><span class="k">Sender set</span><span class="v" id="senderCap">max fee from the contract cap</span></div>
       <div class="hf"><span class="k">You set</span><span class="v">minimum 3,000,000 IDR</span></div>
       <div class="hf"><span class="k">Quote expires</span><span class="v" id="countdown">in 6h 00m</span></div>
-      <div class="hf"><span class="k">Quote hash</span><span class="v mono">a8f8d498…88ceb61e</span></div>
+      <div class="hf"><span class="k">Quote hash</span><span class="v mono" id="quoteHash">from the live quote</span></div>
     </div>
   </section>
 
@@ -215,5 +218,8 @@
 </main>
 
 <script src="app.js"></script>
+  <footer class="site-footer">
+    <p>PayoutFirst · testnet demo · <a href="https://github.com/dannytungadi5/payoutfirst" target="_blank" rel="noreferrer">source on GitHub</a></p>
+  </footer>
 </body>
 </html>

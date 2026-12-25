@@ -1,0 +1,309 @@
+{
+  "contract_id": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "network": "testnet",
+  "asset": "PFT:GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
+  "asset_contract": "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+  "test_method": "Stellar Python SDK 17.1.0; fresh testnet wallets",
+  "setup": {
+    "sender_public": "GDLI63FYUT34PJSMSW2PUCANHXVKNHMLZZ5GQS7UJG676UB7VJYS565I",
+    "recipient_public": "GD4NQVQM5B7DWILKIKMNT7KJWANCJCCVQ4MZQURKT7SABHPO3243JXRB",
+    "impostor_public": "GBKSJVODBS6LX4DVO5J34IJZHNJDRESB2NRUNBJLUZI3IO76H2TC4UDA",
+    "split_recipient_public": "GBTAKBDEYKGF2XQE6INYH6F7VQCY3PHHYGPN6FLQ3BJETG44PRVROXHO",
+    "account_contract": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "treasury_public": "GCTVOHYHKIMZPFFS3R7MGWB5ZEBXSJTV7RFQUOLB3INPA347TMIKLX77",
+    "friendbot_txs": {
+      "relayer": "4653a559667286f356d40e33545386a60ddb44a1066b29a4085a98cfd40f1233",
+      "sender": "f0a3ec399268e84420e3a796c22d6113e83836edbae4f364e5a8c2a0aad6526b",
+      "recipient": "df98f6d45e6e2f6a3539852fbb07050e723d2da4e4cf73e40b62a57acf453746",
+      "impostor": "58a4a9ffea6b0800b653aed6fc5b8145eda284ccc037238ed23b6d5b1b1cddba",
+      "split_recipient": "133667a45df8f8f8641842cd947dcb44fc6586c0e48375ae5670f8492bd00ead",
+      "issuer": "ba18240777700161f630238a8ebf7f16c00a7941b5765457df1098be7772d07f",
+      "dest_allowed": "1eabb1832024df2629b19a4876fd676188c20b5067f4a94f9592ce48a5f05d5b",
+      "treasury": "28fe3b383f59648f9493db4bd2015d622b37ed72defa4674e49a14117ea1a97f"
+    },
+    "token_minted_to": "GDLI63FYUT34PJSMSW2PUCANHXVKNHMLZZ5GQS7UJG676UB7VJYS565I"
+  },
+  "treasury": "GCTVOHYHKIMZPFFS3R7MGWB5ZEBXSJTV7RFQUOLB3INPA347TMIKLX77",
+  "canonical_deployment": {
+    "escrow": {
+      "tx_hash": "4b35552e95324d5ebe135106ef7031eac1d16dc58822bace03a8c43e2c0e2da4",
+      "ledger": 6431701,
+      "upload_tx": "1525b01d6726a44f333cc61808876b7a26b2dc6df93e673689be1f5c8bb44c1a",
+      "wasm_hash": "4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67",
+      "wasm_size": 15123,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4b35552e95324d5ebe135106ef7031eac1d16dc58822bace03a8c43e2c0e2da4"
+    },
+    "account": {
+      "tx_hash": "31752b714363c4e09ba37c44e01ef9795ac4e28b8bc92b9d856552a7699751ee",
+      "ledger": 6431705,
+      "upload_tx": "250702d9735caf8581602a23282730b69f6c2ef3b4dcdd60d9de660a76dddd7a",
+      "wasm_hash": "834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9",
+      "wasm_size": 14780,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/31752b714363c4e09ba37c44e01ef9795ac4e28b8bc92b9d856552a7699751ee"
+    }
+  },
+  "superseded_deployments": {
+    "escrow_with_previous_treasury": {
+      "contract_id": "CBQDFRLHL65CD3NVO3HE7SJEXNGEKMJC7Q2ZCVFOFFS2EWJ64W7DMWXL",
+      "deploy": {
+        "tx_hash": "bc782133c0d1ed75ff2faca3960ce9fcd5d11079086dbdf80923268d82a6e238",
+        "ledger": 6431699,
+        "upload_tx": "5f3ea6b61367068e5539c12aa6144b329d69b7c0ef9126db63ff810139ed9002",
+        "wasm_hash": "4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67",
+        "wasm_size": 15123,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/bc782133c0d1ed75ff2faca3960ce9fcd5d11079086dbdf80923268d82a6e238"
+      },
+      "account_contract": "CDPSMISAGEFFY5JGIQER3LFAMLNCE5YB5BGC2UUXTMFI5QVZO7SYTJ6T",
+      "note": "deployed with the treasury the earlier evidence used, which holds only XLM on testnet; a settlement pays its fee to that treasury, so the token transfer fails with the asset contract's missing-trustline error. Kept for the record, not used for the cases."
+    },
+    "escrow_before_settlement_v2": {
+      "contract_id": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
+      "account_contract": "CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667",
+      "treasury": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR",
+      "wasm_hash": "08c27a59bb55cc53bdaf3bf83f0015070317e533747f995d2cba09ecc02606c8",
+      "wasm_size": 15039,
+      "note": "the deployment the earlier evidence files and receipt-9 belong to; it had two settlement paths, and its claim() paid the payout legs without checking the destination or the quote. Superseded by the contract at the top of this file."
+    }
+  },
+  "cases": [
+    {
+      "case": "claim-once",
+      "payment_id": "4",
+      "legs": [
+        {
+          "to": "GD4NQVQM5B7DWILKIKMNT7KJWANCJCCVQ4MZQURKT7SABHPO3243JXRB",
+          "bps": 10000
+        }
+      ],
+      "lock": {
+        "step": "lock 100000000 on bank",
+        "function": "lock",
+        "result": "GetTransactionStatus.SUCCESS",
+        "tx_hash": "bfd663d2b589755ce4c89d2a9496067942cef7e1b1f6cc0f01fb982201c1d2b7",
+        "ledger": 6431712,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/bfd663d2b589755ce4c89d2a9496067942cef7e1b1f6cc0f01fb982201c1d2b7",
+        "return_value": "4",
+        "result_xdr": "AAAAAAAFfWEAAAAAAAAAAQAAAAAAAAAYAAAAAI1MrbUGJs8rjDKv4+LnzUiX1z8CHiq5SclUvxZFs2xXAAAAAA==",
+        "net_amount_stroops": 100000000,
+        "fee_stroops": 1250000,
+        "quote_hash": "6a6e79537c31430d810766545d5d19233fedf420e276d1e030fe195db8793c56",
+        "deadline": 1798185814,
+        "payment_id": "4"
+      },
+      "claim": {
+        "step": "settle once to the locked destination",
+        "function": "claim_to",
+        "result": "GetTransactionStatus.SUCCESS",
+        "tx_hash": "8ad762202292ae7f64a8c88e228cdf77b9d4906065355f909cde9cfc4f8b80ca",
+        "ledger": 6431713,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/8ad762202292ae7f64a8c88e228cdf77b9d4906065355f909cde9cfc4f8b80ca",
+        "return_value": "None",
+        "result_xdr": "AAAAAAAAMxQAAAAAAAAAAQAAAAAAAAAYAAAAALMDLwUAOQUSUOQLfJZ9QBmlfEYpCe41IPOPUQ10tlDoAAAAAA=="
+      },
+      "balances": {
+        "before": "390000000",
+        "after": "490000000"
+      }
+    },
+    {
+      "case": "second-settlement-refused",
+      "payment_id": "4",
+      "legs": [
+        {
+          "to": "GD4NQVQM5B7DWILKIKMNT7KJWANCJCCVQ4MZQURKT7SABHPO3243JXRB",
+          "bps": 10000
+        }
+      ],
+      "claim": {
+        "step": "settle the same payment twice",
+        "function": "claim_to",
+        "result": "rejected at simulation",
+        "tx_hash": null,
+        "ledger": null,
+        "explorer": null,
+        "return_value": null,
+        "simulation_error": "HostError: Error(Contract, #6)",
+        "contract_error": 6,
+        "contract_error_name": "BadChallenge"
+      }
+    },
+    {
+      "case": "third-party-settlement-refused",
+      "payment_id": "5",
+      "legs": [
+        {
+          "to": "GBKSJVODBS6LX4DVO5J34IJZHNJDRESB2NRUNBJLUZI3IO76H2TC4UDA",
+          "bps": 10000
+        }
+      ],
+      "lock": {
+        "step": "lock for the third-party case",
+        "function": "lock",
+        "result": "GetTransactionStatus.SUCCESS",
+        "tx_hash": "38bdf9b269f8e5b7de11a59c31e05e6868fdc14e9a2c6eface54d4b117f9c147",
+        "ledger": 6431714,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/38bdf9b269f8e5b7de11a59c31e05e6868fdc14e9a2c6eface54d4b117f9c147",
+        "return_value": "5",
+        "result_xdr": "AAAAAAAFfV8AAAAAAAAAAQAAAAAAAAAYAAAAAE8QW5rBZ80p3RVZpJvAALf8LNmKeBPuJ72pg5FN1k4vAAAAAA=="
+      },
+      "claim": {
+        "step": "an account that is not the recipient settles",
+        "function": "claim_to",
+        "result": "rejected at simulation",
+        "tx_hash": null,
+        "ledger": null,
+        "explorer": null,
+        "return_value": "None",
+        "simulation_error": "Simulation transaction failed, the response contains error information."
+      }
+    },
+    {
+      "case": "reclaim-after-deadline",
+      "payment_id": "6",
+      "legs": [
+        {
+          "to": "GD4NQVQM5B7DWILKIKMNT7KJWANCJCCVQ4MZQURKT7SABHPO3243JXRB",
+          "bps": 10000
+        }
+      ],
+      "lock": {
+        "step": "lock with a short deadline",
+        "function": "lock",
+        "result": "GetTransactionStatus.SUCCESS",
+        "tx_hash": "efb31ac413cf8901ffc3fd25d1f8fdbdac0e87714d2b556b2d5000dfda26e0f7",
+        "ledger": 6431718,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/efb31ac413cf8901ffc3fd25d1f8fdbdac0e87714d2b556b2d5000dfda26e0f7",
+        "return_value": "6",
+        "result_xdr": "AAAAAAAFe4kAAAAAAAAAAQAAAAAAAAAYAAAAAApJFIgK27q3IIW58Y8HHFIEtH7/InfsAurbP6Ktq1NWAAAAAA==",
+        "net_amount_stroops": 50000000,
+        "fee_stroops": 125000,
+        "quote_hash": "8a6332de9327d2d56a1002637894a6c2bd94fdaeea96fca7c2beb37f837aaadd",
+        "deadline": 1798182263,
+        "payment_id": "6"
+      },
+      "reclaim": {
+        "step": "sender reclaims after the deadline",
+        "function": "reclaim",
+        "result": "GetTransactionStatus.SUCCESS",
+        "tx_hash": "55062a3637315baaa361e561b13a752970df64f5ae42f8c1d66a87b1bbe19ad7",
+        "ledger": 6431723,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/55062a3637315baaa361e561b13a752970df64f5ae42f8c1d66a87b1bbe19ad7",
+        "return_value": "None",
+        "result_xdr": "AAAAAAAAIikAAAAAAAAAAQAAAAAAAAAYAAAAAG+WObqpOFIr7NJX8kDdgtw4YcSvWbCaJbiqnb9McZSZAAAAAA=="
+      },
+      "balances": {
+        "before": "98147500000",
+        "after": "98197625000"
+      }
+    },
+    {
+      "case": "split-settlement",
+      "payment_id": "7",
+      "legs": [
+        {
+          "to": "GD4NQVQM5B7DWILKIKMNT7KJWANCJCCVQ4MZQURKT7SABHPO3243JXRB",
+          "bps": 9500
+        },
+        {
+          "to": "GBTAKBDEYKGF2XQE6INYH6F7VQCY3PHHYGPN6FLQ3BJETG44PRVROXHO",
+          "bps": 500
+        }
+      ],
+      "lock": {
+        "step": "lock a 95/5 split",
+        "function": "lock",
+        "result": "GetTransactionStatus.SUCCESS",
+        "tx_hash": "34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b",
+        "ledger": 6431724,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b",
+        "return_value": "7",
+        "result_xdr": "AAAAAAAGFrwAAAAAAAAAAQAAAAAAAAAYAAAAAI+xsH7GcFk25dEqDNZuj5XeZUBZSAO9fRj2LVo4pKTEAAAAAA==",
+        "net_amount_stroops": 200000000,
+        "fee_stroops": 1800000,
+        "quote_hash": "a275edfa8d9fab74273beac40ef4bf9007200434a1f31eedb49e1afa02e99a6a",
+        "deadline": 1798185843,
+        "payment_id": "7"
+      },
+      "claim": {
+        "step": "one settlement pays both legs",
+        "function": "claim_to",
+        "result": "GetTransactionStatus.SUCCESS",
+        "tx_hash": "f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398",
+        "ledger": 6431725,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398",
+        "return_value": "None",
+        "result_xdr": "AAAAAAAAQQMAAAAAAAAAAQAAAAAAAAAYAAAAADOu8Ee5QjKHdADFcX87wpFKQlElbp29dibgakDTmf5nAAAAAA=="
+      },
+      "leg_balances": {
+        "first": {
+          "before": "490000000",
+          "after": "680000000"
+        },
+        "second": {
+          "before": "10000000",
+          "after": "20000000"
+        }
+      }
+    },
+    {
+      "case": "passkey-account-settlement",
+      "payment_id": "8",
+      "legs": [
+        {
+          "to": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+          "bps": 10000
+        }
+      ],
+      "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+      "lock": {
+        "step": "lock with the account co-signing as recipient",
+        "function": "lock",
+        "result": "GetTransactionStatus.SUCCESS",
+        "tx_hash": "26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec",
+        "ledger": 6431726,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec",
+        "return_value": "8",
+        "result_xdr": "AAAAAAAFkPEAAAAAAAAAAQAAAAAAAAAYAAAAAIyMUt9ilAg2idK5KbqfWgA1Y7OnLHBit0nJCBhinmKJAAAAAA==",
+        "net_amount_stroops": 30000000,
+        "fee_stroops": 375000,
+        "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
+        "deadline": 1798185843,
+        "payment_id": "8"
+      },
+      "claim": {
+        "step": "the account's passkey authorises the settlement",
+        "function": "claim_to",
+        "result": "GetTransactionStatus.SUCCESS",
+        "tx_hash": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+        "ledger": 6431727,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+        "return_value": "None",
+        "result_xdr": "AAAAAAAA550AAAAAAAAAAQAAAAAAAAAYAAAAACPZo3XeGE4E5YLEqCQf3D2JTaRXbYl90ogG1XmKGMDpAAAAAA=="
+      },
+      "balances": {
+        "before": "32000000",
+        "after": "62000000"
+      }
+    },
+    {
+      "case": "lock-without-recipient-signature",
+      "legs": [
+        {
+          "to": "GD4NQVQM5B7DWILKIKMNT7KJWANCJCCVQ4MZQURKT7SABHPO3243JXRB",
+          "bps": 10000
+        }
+      ],
+      "lock": {
+        "step": "lock with only the sender's signature",
+        "function": "lock",
+        "result": "rejected at simulation",
+        "tx_hash": null,
+        "ledger": null,
+        "explorer": null,
+        "return_value": "9",
+        "simulation_error": "Simulation transaction failed, the response contains error information."
+      }
+    }
+  ],
+  "recorded_at": "2026-12-25T07:04:56Z"
+}

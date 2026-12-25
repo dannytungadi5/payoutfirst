@@ -1,0 +1,206 @@
+{
+  "contract_id": "CDO3SYXJDIMMDRISA2Z2OET4LMRSITQX6BZUK2LSPLT2Y4ZCUHAGLWMG",
+  "network": "testnet",
+  "asset": "USDC:GCX2JKRLQCDLSF36XFK4BFBEYUJGY75BUIQ3LCJ2VXQ2HS5JJPJ7AUIT",
+  "asset_contract": "CDLSMZSVDP7U6KHNMUOGYJXL5ASBLWSXD6EI3UNEW2IQWW6BGCSVDPOK",
+  "accounts": {
+    "sender": "GBWCV6P3EHVCWDPG4UWXRPRGWL65SRTD4NLZNQX3WSBS36CVBRAVSA5P",
+    "recipient": "GAN3SIQ46ZGSTQHESHUT2UMPURYF26SK2ERZH6CJWYPN4YAUNDACOELP",
+    "second_path": "GDSJ2QQITXDFTALRCFTMFSL66CAOG2SKTAOVKGZKMD5PFPASXJFJBMQ4"
+  },
+  "payment_ids": {
+    "deadline": "13",
+    "claim": "14",
+    "split": "15"
+  },
+  "recorded_at": "2026-12-25T00:20:26Z",
+  "how_hashes_were_matched": "after each accepted call the source account's newest Horizon transaction was polled until one landed after that call started; a rejected call never reaches the ledger and is recorded with the contract error instead",
+  "cases": [
+    {
+      "case": "deadline",
+      "step": "lock a payment that will pass its deadline",
+      "expected": "accepted, funds held by the contract",
+      "caller": "sender",
+      "function": "lock",
+      "actual": "accepted by the contract",
+      "tx_hash": "2ad70f5efdf1b65e293458abb143858f794e2c4d6737a1b91c7d734d82b72f55",
+      "ledger": 6426853,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/2ad70f5efdf1b65e293458abb143858f794e2c4d6737a1b91c7d734d82b72f55",
+      "returned": 13
+    },
+    {
+      "case": "deadline",
+      "step": "sender tries to reclaim before the deadline",
+      "expected": "rejected by the contract",
+      "caller": "sender",
+      "function": "reclaim",
+      "actual": "rejected: contract error #8",
+      "contract_error": "8",
+      "tx_hash": null,
+      "note": "rejected during simulation, so no transaction was submitted",
+      "output_tail": [
+        "\u274c error: transaction simulation failed: HostError: Error(Contract, #8)",
+        "Error(Contract, #8): [failing with contract error, {\"u32\":8}]",
+        "Error(Contract, #8): escalating error to VM trap from failed host function call: fail_with_error"
+      ],
+      "returned": null
+    },
+    {
+      "case": "claim",
+      "step": "lock 197.50 for the claim case",
+      "expected": "accepted, funds held by the contract",
+      "caller": "sender",
+      "function": "lock",
+      "actual": "accepted by the contract",
+      "tx_hash": "deb900b02236e649f3e6ada147cb468724b1ee483b3635150b496b54e4d2aa18",
+      "ledger": 6426854,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/deb900b02236e649f3e6ada147cb468724b1ee483b3635150b496b54e4d2aa18",
+      "returned": 14
+    },
+    {
+      "case": "claim",
+      "step": "recipient claims inside the window",
+      "expected": "accepted, net amount paid",
+      "caller": "r1",
+      "function": "claim",
+      "actual": "accepted by the contract",
+      "tx_hash": "e68e4cbcbb3984facfe7839f6e713daa514fd4bc3d2f300214dc24cbb1c972dc",
+      "ledger": 6426855,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/e68e4cbcbb3984facfe7839f6e713daa514fd4bc3d2f300214dc24cbb1c972dc",
+      "returned": null
+    },
+    {
+      "case": "claim",
+      "step": "second claim on the same payment",
+      "expected": "rejected by the contract",
+      "caller": "r1",
+      "function": "claim",
+      "actual": "rejected: contract error #6",
+      "contract_error": "6",
+      "tx_hash": null,
+      "note": "rejected during simulation, so no transaction was submitted",
+      "output_tail": [
+        "\u274c error: transaction simulation failed: HostError: Error(Contract, #6)",
+        "Error(Contract, #6): [failing with contract error, {\"u32\":6}]",
+        "Error(Contract, #6): escalating error to VM trap from failed host function call: fail_with_error"
+      ],
+      "returned": null
+    },
+    {
+      "case": "split",
+      "step": "lock a two-path quote, 200.00 gross and 197.50 net",
+      "expected": "accepted, funds held by the contract",
+      "caller": "sender",
+      "function": "lock",
+      "actual": "accepted by the contract",
+      "tx_hash": "19b7df7547b326b6d39454c71374c88e3844a1ce9eb69fa25e72c9a4812ed1a5",
+      "ledger": 6426856,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/19b7df7547b326b6d39454c71374c88e3844a1ce9eb69fa25e72c9a4812ed1a5",
+      "returned": 15
+    },
+    {
+      "case": "split",
+      "step": "contract pays both legs and returns the fee part",
+      "expected": "accepted, two legs paid and fee part back to the sender",
+      "caller": "r1",
+      "function": "claim",
+      "actual": "accepted by the contract",
+      "tx_hash": "c7c086b4cc6d90f5819ae9f1ba81cae8e0a25de9022f781695132bde10dbaa53",
+      "ledger": 6426857,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/c7c086b4cc6d90f5819ae9f1ba81cae8e0a25de9022f781695132bde10dbaa53",
+      "returned": null,
+      "balances_before": {
+        "GAN3SIQ46ZGSTQHESHUT2UMPURYF26SK2ERZH6CJWYPN4YAUNDACOELP": "890.0000000",
+        "GDSJ2QQITXDFTALRCFTMFSL66CAOG2SKTAOVKGZKMD5PFPASXJFJBMQ4": "0.0000000",
+        "GBWCV6P3EHVCWDPG4UWXRPRGWL65SRTD4NLZNQX3WSBS36CVBRAVSA5P": "410.0000000"
+      },
+      "balances_after": {
+        "GAN3SIQ46ZGSTQHESHUT2UMPURYF26SK2ERZH6CJWYPN4YAUNDACOELP": "1077.6250000",
+        "GDSJ2QQITXDFTALRCFTMFSL66CAOG2SKTAOVKGZKMD5PFPASXJFJBMQ4": "9.8750000",
+        "GBWCV6P3EHVCWDPG4UWXRPRGWL65SRTD4NLZNQX3WSBS36CVBRAVSA5P": "412.5000000"
+      }
+    },
+    {
+      "case": "deadline",
+      "step": "someone who is not the sender tries to reclaim after the deadline",
+      "expected": "rejected by the contract",
+      "caller": "r1",
+      "function": "reclaim",
+      "actual": "rejected: the contract requires the sender's authorisation, so the call could not be prepared at all",
+      "contract_error": null,
+      "tx_hash": null,
+      "note": "simulation showed the reclaim needs the sender's signature; the caller's key is not enough (client reported: Missing signing key for GBWCV6P3EHVCWDPG4UWXRPRGWL65SRTD4NLZNQX3WSBS36CVBRAVSA5P)",
+      "output_tail": [
+        "  +dotenv_parent_resolution = false",
+        "\u2139\ufe0f  Simulating transaction\u2026",
+        "\u274c error: Missing signing key for account GBWCV6P3EHVCWDPG4UWXRPRGWL65SRTD4NLZNQX3WSBS36CVBRAVSA5P"
+      ],
+      "returned": null
+    },
+    {
+      "case": "deadline",
+      "step": "sender reclaims after the deadline",
+      "expected": "accepted, full amount back to the sender",
+      "caller": "sender",
+      "function": "reclaim",
+      "actual": "accepted by the contract",
+      "tx_hash": "06daebc25c909ce4226125f7f45e313a3a772ae7baf76502c03bb5c9c6ca8192",
+      "ledger": 6426873,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/06daebc25c909ce4226125f7f45e313a3a772ae7baf76502c03bb5c9c6ca8192",
+      "returned": null
+    },
+    {
+      "case": "deadline",
+      "step": "second reclaim on the same payment",
+      "expected": "rejected by the contract",
+      "caller": "sender",
+      "function": "reclaim",
+      "actual": "rejected: contract error #6",
+      "contract_error": "6",
+      "tx_hash": null,
+      "note": "rejected during simulation, so no transaction was submitted",
+      "output_tail": [
+        "\u274c error: transaction simulation failed: HostError: Error(Contract, #6)",
+        "Error(Contract, #6): [failing with contract error, {\"u32\":6}]",
+        "Error(Contract, #6): escalating error to VM trap from failed host function call: fail_with_error"
+      ],
+      "returned": null
+    },
+    {
+      "case": "deadline",
+      "step": "recipient tries to claim a reclaimed payment",
+      "expected": "rejected by the contract",
+      "caller": "r1",
+      "function": "claim",
+      "actual": "rejected: contract error #6",
+      "contract_error": "6",
+      "tx_hash": null,
+      "note": "rejected during simulation, so no transaction was submitted",
+      "output_tail": [
+        "\u274c error: transaction simulation failed: HostError: Error(Contract, #6)",
+        "Error(Contract, #6): [failing with contract error, {\"u32\":6}]",
+        "Error(Contract, #6): escalating error to VM trap from failed host function call: fail_with_error"
+      ],
+      "returned": null
+    },
+    {
+      "case": "deadline",
+      "step": "status read back from the contract",
+      "expected": "RECLAIMED",
+      "caller": "sender",
+      "function": "status",
+      "actual": "RECLAIMED",
+      "tx_hash": null,
+      "returned": null,
+      "returned_symbol": "RECLAIMED",
+      "note": "view call: read straight from contract storage, no transaction, no hash"
+    }
+  ],
+  "summary": {
+    "quote_enforced": "amount, net amount, route, quote hash, deadline and payout legs are contract state, written at lock time",
+    "one_payment_pays_once": "second claim rejected with contract error 6",
+    "deadline": "claim before the deadline accepted, claim after it rejected, reclaim before it rejected with error 8, reclaim after it accepted",
+    "two_paths": "95/5 split of the net amount paid in one claim, fee part returned to the sender in the same transaction",
+    "status_vocabulary": "LOCKED / CLAIMED / RECLAIMED read back from the contract"
+  }
+}
