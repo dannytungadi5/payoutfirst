@@ -57,6 +57,7 @@
     </tr></thead>
     <tbody id="rows"><tr><td colspan="8" style="color:var(--dim)">nothing reconciled yet</td></tr></tbody>
   </table></div>
+  <p class="disc" id="incomplete" hidden style="border-color:var(--bad);color:var(--bad)"></p>
   <div class="totals" id="totals"></div>
   <p class="disc">Each row is one payment: the net it locked, the transfers the settlement actually made to its legs, and the state those two agree on. A payment locked with a plain destination shows no muxed id. The difference below is paid minus settled net, so it only counts payments that have already settled; payments still locked are counted separately and never as a shortfall.</p>
 </section>
@@ -361,7 +362,15 @@ async function reconcile() {
   const escrow = $("escrow").value.trim() || DEFAULTS.escrow;
   const token = $("token").value.trim() || DEFAULTS.token;
   const back = Number($("window").value || 3000);
+  // the page size is 200 in normal use. ?limit=N lowers it so the "page came back full and the
+  // endpoint would not advance inside that ledger" case can be exercised on purpose.
+  // A test hook, not a setting: only a page size inside 10..200 is honoured. Anything else (0,
+  // negative, a fraction, a word, a huge number) falls back to the normal 200, so the URL cannot be
+  // used to make the page quietly read less than it says it did.
+  const asked = Number(new URLSearchParams(location.search).get("limit"));
+  const limit = Number.isFinite(asked) && asked >= 10 && asked <= 200 ? Math.floor(asked) : 200;
   $("log").textContent = "reading RPC…";
+  $("incomplete").hidden = true;              // a fresh scan starts out with no warning
   try {
     let treasury = null;
     try { treasury = await readTreasury(escrow); } catch (e) { treasury = null; }
@@ -373,9 +382,8 @@ async function reconcile() {
     // starts at the last ledger this one returned (+1, or the same ledger again when the page came
     // back full and may have stopped in the middle of it). It stops when a round returns nothing.
     const filters = [{ type: "contract", contractIds: [escrow, token] }];
-    const limit = 200;
     let events = [], seen = new Set(), pages = 0;
-    let from = startLedger, scannedTo = startLedger - 1;
+    let from = startLedger, scannedTo = startLedger - 1, cutLedger = null;
     while (pages < 60) {
       const res = await rpcCall("getEvents", { startLedger: from, filters, limit });
       const batch = res.events || [];
@@ -392,7 +400,13 @@ async function reconcile() {
         seen.add(key); events.push(e); fresh += 1;
       }
       scannedTo = Math.max(scannedTo, top);
-      if (!fresh) break;                        // nothing new: this ledger has been read out
+      if (!fresh) {
+        // a full page came back and asking again from the same ledger added nothing. This endpoint
+        // will not page inside a ledger, so anything after that boundary in ledger top was never
+        // read: say so instead of presenting the totals as complete.
+        if (batch.length >= limit) cutLedger = top;
+        break;
+      }
       const full = batch.length >= limit;
       from = full ? top : top + 1;              // a full page may have cut a ledger in half
       if (from > latest.sequence) break;
@@ -401,10 +415,18 @@ async function reconcile() {
     const summary = render(usable, escrow, treasury);
     $("sourceTag").textContent = "LIVE SCAN";
     $("eventsTag").textContent = "LIVE FROM RPC";
-    $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events) · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
+    const cut = $("incomplete");
+    cut.hidden = cutLedger === null;
+    if (cutLedger !== null) {
+      cut.textContent = `INCOMPLETE: the RPC returned a full page of ${limit} events and would not advance past ledger ${cutLedger}, so any events after that point in that ledger were not read. The payouts and totals below can be lower than reality. Raise the ledger window or read that ledger directly before trusting them.`;
+    }
+    $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events)`
+      + (cutLedger === null ? "" : ` · INCOMPLETE: stopped inside ledger ${cutLedger}`)
+      + ` · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
       (treasury ? ` · fee paid to ${treasury}` : " · the treasury address could not be read, so the fee line is left out");
   } catch (e) {
     $("log").textContent = "ERROR " + e.message;
+    $("incomplete").hidden = true;            // an error is not a truncation claim
   } finally {
     $("run").disabled = false;
   }
