@@ -2,12 +2,15 @@
    never signs anything: each action writes the recorded run's own values. */
 (function () {
   var KEY = "pf-proto-v1";
+  /* every value below is a mock label. The prototype never shows a real hash,
+     a real address or a real transaction: the recorded run lives on the proof
+     panel, and the two must not be mixed. */
   var REC = {
-    wallet: "GAJPTLOERWRFWCQVM2KG4I2V5BTR2OUGA644TXOJWXDFJZHRENKMSRS2",
-    fund: "16fca25c8754856d39feb7cf3cf6ae58ec06d57cc1ef250e5c94af17306002cd",
-    lock: "24ada49299e33db8e5cc3e2f73f142d82867a44481b8fe52c4fdc46b3e0be39c",
-    claim: "565e0291bc077857c327172fa48c4e63faaa1974ac6dc2f7423d1dc49ead0f5c",
-    receipt: "9f06a71"
+    wallet: "mock-wallet-01",
+    fund: null,
+    lock: "mock-lock-01",
+    claim: "mock-claim-01",
+    receipt: "mock-receipt-01"
   };
   var ROUTES = [
     { id: "bank", name: "Bank transfer", net: "3,224,100.00 IDR", fee: "2.50", total: "202.50", time: "1-2 business days" },
@@ -33,7 +36,7 @@
   function write() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   function roundOf(s) {
     if (!s.wallet) return 1;
-    if (!s.funded) return 2;
+    if (s.funded === undefined) return 2;
     if (!s.locked) return 3;
     if (!s.claimed) return 4;
     return 5;
@@ -45,17 +48,17 @@
          p: "A passkey is created in this browser. The address it controls appears here as soon as it exists.",
          btn: "Create wallet", done: "Wallet created" },
     2: { name: "Fund test tokens", h: "Put 200.00 USDC in the wallet.",
-         p: "Test tokens only, on Stellar testnet. The amount that arrives is the amount quoted.",
+         p: "Mock tokens. Nothing is minted, and nothing leaves this page.",
          btn: "Fund 200.00 USDC", done: "Tokens funded" },
     3: { name: "Quote and lock", h: "Pick where the money lands.",
          p: "Four routes, one fee each. The sender pays the fee on top of the 200.00 USDC.",
          btn: "Lock the quote", done: "Quote locked" },
     4: { name: "Claim", h: "Claim the 200.00 USDC.",
-         p: "The claim is signed by the passkey in round 1. Nobody else can claim this payment.",
+         p: "In the real build the claim is signed by the passkey from round 1. Here nothing is signed.",
          btn: "Claim now", done: "Payment claimed" },
-    5: { name: "Receipt", h: "The receipt, ready to check.",
-         p: "Every hash below is on the ledger, and the receipt can be read without asking this page.",
-         btn: "Open the explorer", done: "Receipt issued" }
+    5: { name: "Receipt", h: "The receipt, as the recipient sees it.",
+         p: "Nothing below is a transaction. This round shows the shape of the receipt; the recorded run is on the proof panel.",
+         btn: "Finish", done: "Walkthrough finished" }
   };
 
   function render() {
@@ -72,16 +75,17 @@
 
     /* the result of the previous action, inline */
     var prev = null;
-    if (r === 2) prev = { k: "Address", v: state.wallet, href: "https://stellar.expert/explorer/testnet/account/" + state.wallet };
-    else if (r === 3) prev = { k: "Funding tx", v: state.funded, href: "https://stellar.expert/explorer/testnet/tx/" + state.funded };
-    else if (r === 4) prev = { k: "Lock", v: state.locked, href: "https://stellar.expert/explorer/testnet/tx/" + state.locked };
-    else if (r === 5) prev = { k: "Claim", v: state.claimed, href: "https://stellar.expert/explorer/testnet/tx/" + state.claimed };
+    if (r === 2) prev = { k: "Address", v: state.wallet };
+    else if (r === 3 && state.funded) prev = { k: "Funding tx", v: state.funded };
+    else if (r === 4) prev = { k: "Lock", v: state.locked };
+    else if (r === 5) prev = { k: "Claim", v: state.claimed };
     el.result.hidden = !prev;
     if (prev) {
       el.resK.textContent = prev.k;
-      el.resV.textContent = prev.v.slice(0, 10) + "…" + prev.v.slice(-6);
+      el.resV.textContent = prev.v;
       el.resV.title = prev.v;
-      el.resLink.href = prev.href;
+      el.resLink.hidden = true;
+      el.copy.hidden = true;
     }
 
     /* round 5 fills the panel with the payment the receipt describes */
@@ -95,8 +99,8 @@
           '<div><dt>Arrives</dt><dd>' + rt5.net + '</dd></div>' +
           '<div><dt>Channel fee</dt><dd>' + rt5.fee + ' USDC, paid by the sender on top</dd></div>' +
           '<div><dt>Sender paid</dt><dd>' + rt5.total + ' USDC</dd></div>' +
-          '<div><dt>Lock</dt><dd class="mono">' + (state.locked || "").slice(0, 12) + '…</dd></div>' +
-          '<div><dt>Claim</dt><dd class="mono">' + (state.claimed || "").slice(0, 12) + '…</dd></div>' +
+          '<div><dt>Lock</dt><dd class="mono">' + (state.locked || "") + '</dd></div>' +
+          '<div><dt>Claim</dt><dd class="mono">' + (state.claimed || "") + '</dd></div>' +
           '</dl>';
       }
     }
@@ -128,10 +132,10 @@
     var blocked = r === 3 && route && route.blocked;
     el.next.textContent = c.btn;
     el.next.disabled = !!pending || blocked;
-    if (pending) el.note.innerHTML = "Waiting for the ledger. <b>" + pending + "</b> is in flight; the button comes back when it is confirmed.";
+    if (pending) el.note.innerHTML = "<b>" + pending + "</b> is a label this prototype writes after a short pause. Nothing is sent.";
     else if (blocked) el.note.innerHTML = "<b>" + route.name + "</b> is over this demo's 3.00 fee cap. Pick another route; the contract would accept this one, this demo does not.";
-    else if (r === 5 && state.receipt) el.note.innerHTML = "This is the last round. Nothing else is left to sign.";
-    else el.note.innerHTML = "Press it to sign this round. Nothing moves until the transaction is on the ledger.";
+    else if (r === 5 && state.receipt) el.note.innerHTML = "This is the last round. There is no transaction behind it; the recorded run is on the proof panel.";
+    else el.note.innerHTML = "Press it to walk this round. Nothing is signed and nothing is sent.";
   }
 
   function advance() {
@@ -156,8 +160,8 @@
   el.next.addEventListener("click", function () {
     if (el.next.disabled) return;
     if (roundOf(state) === 5) {
-      var link = "https://stellar.expert/explorer/testnet/tx/" + state.claimed;
-      window.open(link, "_blank", "noopener");
+      el.next.disabled = true;
+      el.note.innerHTML = "Prototype only. There is nothing to open: the checkable run lives on the proof panel.";
       return;
     }
     advance();
