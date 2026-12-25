@@ -498,7 +498,6 @@
     function resetRound() {
       state.paymentId = null; state.deadline = null; state.status = null;
       if (state.timer) { clearInterval(state.timer); state.timer = null; }
-      savePayment();
       ["[data-pid]", "[data-proute]", "[data-pstatus]", "[data-plegs]", "[data-fee]", "[data-net]",
        "[data-waddr]", "[data-muxedid]", "[data-clock]"].forEach((s) => set(s, "—"));
       $("[data-route]").value = "bank"; $("[data-split]").value = "off";
@@ -700,6 +699,7 @@
 
     $("[data-reset]").addEventListener("click", () => {
       resetRound();
+      savePayment();
       say("[data-locklog]", "started over; the session wallet and its balance are kept");
     });
 
