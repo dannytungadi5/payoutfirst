@@ -121,7 +121,8 @@ def main():
     claim = invoke("recipient", "claim_to", [
         "--id", str(lock["returned"]), "--to", ACCOUNTS["destination"]["public"], "--quote_hash", quote,
         "--net", "2000000000", "--fee", "18000000", "--expiry", str(now + 3600),
-    ], "claim", "recipient claims to the payout destination", "accepted")
+        "--legs", json.dumps([{"to": ACCOUNTS["destination"]["public"], "bps": 10000}]),
+    ], "claim", "recipient settles to the payout destination", "accepted, the leg paid and the fee to the treasury")
     claim["balances"] = {"before": before, "after_lock": after_lock,
                          "after_claim": snapshots("sender", "destination", "treasury")}
 
@@ -158,7 +159,10 @@ def main():
     args = [scval.to_uint64(third["returned"]),
             scval.to_address(ACCOUNTS["destination"]["public"]),
             scval.to_bytes(bytes.fromhex(quote_for(third))),
-            scval.to_int128(50000000), scval.to_int128(625000), scval.to_uint64(now + 3600)]
+            scval.to_int128(50000000), scval.to_int128(625000), scval.to_uint64(now + 3600),
+            scval.to_vec([scval.to_map({
+                scval.to_symbol("to"): scval.to_address(ACCOUNTS["destination"]["public"]),
+                scval.to_symbol("bps"): scval.to_uint32(10000)})])]
     op = InvokeHostFunction(host_function=HostFunction(
         type=HostFunctionType.HOST_FUNCTION_TYPE_INVOKE_CONTRACT,
         invoke_contract=InvokeContractArgs(contract_address=Address(CONTRACT).to_xdr_sc_address(),
@@ -185,12 +189,12 @@ def main():
             detail = str(getattr(got, "result_xdr", ""))
             break
         time.sleep(2)
-    cases.append({"case": "wrong-caller", "step": "an account that is not the recipient authorises the claim",
+    cases.append({"case": "wrong-caller", "step": "an account that is not the recipient authorises the settlement",
                   "expected": "the transaction lands on the ledger and fails", "actual": status,
                   "tx_hash": sent.hash, "result_xdr": detail,
                   "explorer": "https://stellar.expert/explorer/testnet/tx/%s" % sent.hash,
                   "note": "signed by an account the payment does not belong to, so the host rejects it"})
-    print("  %-56s %s %s" % ("an account that is not the recipient authorises the claim", status, sent.hash))
+    print("  %-56s %s %s" % ("an account that is not the recipient authorises the settlement", status, sent.hash))
 
     json.dump({
         "contract_id": CONTRACT,
