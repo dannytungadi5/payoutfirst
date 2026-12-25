@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Paid quotes — PayoutFirst</title>
+<style>
+  :root{--bg:#0d0d0d;--ink:#c6f432;--dim:#93a86a;--line:#26331a;--card:#12160e}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eaeaea;font:15px/1.6 system-ui,sans-serif;padding:18px}
+  main{max-width:820px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px;color:var(--ink)}
+  h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);margin:22px 0 8px}
+  p{color:#cfcfcf;margin:0 0 10px}
+  .note{border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--dim);font-size:13px;margin:0 0 14px}
+  pre{background:#0a0c08;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:12px;
+    white-space:pre-wrap;word-break:break-all;color:#cfcfcf;margin:0 0 8px}
+  button{background:var(--ink);color:#0d0d0d;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer}
+  .row{display:flex;gap:10px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+  a{color:var(--ink)}
+  code{font-family:ui-monospace,monospace}
+</style>
+</head>
+<body>
+<main>
+  <h1>Paid quotes</h1>
+  <p class="note">Testnet only. A quote costs 0.01 test USDC and the payment settles on Stellar testnet. Nothing here is a claim about an anchor or a licence.</p>
+
+  <h2>What this is</h2>
+  <p>The free quote in the demo stays free. This is a second, optional service: pay per quote and get the quote back signed, so you can prove later which quote you were given, when, and at what rate. Useful when a quote has to be shown to a third party.</p>
+
+  <h2>How a call goes</h2>
+  <p>1. Ask for a quote without paying. The endpoint answers <code>402</code> with what it wants: scheme, network, asset, amount, payTo, and when the request expires.</p>
+  <pre id="req1">POST /api/quote
+content-type: application/json
+
+{"pair":"USD/IDR"}</pre>
+  <p>2. Pay on testnet, then send the same request with the payment in <code>x-payment</code> (base64 JSON: <code>{"tx":"...","nonce":"q-..."}</code>).</p>
+  <pre id="req2">HTTP/1.1 402 Payment Required
+
+{
+  "accepts": [{
+    "scheme": "exact",
+    "network": "stellar:testnet",
+    "asset": "USDC:GBSW2SWUGNVNT3OLCBQC4NPHCPT2R55D5FMTZMQ2PNKKSN2QCE5IX433",
+    "amount": "0.0100000",
+    "payTo": "GA5REJ4SXOKJW6PY7WSJJK7MIFCLTCRFJPE7TMXB3SX63PANVLP2FVSW",
+    "resource": "https://payoutfirst-staging.pages.dev/api/quote"
+  }]
+}</pre>
+  <div class="row">
+    <button data-copy="req1">Copy request</button>
+    <button data-copy="req2">Copy 402 response</button>
+  </div>
+
+  <h2>What comes back when the payment checks out</h2>
+  <pre id="res1">{
+  "quote": { "quoteId": "q-...", "pair": "USD/IDR", "rate": 18428.69,
+             "amount": 100, "fee": 5, "netAmount": 95,
+             "issuedAt": "...", "expiresAt": "...",
+             "payment": { "tx": "...", "ledger": 6427024,
+                          "amount": "0.0100000", "asset": "USDC:..." } },
+  "hash": "ed25519 signature over the canonical quote",
+  "signatureScheme": "ed25519",
+  "publicKey": "the key you verify with"
+}</pre>
+  <div class="row"><button data-copy="res1">Copy signed response</button></div>
+
+  <h2>No wallet? Nothing is blocked</h2>
+  <p>You do not need a wallet to see how this works. The request and the responses above are the real shapes; the free quote in the demo stays free, and the browser flow never asks for a payment.</p>
+  <p>Verify a quote yourself: take the <code>canonical</code> field, and check <code>hash</code> against <code>publicKey</code> with Ed25519.</p>
+</main>
+<script>
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var el = document.getElementById(b.getAttribute("data-copy"));
+      navigator.clipboard.writeText(el.textContent).then(function () {
+        b.textContent = "Copied";
+        setTimeout(function () { b.textContent = "Copy"; }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>
