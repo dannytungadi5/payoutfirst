@@ -76,7 +76,7 @@ export function createView(root) {
     const rate = state.rates ? state.rates[state.route] : null;
     if (net > 0 && rate) {
       idr.hidden = false;
-      idr.textContent = "? " + (net * rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      idr.textContent = "about " + (net * rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         + " IDR at the simulated " + rate.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         + " IDR per PFT for this channel";
     } else if (net > 0 && state.rates) {
