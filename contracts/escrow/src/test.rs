@@ -593,3 +593,94 @@ fn the_settlement_event_carries_the_destination_its_id_and_every_leg() {
     assert_eq!(dest_id, Some(2001));
     assert_eq!(paid_legs, legs);
 }
+
+/* ---------------------------------------------------------------- property tests
+ *
+ * Deterministic pseudo-random cases instead of a fuzz corpus: the same seed replays the same run,
+ * and a failing case prints its inputs so it can be pasted into a unit test as it stands.
+ */
+
+fn next_case(state: &mut u64) -> u64 {
+    *state = state
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    *state >> 33
+}
+
+#[test]
+fn property_the_fee_and_the_total_follow_the_channel_rate() {
+    let f = setup();
+    let mut seed = 0xC0FFEEu64;
+    let channels = [
+        symbol_short!("bank"),
+        symbol_short!("ewallet"),
+        symbol_short!("cash"),
+        symbol_short!("usdc"),
+    ];
+    for case in 0..250u32 {
+        let amount = 1 + (next_case(&mut seed) % 100_000_000_000) as i128;
+        let channel = channels[(next_case(&mut seed) % 4) as usize].clone();
+        let bps = f.client.channel_bps(&channel) as i128;
+        let fee = f.client.fee_for(&amount, &channel);
+        let total = f.client.total_for(&amount, &channel);
+        let expected_fee = amount * bps / 10_000;
+        if fee != expected_fee || total != amount + fee {
+            panic!(
+                "case {}: amount {} channel {:?} bps {} -> fee {} (contract) vs {} (amount * bps / 10000), total {} vs {}",
+                case, amount, channel, bps, fee, expected_fee, total, amount + fee
+            );
+        }
+    }
+}
+
+#[test]
+fn property_a_claim_pays_out_exactly_what_was_locked() {
+    let f = setup();
+    f.env.mock_all_auths();
+    let mut seed = 0x5EEDu64;
+    let token = token::Client::new(&f.env, &f.token);
+    let channels = [symbol_short!("bank"), symbol_short!("ewallet"), symbol_short!("cash")];
+    for case in 0..40u32 {
+        let net = 10_000 + (next_case(&mut seed) % 1_000_000_000) as i128;
+        let channel = channels[(next_case(&mut seed) % 3) as usize].clone();
+        let first_bps = 1 + (next_case(&mut seed) % 9_999) as u32;
+        let second = Address::generate(&f.env);
+        let mut legs = Vec::new(&f.env);
+        legs.push_back(Leg { to: f.destination.clone(), bps: first_bps });
+        legs.push_back(Leg { to: second.clone(), bps: 10_000 - first_bps });
+        let to = MuxedAddress::from(f.destination.clone());
+        let quote_seed = (next_case(&mut seed) % 251) as u8;
+        let id = f.client.lock(
+            &f.sender,
+            &f.recipient,
+            &f.token,
+            &net,
+            &channel,
+            &quote(&f.env, quote_seed),
+            &1_000_600,
+            &legs,
+            &to,
+        );
+        let view = f.client.payment_view(&id);
+        let first_before = token.balance(&f.destination);
+        let second_before = token.balance(&second);
+        let treasury_before = token.balance(&f.treasury);
+        f.env.ledger().with_mut(|li| li.timestamp = 1_000_100);
+        f.client.claim_to(&id, &to, &quote(&f.env, quote_seed), &view.net_amount, &view.fee, &view.expiry, &legs);
+
+        let paid_first = token.balance(&f.destination) - first_before;
+        let paid_second = token.balance(&second) - second_before;
+        let paid_treasury = token.balance(&f.treasury) - treasury_before;
+        if paid_first + paid_second + paid_treasury != view.net_amount + view.fee
+            || token.balance(&f.contract) != 0
+            || paid_first <= 0
+            || paid_second <= 0
+        {
+            panic!(
+                "case {}: net {} channel {:?} legs {} + {} bps paid {} / {} / {} fee {}, contract holds {}",
+                case, net, channel, first_bps, 10_000 - first_bps, paid_first, paid_second, paid_treasury,
+                view.fee, token.balance(&f.contract)
+            );
+        }
+    }
+}
