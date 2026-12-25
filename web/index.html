@@ -235,7 +235,7 @@
         <g class="node-junction">
           <rect x="282" y="132" width="36" height="36" transform="rotate(45 300 150)" />
           <text class="lbl" x="300" y="114" text-anchor="middle">QUOTE LOCKED</text>
-          <text class="val" x="300" y="200" text-anchor="middle">a8f8d498…88ceb61e</text>
+          <text class="val" x="300" y="200" text-anchor="middle">31fa2d4f…b8e0c698</text>
         </g>
 
         <g class="node-route r1"><rect x="620" y="33" width="24" height="24" /><text x="656" y="50">BANK · 3,224,100.00 IDR</text></g>
@@ -405,7 +405,7 @@
         <!-- proof -->
         <div class="screen screen-proof" data-screen="proof" hidden>
           <p class="eyebrow">Recorded run <span class="eb-dot">·</span> Stellar testnet</p>
-          <h3 class="proof-h">Four locks, two claims, one reclaim, three rejections.</h3>
+          <h3 class="proof-h">Four locks, three claims, one reclaim, three rejections.</h3>
           <ul class="proof-runs" id="proofRuns"></ul>
           <p class="fine">The quote hash is recorded inside the payment, not in a memo, and anyone can read it back from the contract.</p>
           <div class="links" id="proofLinks"></div>
@@ -419,7 +419,7 @@
       <div class="hf"><span class="k">Sender set</span><span class="v">max fee 3.00 USDC</span></div>
       <div class="hf"><span class="k">You set</span><span class="v">minimum 3,000,000 IDR</span></div>
       <div class="hf"><span class="k">Quote expires</span><span class="v" id="countdown">in 6h 00m</span></div>
-      <div class="hf"><span class="k">Quote hash</span><span class="v mono">a8f8d498…88ceb61e</span></div>
+      <div class="hf"><span class="k">Quote hash</span><span class="v mono">31fa2d4f…b8e0c698</span></div>
     </div>
   </section>
 
@@ -459,12 +459,12 @@
   <section class="panel" id="proof" role="tabpanel" aria-labelledby="tab-proof" tabindex="0">
     <p class="sec-kick">Proof</p>
     <h2 class="sec-h">Every number here can be checked.</h2>
-    <p class="sec-sub">This is the regression run on the deployed contract: four locks, two claims, one reclaim, one third-party claim rejected on chain, and two rejections in simulation. Every hash opens in the explorer.</p>
+    <p class="sec-sub">This is the regression run on the final contract: seven cases, all passing. Four run on chain and three are rejected in simulation. Every hash below opens in the explorer.</p>
     <ul class="proof-facts">
-      <li><b>Contract</b> CDXKQBS, Stellar testnet. Every hash below is an escrow transaction on it and opens in the explorer.</li>
-      <li><b>Four locks</b> ledgers 6430374 to 6430385, one per payment.</li>
-      <li><b>Two claims and one reclaim</b> including a 95 / 5 split paid in one transaction.</li>
-      <li><b>Rejections</b> one third-party claim failed on chain because the recipient did not authorise it. A second claim and a second reclaim were rejected in simulation with contract error 6, so they carry no ledger hash.</li>
+      <li><b>Contract</b> <span class="mono">CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3</span>, Stellar testnet. Every hash below is an escrow transaction on it and opens in the explorer.</li>
+      <li><b>Four locks</b> ledgers 6431712 to 6431726, one per payment.</li>
+      <li><b>Three claims and one reclaim</b> including a 95 / 5 split paid in one transaction and a claim signed with a passkey.</li>
+      <li><b>Rejections</b> a second claim, a third-party claim and a lock without the recipient's signature were each rejected in simulation, so they carry no ledger hash.</li>
       <li><b>Repository</b> <a href="https://github.com/dannytungadi5/payoutfirst" target="_blank" rel="noopener noreferrer">source, scripts and evidence files</a>.</li>
     </ul>
     <p class="panel-actions"><a class="btn-solid" href="?screen=proof#demo">Open the recorded proof screen</a> <a class="btn-line" href="#demo">Back to the replay</a></p>
@@ -479,7 +479,7 @@
       <details class="faq"><summary>What if the rate moves before I claim?</summary><p>The quote is hashed when the sender agrees to it and written into the lock transaction, so the net amount cannot move afterwards. If nobody claims before the deadline, the sender can take the money back.</p></details>
       <details class="faq"><summary>Can the sender change the route later?</summary><p>No. The route is chosen on the receiving side before the money is locked, and the lock is bound to that quote.</p></details>
       <details class="faq"><summary>Do I need a bank account?</summary><p>No. There are four routes: bank transfer, e-wallet, cash pickup at an agent, or keep the balance as USDC.</p></details>
-      <details class="faq" open><summary>Do I need a wallet or a seed phrase?</summary><p>The claim path is built and tested on testnet: the payment's recipient can be a contract account, and that account claims with a passkey signer. Payment 9 on the canonical contract is that case, claim tx 039aa771, ledger 6429231.</p><ul><li>What is not built yet is a passkey from a real authenticator on a phone.</li><li>The keys used so far are software P-256 keys generated by a script.</li></ul></details>
+      <details class="faq" open><summary>Do I need a wallet or a seed phrase?</summary><p>The claim path is built and tested on testnet: the payment's recipient can be a contract account, and that account claims with a passkey signer. Payment 8 on this contract is that case: claim tx 4e3d8b59, ledger 6431727.</p><ul><li>What is not built yet is a passkey from a real authenticator on a phone.</li><li>The keys used so far are software P-256 keys generated by a script.</li></ul></details>
       <details class="faq" open><summary>What is not built yet?</summary><ul><li>No anchor integration, so the bank and cash legs are simulated.</li><li>No mainnet deployment.</li><li>The calculator, the lock, the claim and the proof screen do run.</li></ul></details>
     </div>
   </section>
