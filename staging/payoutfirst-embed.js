@@ -47,7 +47,8 @@
   .pf-embed button{margin-top:10px;padding:11px 14px;border-radius:9px;border:0;background:#c6f432;color:#0d0d0d;
     font:inherit;font-weight:700;cursor:pointer;width:100%}
   .pf-embed button.pf-ghost{background:transparent;color:#c6f432;border:1px solid #26331a}
-  .pf-embed button[disabled]{opacity:.35;cursor:not-allowed}
+  .pf-embed button[disabled],.pf-embed button.pf-ghost[disabled]{background:#151a10;color:#6f7d52;border:1px solid #222c18;
+    opacity:1;cursor:not-allowed}
   .pf-embed .pf-kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0;
     border-bottom:1px dashed #1b2413}
   .pf-embed .pf-kv span:first-child{color:#93a86a;flex:0 0 auto}
