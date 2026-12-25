@@ -104,10 +104,16 @@
     });
 
     var initial = (location.hash || "").replace("#", "");
-    activate(IDS.indexOf(initial) >= 0 ? initial : IDS[0], false, false);
+    var initialPanel = IDS.indexOf(initial) >= 0;
+    activate(initialPanel ? initial : IDS[0], false, false);
+    /* a link to a panel is also a jump: the panel has no position while it is
+       hidden, so the browser cannot scroll to it on its own */
+    if (initialPanel) requestAnimationFrame(function () { scrollToPanels(); });
     window.addEventListener("hashchange", function () {
       var id = (location.hash || "").replace("#", "");
-      if (IDS.indexOf(id) >= 0) activate(id, false, false);
+      if (IDS.indexOf(id) < 0) return;
+      activate(id, false, false);
+      scrollToPanels();
     });
   }
 
