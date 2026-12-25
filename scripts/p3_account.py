@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import secrets
+import subprocess
 import sys
 import time
 import urllib.request
@@ -61,6 +62,7 @@ KEYS_PATH = os.path.join(ROOT, "keys", "p3-keys.json")
 EVIDENCE_PATH = os.path.join(ROOT, "evidence", "auth-accounts.json")
 WASM = os.path.join(ROOT, "contracts", "account", "target", "wasm32v1-none",
                     "release", "payoutfirst_account.wasm")
+STELLAR_BIN = os.environ.get("STELLAR_BIN", "stellar")
 
 server = SorobanServer(RPC)
 
@@ -365,7 +367,12 @@ def setup_keys(state, fresh):
 
 
 def deploy_account(keys, state):
-    """Upload the wasm, deploy the account contract, and init it with the passkey."""
+    """Upload the wasm, then deploy the account contract with its constructor in the same call.
+
+    The account has a constructor now, so the passkey key, the escrow it settles against and its
+    policy are written by the deploy transaction itself. There is no separate init call and no
+    ledger in which the account exists without its signer.
+    """
     wasm = open(WASM, "rb").read()
     up = send(InvokeHostFunction(host_function=X.HostFunction(
         X.HostFunctionType.HOST_FUNCTION_TYPE_UPLOAD_CONTRACT_WASM, wasm=wasm)),
@@ -374,40 +381,37 @@ def deploy_account(keys, state):
     wasm_hash = sc.to_native(up["sim_retval"])
     state["wasm_hash"] = wasm_hash.hex()
 
+    passkey = Passkey.from_pem(state["passkey"]["pem"], state["passkey"]["credential_id"])
+    # The constructor arguments, in the order the contract takes them.
+    constructor_args = [
+        BYTES(passkey.public_key_uncompressed()),
+        BYTES(hashlib.sha256(RP_ID.encode()).digest()),
+        BYTES(ORIGIN.encode()),
+        A(ESCROW),
+        VEC([A(keys["dest_allowed"].public_key)]),
+        I128(LIMIT),
+        U64(PERIOD_LEN),
+    ]
     preimage = X.ContractIDPreimage(
         X.ContractIDPreimageType.CONTRACT_ID_PREIMAGE_FROM_ADDRESS,
         from_address=X.ContractIDPreimageFromAddress(
             address=Address(keys["relayer"].public_key).to_xdr_sc_address(),
             salt=X.Uint256(secrets.token_bytes(32))))
     op = InvokeHostFunction(host_function=X.HostFunction(
-        X.HostFunctionType.HOST_FUNCTION_TYPE_CREATE_CONTRACT,
-        create_contract=X.CreateContractArgs(
+        X.HostFunctionType.HOST_FUNCTION_TYPE_CREATE_CONTRACT_V2,
+        create_contract_v2=X.CreateContractArgsV2(
             contract_id_preimage=preimage,
             executable=X.ContractExecutable(
                 X.ContractExecutableType.CONTRACT_EXECUTABLE_WASM,
-                wasm_hash=X.Hash(wasm_hash)))))
+                wasm_hash=X.Hash(wasm_hash)),
+            constructor_args=constructor_args)))
     dep = send(op, keys["relayer"], label="deploy account contract")
     print(json.dumps({k: dep.get(k) for k in ("label", "tx_hash", "status", "simulation_error")}))
     addr = sc.to_native(dep["sim_retval"])
     account_id = addr.address if hasattr(addr, "address") else str(addr)
     state["account_contract"] = account_id
     state["deploy_tx"] = dep.get("tx_hash")
-    save_json(KEYS_PATH, state)
-
-    passkey = Passkey.from_pem(state["passkey"]["pem"], state["passkey"]["credential_id"])
-    init_args = [
-        BYTES(passkey.public_key_uncompressed()),
-        BYTES(hashlib.sha256(RP_ID.encode()).digest()),
-        BYTES(ORIGIN.encode()),
-        A(ESCROW),
-        A(state["token"]),
-        VEC([A(keys["dest_allowed"].public_key)]),
-        I128(LIMIT),
-        U64(PERIOD_LEN),
-    ]
-    ini = send(contract_op(account_id, "init", init_args), keys["relayer"], label="init account")
-    print(json.dumps({k: ini.get(k) for k in ("label", "tx_hash", "status", "simulation_error")}))
-    state["init_tx"] = ini.get("tx_hash")
+    state["init_tx"] = None
     save_json(KEYS_PATH, state)
     return account_id
 
@@ -482,41 +486,149 @@ def ensure_token(keys, state, evidence):
     return token
 
 
-def lock_payment(keys, state, token, amount, tag):
-    """Lock one payment from the sender to the account, payable in full to it."""
+def sign_account_entries(entries, passkey, account_id):
+    """Sign the account's own auth entry out of a simulation.
+
+    The host wants CAP-71 (ADDRESS_V2) credentials for a contract address and refuses the legacy
+    form without ever calling the account's __check_auth, so the entry comes from the simulation
+    and is signed here instead of being built by hand.
+    """
+    signed = []
+    for entry in entries:
+        if isinstance(entry, str):
+            entry = X.SorobanAuthorizationEntry.from_xdr(entry)
+        kind = str(entry.credentials.type)
+        if "SOURCE_ACCOUNT" in kind:
+            signed.append(entry)
+        elif "ADDRESS" in kind:
+            signed.append(sauth.authorize_entry(
+                entry, signer=passkey.signer(),
+                valid_until_ledger_sequence=server.get_latest_ledger().sequence + 100,
+                network_passphrase=NPASS))
+        else:
+            signed.append(entry)
+    return signed
+
+
+def send_passkey(op, source_kp, passkey, account_id, label="", reuse=None):
+    """Send a call the account authorises, with the account's entry signed by its passkey."""
+    account = server.load_account(source_kp.public_key)
+    tx = (TransactionBuilder(account, base_fee=1000, network_passphrase=NPASS)
+          .append_operation(op).set_timeout(60).build())
+    sim = server.simulate_transaction(tx)
+    out = {"label": label, "at": now_iso()}
+    if getattr(sim, "error", None):
+        out["simulation_error"] = str(sim.error)[:300]
+        out.update(contract_error_from_events(getattr(sim, "events", None)))
+        return out
+    out["sim_retval"] = sim_retval(sim)
+    entries = []
+    for result in sim.results or []:
+        entries.extend(getattr(result, "auth", None) or [])
+    op.auth = sign_account_entries(entries, passkey, account_id)
+    tx = (TransactionBuilder(server.load_account(source_kp.public_key), base_fee=1000,
+                             network_passphrase=NPASS).append_operation(op).set_timeout(60).build())
+    if reuse is None:
+        tx = server.prepare_transaction(tx)
+        out["prepared"] = {"soroban_data": tx.transaction.soroban_data, "fee": tx.transaction.fee}
+    else:
+        tx.transaction.soroban_data = reuse["soroban_data"]
+        tx.transaction.fee = reuse["fee"]
+    tx.sign(source_kp)
+    out["tx_hash"] = tx.hash_hex()
+    resp = server.send_transaction(tx)
+    result = server.poll_transaction(resp.hash)
+    out["status"] = str(result.status)
+    out["ledger"] = getattr(result, "ledger", None)
+    out["explorer"] = "https://stellar.expert/explorer/testnet/tx/%s" % out["tx_hash"]
+    if "SUCCESS" not in out["status"]:
+        out.update(contract_error(result))
+    return out
+
+
+def payment_view(pid):
+    """Read a payment back from the escrow with a read-only call."""
+    account = server.load_account(SOURCE["public"])
+    op = contract_op(ESCROW, "payment_view", [U64(pid)])
+    tx = (TransactionBuilder(account, base_fee=1000, network_passphrase=NPASS)
+          .append_operation(op).set_timeout(60).build())
+    sim = server.simulate_transaction(tx)
+    if getattr(sim, "error", None):
+        raise SystemExit("payment_view failed: %s" % str(sim.error)[:300])
+    value = sc.to_native(sim_retval(sim))
+
+    def addr(item):
+        """A contract value decoded from the SDK keeps its own type; the scripts want the strkey."""
+        return item.address if hasattr(item, "address") else str(item)
+
+    quote = value["quote_hash"]
+    return {
+        "id": int(value["id"]),
+        "status": str(value["status"]),
+        "sender": addr(value["sender"]),
+        "recipient": addr(value["recipient"]),
+        "amount": int(value["amount"]),
+        "net_amount": int(value["net_amount"]),
+        "fee": int(value["fee"]),
+        "route": str(value["route"]).strip('"'),
+        "quote_hash": quote.hex() if isinstance(quote, (bytes, bytearray)) else str(quote),
+        "expiry": int(value["expiry"]),
+        "dest": addr(value["dest"]),
+        "dest_muxed_id": value.get("dest_muxed_id"),
+        "legs": [{"to": addr(leg["to"]), "bps": int(leg["bps"])} for leg in (value.get("legs") or [])],
+    }
+
+
+def legs_scval(legs):
+    """The payout legs as contract values, in the shape the escrow stores them."""
+    return VEC([STRUCT({"to": A(leg["to"]), "bps": U32(int(leg["bps"]))}) for leg in legs])
+
+
+def lock_payment(keys, state, token, net, tag, dest, muxed_id):
+    """Lock one payment to the account, payable to the destination recorded at lock time.
+
+    The account co-signs the lock with its passkey, because the escrow now asks the recipient to
+    agree to the amount, the legs and the destination before anything is locked.
+    """
     account_id = state["account_contract"]
-    legs = VEC([STRUCT({"bps": U32(10000), "to": A(account_id)})])
+    legs = VEC([STRUCT({"bps": U32(10000), "to": A(dest)})])
     args = [
         A(keys["sender"].public_key), A(account_id), A(token),
-        I128(amount), I128(amount), SYM("bank"),
+        I128(net), SYM("bank"),
         BYTES(hashlib.sha256(("payoutfirst-p3-" + tag).encode()).digest()),
         U64(int(time.time()) + 7200), legs,
+        muxed_scval(dest, muxed_id),
     ]
-    out = send(contract_op(ESCROW, "lock", args), keys["sender"], label="lock %s" % tag)
+    passkey = Passkey.from_pem(state["passkey"]["pem"], state["passkey"]["credential_id"])
+    out = send_passkey(contract_op(ESCROW, "lock", args), keys["sender"], passkey, account_id,
+                       label="lock %s" % tag)
     pid = None
     if out.get("sim_retval") is not None:
         pid = sc.to_native(out["sim_retval"])
     return pid, out
 
 
-def claim_in(keys, state, passkey, pid, label):
-    """Step 1: the escrow pays the account. The passkey authorises the claim."""
-    account_id = state["account_contract"]
-    args = [U64(pid), muxed_scval(account_id, pid)]
-    entry = auth_entry_for(account_id, ESCROW, "claim_to", args, passkey,
-                           server.get_latest_ledger().sequence + 100)
-    return send(contract_op(ESCROW, "claim_to", args), keys["relayer"],
-                auths=[[entry]], label=label)
+def claim(keys, state, passkey, pid, dest, muxed_id, label, reuse=None):
+    """The one settlement path: the escrow pays the legs the account authorised.
 
-
-def payout_out(keys, state, passkey, pid, dest, amount, label, reuse=None):
-    """Step 2: the account pays the destination. This is where the policy is enforced."""
+    The passkey signs claim_to with the whole quote - the destination and its payout id, the quote
+    hash, the net, the fee, the expiry and the legs. The escrow checks all of it against what it
+    stored at lock time, and the account's policy holds the destination and every leg to its
+    allowlist and its period limit.
+    """
     account_id = state["account_contract"]
-    args = [A(account_id), muxed_scval(dest, pid), I128(amount)]
-    entry = auth_entry_for(account_id, state["token"], "transfer", args, passkey,
-                           server.get_latest_ledger().sequence + 100)
-    return send(contract_op(state["token"], "transfer", args), keys["relayer"],
-                auths=[[entry]], reuse=reuse, label=label)
+    view = payment_view(pid)
+    args = [
+        U64(pid),
+        muxed_scval(dest, muxed_id),
+        BYTES(bytes.fromhex(view["quote_hash"])),
+        I128(int(view["net_amount"])),
+        I128(int(view["fee"])),
+        U64(int(view["expiry"])),
+        legs_scval(view.get("legs") or []),
+    ]
+    return send_passkey(contract_op(ESCROW, "claim_to", args), keys["relayer"], passkey,
+                        account_id, label=label, reuse=reuse)
 
 
 def run_cases(keys, state, evidence):
@@ -541,12 +653,13 @@ def run_cases(keys, state, evidence):
         print(json.dumps(entry, indent=2))
         return out
 
-    # three payments to claim from: one for the passkey claim, one for the allowlist refusal,
-    # one for the period-limit refusal, and one more for the zero-XLM relayer claim.
-    pid_ok, lock1 = lock_payment(keys, state, token, 60_0000000, "passkey-claim")
-    pid_blocked, lock2 = lock_payment(keys, state, token, 50_0000000, "allowlist")
-    pid_limit, lock3 = lock_payment(keys, state, token, 200_0000000, "period-limit")
-    pid_zero, lock4 = lock_payment(keys, state, token, 30_0000000, "zero-xlm")
+    # Four payments, each locked to the destination and payout id it will be settled to.
+    allowed = keys["dest_allowed"].public_key
+    blocked = keys["dest_blocked"].public_key
+    pid_ok, lock1 = lock_payment(keys, state, token, 60_0000000, "passkey-claim", allowed, 2001)
+    pid_blocked, lock2 = lock_payment(keys, state, token, 50_0000000, "allowlist", blocked, 2002)
+    pid_limit, lock3 = lock_payment(keys, state, token, 200_0000000, "period-limit", allowed, 2003)
+    pid_zero, lock4 = lock_payment(keys, state, token, 30_0000000, "zero-xlm", allowed, 2004)
     evidence["payments"] = {"passkey_claim": pid_ok, "allowlist": pid_blocked,
                             "period_limit": pid_limit, "zero_xlm": pid_zero}
     evidence["lock_txs"] = {k: v.get("tx_hash") for k, v in
@@ -554,40 +667,33 @@ def run_cases(keys, state, evidence):
                              ("period_limit", lock3), ("zero_xlm", lock4))}
     save_json(EVIDENCE_PATH, evidence)
 
-    # 1. the passkey authorises the claim, then the payout to an allowlisted destination
-    ok_in = claim_in(keys, state, passkey, pid_ok, "claim in with passkey")
-    add("claim in accepted with a passkey signature", ok_in,
-        {"expected": "accepted", "payment_id": pid_ok, "step": "escrow pays the account"})
-    ok = payout_out(keys, state, passkey, pid_ok, keys["dest_allowed"].public_key,
-                    60_0000000, "payout to an allowlisted destination")
-    add("payout accepted, destination allowlisted and inside the period limit", ok,
-        {"expected": "accepted", "destination": keys["dest_allowed"].public_key,
-         "amount": 60_0000000, "payment_id": pid_ok})
-    reuse = ok.get("prepared") or ok_in.get("prepared")
+    # 1. the passkey authorises the settlement to an allowlisted destination
+    ok = claim(keys, state, passkey, pid_ok, allowed, 2001, "settlement to an allowlisted destination")
+    add("settlement accepted, destination allowlisted and inside the period limit", ok,
+        {"expected": "accepted", "destination": allowed, "amount": 60_0000000, "payment_id": pid_ok})
+    reuse = ok.get("prepared")
 
     # 2. a destination that is not on the allowlist: submitted for real, fails on chain
-    blocked = payout_out(keys, state, passkey, pid_blocked, keys["dest_blocked"].public_key,
-                         50_0000000, "payout outside the allowlist", reuse=reuse)
-    add("payout refused, destination outside the allowlist", blocked,
+    blocked_out = claim(keys, state, passkey, pid_blocked, blocked, 2002,
+                        "settlement outside the allowlist", reuse=reuse)
+    add("settlement refused, destination outside the allowlist", blocked_out,
         {"expected": "contract error 3 DestinationNotAllowed",
-         "destination": keys["dest_blocked"].public_key, "payment_id": pid_blocked})
+         "destination": blocked, "payment_id": pid_blocked})
 
     # 3. over the period limit: 60 already spent, this one is 200, the limit is 250
-    limit = payout_out(keys, state, passkey, pid_limit, keys["dest_allowed"].public_key,
-                       200_0000000, "payout over the period limit", reuse=reuse)
-    add("payout refused, over the period limit", limit,
+    limit_out = claim(keys, state, passkey, pid_limit, allowed, 2003,
+                      "settlement over the period limit", reuse=reuse)
+    add("settlement refused, over the period limit", limit_out,
         {"expected": "contract error 4 PeriodLimitExceeded",
          "spent_so_far": 60_0000000, "payment_id": pid_limit})
 
-    # 4. a payout from an account with no XLM, fee paid by the relayer
+    # 4. a settlement from an account with no XLM, fee paid by the relayer
     relayer_before = xlm_balance(keys["relayer"].public_key)
     account_before = xlm_balance(account_id)
-    zero_in = claim_in(keys, state, passkey, pid_zero, "claim in from a zero-XLM account")
-    zero = payout_out(keys, state, passkey, pid_zero, keys["dest_allowed"].public_key,
-                      30_0000000, "payout from a zero-XLM account, relayer pays")
-    add("payout from an account with no XLM, fee paid by the relayer", zero,
+    zero = claim(keys, state, passkey, pid_zero, allowed, 2004,
+                 "settlement from a zero-XLM account")
+    add("settlement from an account with no XLM, fee paid by the relayer", zero,
         {"expected": "accepted", "payment_id": pid_zero,
-         "claim_in_tx": zero_in.get("tx_hash"),
          "account_xlm_before": account_before,
          "account_xlm_after": xlm_balance(account_id),
          "relayer_xlm_before": relayer_before,
@@ -633,7 +739,8 @@ def main():
     account_id = state["account_contract"]
     evidence["account_contract"] = account_id
     evidence["deploy_tx"] = state.get("deploy_tx")
-    evidence["init_tx"] = state.get("init_tx")
+    evidence["init_tx"] = None
+    evidence["setup"] = "the account's constructor runs inside the deploy transaction, so there is no separate init call"
     evidence["passkey"] = {
         "credential_id": state["passkey"]["credential_id"],
         "public_key_uncompressed": Passkey.from_pem(
