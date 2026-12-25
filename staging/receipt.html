@@ -52,8 +52,8 @@
   <textarea id="box" spellcheck="false" placeholder="Paste the receipt JSON here"></textarea>
   <div class="row">
     <button class="primary" id="verify">Verify</button>
-    <button id="sample-ok">Try a valid receipt</button>
-    <button id="sample-bad">Try a tampered one</button>
+    <button id="sample-ok">Try the old v1 sample</button>
+    <button id="sample-bad">Try the tampered v1 sample</button>
   </div>
 
   <section class="verdict" id="verdict" hidden>
@@ -183,6 +183,34 @@ async function readPayment(escrow, id) {
   return scValToNative(sim.result.retval);
 }
 
+// the escrow's own record of the payment: it names the token contract the payment was made in
+async function readEscrowRecord(escrow, id) {
+  const S = window.StellarSdk;
+  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
+  const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, nativeToScVal, scValToNative, rpc } = S;
+  const server = new rpc.Server(RPC);
+  const c = new Contract(escrow);
+  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(c.call("read_payment", nativeToScVal(BigInt(id), { type: "u64" }))).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return scValToNative(sim.result.retval);
+}
+
+// what the token contract calls itself: the asset code a receipt names has to be this one
+async function readTokenName(token) {
+  const S = window.StellarSdk;
+  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load");
+  const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, scValToNative, rpc } = S;
+  const server = new rpc.Server(RPC);
+  const c = new Contract(token);
+  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(c.call("name")).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return scValToNative(sim.result.retval);
+}
+
 // the signer the account contract itself records: the key a receipt must have been signed with
 async function readSigner(account) {
   const S = window.StellarSdk;
@@ -229,6 +257,11 @@ async function run() {
     return;
   }
   const p = receipt.payload;
+  if (String(p.kind) !== "payoutfirst.receipt.v2") {
+    verdict(false, "INVALID",
+      "This receipt says " + (p.kind ? "\"" + p.kind + "\"" : "nothing about its version") + ". This page reads payoutfirst.receipt.v2, which names the asset it paid and the settlement that closed the payment. A v1 receipt carries neither, so it cannot be tied to the escrow's token or to the transaction that settled it. Ask for a v2 receipt.");
+    return;
+  }
   $("verify").disabled = true;
 
   // 1. the signature, recomputed here
@@ -294,21 +327,49 @@ async function run() {
     const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
     matches = compare("Payout legs (bps @ address)", legsKey(p.legs), legsKey(view.legs)) && matches;
     matches = compare("Recipient account", p.account, view.recipient) && matches;
-    matches = compare("Status", "CLAIMED", view.status) && matches;
+    // the settlement kind the receipt claims has to be the state the contract records
+    const kindState = p.settlement_kind === "claim" ? "CLAIMED" : p.settlement_kind === "reclaim" ? "RECLAIMED" : "unknown";
+    matches = compare("Status", kindState, view.status) && matches;
     if (p.escrow !== KNOWN_ESCROW) line("info", "Different escrow contract", p.escrow);
+
+    // the asset: the token contract the escrow recorded is the chain fact, and the code the
+    // receipt names has to be the name that token contract answers with
+    try {
+      const record = await readEscrowRecord(p.escrow, p.payment_id);
+      const token = record && record.token ? String(record.token) : null;
+      if (!token) {
+        line("fail", "Asset contract", "the escrow record did not name a token contract");
+        matches = false;
+      } else {
+        matches = compare("Asset contract (token)", p.token, token) && matches;
+        const code = String(p.asset || "").split(":")[0];
+        try {
+          const onChainName = String(await readTokenName(token));
+          matches = compare("Asset code", code, onChainName) && matches;
+          line("pass", "Asset named in full", `${p.asset} · the token contract is the chain's own record of it`);
+        } catch (e) {
+          // the token contract did not answer its name: the address is still checked, and the page
+          // says plainly that the code itself was not read from the chain
+          line("info", "Asset code not read from the chain", `${code} · the token contract did not answer name(): ${String(e.message || e).slice(0, 120)}`);
+        }
+      }
+    } catch (e) {
+      line("fail", "Asset contract could not be read", String((e && (e.message || e.name)) || e).slice(0, 200));
+      matches = false;
+    }
   }
 
-  // 3. the claim transaction on Horizon
+  // 3. the settlement transaction on Horizon: the one that closed this payment, claim or reclaim
   let txOk = false;
   try {
-    const res = await fetch(`${HORIZON}/transactions/${p.claim_tx}`);
+    const res = await fetch(`${HORIZON}/transactions/${p.settlement_tx}`);
     if (!res.ok) throw new Error("Horizon answered " + res.status);
     const tx = await res.json();
-    txOk = tx.successful === true && Number(tx.ledger) === Number(p.claim_ledger);
-    line(txOk ? "pass" : "fail", "Claim transaction",
-      `tx ${String(p.claim_tx).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${p.claim_ledger}`);
+    txOk = tx.successful === true && Number(tx.ledger) === Number(p.settlement_ledger);
+    line(txOk ? "pass" : "fail", "Settlement transaction (" + String(p.settlement_kind || "unknown") + ")",
+      `tx ${String(p.settlement_tx).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${p.settlement_ledger}`);
   } catch (e) {
-    line("fail", "Claim transaction could not be read", String(e.message || e).slice(0, 200));
+    line("fail", "Settlement transaction could not be read", String(e.message || e).slice(0, 200));
   }
 
   if (!view) {
@@ -319,7 +380,7 @@ async function run() {
   }
   if (matches && txOk) {
     verdict(true, "VALID",
-      `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} in token units to ${String(p.payout_address).slice(0, 8)}…, the contract records it as CLAIMED, and claim transaction ${String(p.claim_tx).slice(0, 10)}… succeeded in ledger ${p.claim_ledger}.`);
+      `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} ${String(p.asset || "").split(":")[0]} to ${String(p.payout_address).slice(0, 8)}…, the contract records it as ${p.settlement_kind === "reclaim" ? "RECLAIMED" : "CLAIMED"}, and the ${p.settlement_kind} transaction ${String(p.settlement_tx).slice(0, 10)}… succeeded in ledger ${p.settlement_ledger}.`);
   } else {
     verdict(false, "INVALID",
       "The signature is genuine, but the receipt does not agree with the chain. One of the lines below shows where it differs, so treat the receipt as wrong.");
