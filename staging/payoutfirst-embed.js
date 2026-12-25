@@ -1,8 +1,11 @@
 /* PayoutFirst embeddable flow.
  *
  * One function: PayoutFirst.init(container, options). It renders the whole flow inside the
- * element it is given, talks to the escrow contract and to a live FX rate, and reports every
+ * element it is given, talks to the escrow contract v2 and to a live FX rate, and reports every
  * state change through callbacks so the host page can style its own surroundings.
+ *
+ * The escrow has one settlement path: claim_to(id, to, quote_hash, net, fee, expiry, legs).
+ * There is no claim(): the legs that were locked are the legs that are paid, one transfer each.
  *
  * No build step, no framework, no globals beyond window.PayoutFirst.
  */
@@ -10,13 +13,15 @@
   "use strict";
 
   const DEFAULTS = {
-    contractId: "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
-    // test token: classic USDC:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC, 7 decimals.
-    // The same address is sent to lock and to fee_for: the page never mixes two tokens.
-    token: "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3",
-    tokenLabel: "USDC (test token)",
-    tokenIssuer: "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
-    senderMaxFee: 0.03,   // USDC, the sender's own cap, compared against the contract's fee
+    // escrow v2, deployed 25 Dec 2026; wasm 4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67
+    contractId: "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+    // the asset contract for the classic test asset PFT:GD6HDZQ... (7 decimals)
+    token: "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+    tokenAssetCode: "PFT",
+    tokenIssuer: "GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
+    tokenLabel: "PFT (test token)",
+    senderMaxFee: 0.03,   // the sender's own cap in token units, compared with the contract's fee
+    repoUrl: "https://github.com/dannytungadi5/payoutfirst",
     rpcUrl: "https://soroban-testnet.stellar.org",
     horizonUrl: "https://horizon-testnet.stellar.org",
     friendbotUrl: "https://friendbot.stellar.org",
@@ -25,13 +30,14 @@
     rateMaxAgeMs: 5 * 60 * 1000,
     sdkUrl: "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js",
     networkPassphrase: "Test SDF Network ; September 2015",
-    quoteHashHex: "a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e",
+    minDeadlineSeconds: 30,
+    maxDeadlineSeconds: 3600,
     callbacks: {},
   };
 
   const CSS = `
   .pf-embed{font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#eaeaea;background:#0d0d0d;
-    border:1px solid #26331a;border-radius:14px;padding:16px;max-width:100%}
+    border:1px solid #26331a;border-radius:14px;padding:16px;max-width:100%;overflow-wrap:anywhere}
   .pf-embed *{box-sizing:border-box}
   .pf-embed h3{font-size:13px;margin:0 0 8px;color:#c6f432;letter-spacing:.06em;text-transform:uppercase}
   .pf-embed .pf-step{border-top:1px solid #26331a;padding-top:12px;margin-top:12px}
@@ -42,22 +48,29 @@
     font:inherit;font-weight:700;cursor:pointer;width:100%}
   .pf-embed button.pf-ghost{background:transparent;color:#c6f432;border:1px solid #26331a}
   .pf-embed button[disabled]{opacity:.35;cursor:not-allowed}
-  .pf-embed .pf-kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:4px 0;
+  .pf-embed .pf-kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:5px 0;
     border-bottom:1px dashed #1b2413}
-  .pf-embed .pf-kv span:first-child{color:#93a86a;white-space:nowrap}
-  .pf-embed .pf-kv span:last-child{text-align:right;word-break:break-all}
+  .pf-embed .pf-kv span:first-child{color:#93a86a;flex:0 0 auto}
+  .pf-embed .pf-kv span:last-child{text-align:right;min-width:0}
   .pf-embed .pf-rate{font-size:12px;color:#93a86a;border:1px solid #26331a;border-radius:9px;padding:8px 10px;margin-bottom:12px}
-  .pf-embed .pf-log{white-space:pre-wrap;word-break:break-all;font-size:11.5px;color:#cfcfcf;background:#0a0c08;
-    border:1px solid #26331a;border-radius:8px;padding:9px;margin:9px 0 0;max-height:130px;overflow:auto}
+  .pf-embed .pf-log{white-space:pre-wrap;word-break:break-word;font-size:11.5px;color:#cfcfcf;background:#0a0c08;
+    border:1px solid #26331a;border-radius:8px;padding:9px;margin:9px 0 0;max-height:160px;overflow:auto}
   .pf-embed .pf-warn{color:#ff7a59;font-size:12px;margin:6px 0 0}
+  .pf-embed .pf-ok{color:#c6f432}
+  .pf-embed .pf-note{font-size:12px;color:#93a86a;margin:6px 0 0}
   .pf-embed a{color:#c6f432}
-  @media (max-width:420px){.pf-embed{padding:12px}.pf-embed .pf-kv{font-size:12px}}
-  `;
+  .pf-embed .pf-foot{margin-top:14px;padding-top:10px;border-top:1px solid #26331a;font-size:11.5px;color:#93a86a;
+    display:flex;flex-wrap:wrap;gap:6px 14px}
+  @media (max-width:420px){
+    .pf-embed{padding:12px;font-size:14px}
+    .pf-embed .pf-kv{font-size:12px;gap:8px}
+    .pf-embed .pf-log{font-size:11px}
+  }`;
 
   // no Buffer in the browser, and the host page must not have to shim one
   function hexToBytes(hex) {
     const clean = String(hex || "").replace(/^0x/i, "");
-    if (clean.length % 2 !== 0 || /[^0-9a-f]/i.test(clean)) throw new Error("quote hash is not valid hex");
+    if (clean.length % 2 !== 0 || /[^0-9a-f]/i.test(clean)) throw new Error("that quote hash is not valid hex");
     const out = new Uint8Array(clean.length / 2);
     for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
     return out;
@@ -82,11 +95,32 @@
     return b;
   }
 
-  // the muxed contract address (W) a payout is paid to: contract address + muxed id
-  function wAddress(sdk, contractId, paymentId) {
-    const id = String(1000 + Number(paymentId));
-    if (sdk && typeof sdk.encodeMuxedContractAddress === "function") return sdk.encodeMuxedContractAddress(contractId, id);
-    throw new Error("this SDK build cannot encode a muxed contract address");
+  // the escrow's own error codes, so a rejected call reads as a sentence
+  const CONTRACT_ERRORS = {
+    1: "the amount must be greater than zero",
+    2: "the deadline must be in the future",
+    3: "a payment needs at least one payout leg",
+    4: "the legs must add up to exactly 10000 bps",
+    5: "no payment with that id on this contract",
+    6: "this payment was already claimed or already reclaimed",
+    7: "the deadline has passed, so the recipient can no longer claim",
+    8: "the deadline has not been reached, so the sender cannot reclaim yet",
+    9: "the caller is not the recipient recorded at lock time",
+    10: "the caller is not the sender recorded at lock time",
+    11: "the quoted net is larger than the amount being locked",
+    12: "the fee is above the ceiling the contract allows",
+    13: "the claim asked to pay somewhere other than the destination locked at lock time",
+    14: "the claim's quote hash, net, fee or expiry does not match what was locked",
+    15: "an amount calculation overflowed",
+    16: "that payout channel is not one the contract knows, so it has no agreed fee",
+    17: "the legs carried by the settlement are not the legs agreed at lock time",
+  };
+
+  function readableError(e) {
+    const text = String((e && (e.message || e)) || e);
+    const m = text.match(/(?:Error\()?Contract,?\s*#(\d+)/i) || text.match(/Error\(Contract,\s*(\d+)\)/);
+    if (m && CONTRACT_ERRORS[m[1]]) return CONTRACT_ERRORS[m[1]] + " (contract error " + m[1] + ")";
+    return text;
   }
 
   function loadSdk(url) {
@@ -99,6 +133,13 @@
       document.head.appendChild(s);
     });
   }
+
+  const LS = {
+    wallet: "payoutfirst.wallet",
+    payment: "payoutfirst.payment",
+    xlm: "payoutfirst.dripped",
+    token: "payoutfirst.tokenDripped",
+  };
 
   function init(container, options) {
     if (!container) throw new Error("PayoutFirst.init needs a container element");
@@ -115,31 +156,38 @@
       <div class="pf-rate" data-rate>rate: loading…</div>
       <h3>1. Wallet</h3>
       <div class="pf-kv"><span>session wallet</span><span data-wallet>none</span></div>
-      <button data-start>Create session wallet</button>
-      <button data-copy>Copy wallet address</button>
-      <p class="pf-note">The session wallet receives testnet XLM and test tokens after setup.</p>
+      <div class="pf-kv"><span>XLM (testnet)</span><span data-xlm>—</span></div>
+      <div class="pf-kv"><span data-tokenlabel>PFT balance</span><span data-tokenbal>—</span></div>
+      <button data-start>Create a session wallet</button>
+      <button class="pf-ghost" data-copy disabled>Copy wallet address</button>
+      <p class="pf-note">The wallet is created in this browser and funded from testnet friendbot and the demo faucet. It never leaves this page except as a signed testnet transaction.</p>
       <pre class="pf-log" data-walletlog>idle</pre>
 
       <div class="pf-step">
         <h3>2. Choose a route, then lock</h3>
-        <label>Amount (USDC, test token)</label><input data-amount value="1" />
+        <label>Amount (${cfg.tokenLabel})</label><input data-amount value="1" inputmode="decimal" />
         <label>Route</label>
         <select data-route>
           <option value="bank">bank transfer</option>
           <option value="ewallet">e-wallet</option>
           <option value="cash">cash pickup</option>
-          <option value="usdc">keep as USDC</option>
+          <option value="usdc">keep as ${cfg.tokenAssetCode}</option>
         </select>
-        <p class="pf-warn" data-routewarn hidden>Cash pickup costs more than the sender's fee cap, so it cannot be locked.</p>
+        <p class="pf-warn" data-routewarn hidden></p>
         <label>Split</label>
         <select data-split>
-          <option value="off">no split, one leg</option>
-          <option value="60">60 / 40</option>
-          <option value="50">50 / 50</option>
+          <option value="off">one leg</option>
+          <option value="60">two legs, 60 / 40</option>
+          <option value="50">two legs, 50 / 50</option>
         </select>
-        <label>Deadline (seconds from now)</label><input data-deadline value="90" />
-        <div class="pf-kv"><span>net at the live rate</span><span data-quote>—</span></div>
-        <button data-lock>Lock</button>
+        <label>Deadline (seconds from now)</label><input data-deadline value="90" inputmode="numeric" />
+        <div class="pf-kv"><span>channel fee (from the contract)</span><span data-feebps>—</span></div>
+        <div class="pf-kv"><span>you pay</span><span data-totalq>—</span></div>
+        <div class="pf-kv"><span>recipient receives</span><span data-netq>—</span></div>
+        <div class="pf-kv"><span>in IDR at the live rate</span><span data-idr>—</span></div>
+        <div class="pf-kv"><span>legs at lock</span><span data-legsq>—</span></div>
+        <p class="pf-warn" data-validate hidden></p>
+        <button data-lock disabled>Lock</button>
         <pre class="pf-log" data-locklog>idle</pre>
       </div>
 
@@ -147,26 +195,53 @@
         <h3>3. Payment, read from the contract</h3>
         <div class="pf-kv"><span>payment id</span><span data-pid>—</span></div>
         <div class="pf-kv"><span>route</span><span data-proute>—</span></div>
-        <div class="pf-kv"><span>legs</span><span data-plegs>—</span></div>
         <div class="pf-kv"><span>status</span><span data-pstatus>—</span></div>
-        <div class="pf-kv"><span>payout id</span><span data-payoutid>—</span></div>
+        <div class="pf-kv"><span>legs, from payment_view</span><span data-plegs>—</span></div>
         <div class="pf-kv"><span>fee paid by the sender</span><span data-fee>—</span></div>
         <div class="pf-kv"><span>net the recipient receives</span><span data-net>—</span></div>
         <div class="pf-kv"><span>paid to (from the contract)</span><span data-waddr>—</span></div>
         <div class="pf-kv"><span>muxed id (from the contract)</span><span data-muxedid>—</span></div>
+        <div class="pf-kv"><span>fee goes to</span><span data-treasury>—</span></div>
         <div class="pf-kv"><span>time left</span><span data-clock>—</span></div>
         <button data-claim disabled>Claim</button>
         <button class="pf-ghost" data-reclaim disabled>Reclaim after the deadline</button>
         <button class="pf-ghost" data-reset>Start over</button>
         <pre class="pf-log" data-claimlog>idle</pre>
+      </div>
+      <div class="pf-foot">
+        <a data-contractlink target="_blank" rel="noreferrer">escrow ${cfg.contractId.slice(0, 6)}…${cfg.contractId.slice(-4)} on the explorer</a>
+        <a data-repolink target="_blank" rel="noreferrer">source repository</a>
       </div>`;
     container.appendChild(root);
 
     const $ = (sel) => root.querySelector(sel);
-    const say = (sel, line) => { const el = $(sel); el.textContent += "\n" + line; };
+    const set = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
+    const clearLog = (sel) => { $(sel).textContent = "idle"; };
+    const say = (sel, line) => {
+      const el = $(sel);
+      el.textContent = (el.textContent === "idle" ? "" : el.textContent + "\n") + line;
+      el.scrollTop = el.scrollHeight;
+    };
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const units = (stroops) => (Number(stroops) / 1e7).toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
+    const stroopsOf = (n) => Math.round(Number(n) * 1e7);
+    const short = (a) => (a ? String(a).slice(0, 6) + "…" + String(a).slice(-4) : "—");
+    const txLink = (hash) => "https://stellar.expert/explorer/testnet/tx/" + hash;
 
-    const state = { wallet: null, paymentId: null, deadline: null, status: null, rate: null, stale: false, timer: null, rateTimer: null };
+    $("[data-contractlink]").href = "https://stellar.expert/explorer/testnet/contract/" + cfg.contractId;
+    $("[data-repolink]").href = cfg.repoUrl;
+    set("[data-tokenlabel]", cfg.tokenAssetCode + " balance");
+
+    const state = {
+      wallet: null, paymentId: null, deadline: null, status: null, rate: null, stale: false,
+      fees: {}, bps: {}, busy: false, tokenBalance: null, timer: null, rateTimer: null,
+    };
     let S = null;
+
+    async function ensureSdk() {
+      if (!S) S = await loadSdk(cfg.sdkUrl);
+      return S;
+    }
 
     const escrowCall = async (method, args) => {
       const kp = S.Keypair.fromSecret(state.wallet.secret);
@@ -177,18 +252,24 @@
         .addOperation(contract.call(method, ...args)).setTimeout(180).build();
       let prepared;
       try { prepared = await server.prepareTransaction(tx); }
-      catch (e) { throw new Error(String(e.message || e)); }
+      catch (e) { throw new Error(readableError(e)); }
       prepared.sign(kp);
       const sent = await server.sendTransaction(prepared);
+      if (sent.status === "ERROR") throw new Error(readableError(safeJson(sent.errorResult || sent.status)));
       let got = await server.getTransaction(sent.hash);
       for (let i = 0; i < 40 && got.status === "NOT_FOUND"; i++) {
-        await new Promise((r) => setTimeout(r, 1000));
+        await sleep(1000);
         got = await server.getTransaction(sent.hash);
+      }
+      const explorer = txLink(sent.hash);
+      if (got.status !== "SUCCESS") {
+        const err = new Error("the transaction landed on chain and failed: " + explorer);
+        err.hash = sent.hash;
+        throw err;
       }
       let returned = null;
       try { if (got.returnValue) returned = S.scValToNative(got.returnValue); } catch (e) { returned = null; }
-      return { status: got.status, hash: sent.hash, returned,
-        explorer: `https://stellar.expert/explorer/testnet/tx/${sent.hash}` };
+      return { status: got.status, hash: sent.hash, returned, explorer };
     };
 
     // Read-only call: simulate and take the contract's answer. No signing, no state change.
@@ -199,7 +280,7 @@
       const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: cfg.networkPassphrase })
         .addOperation(contract.call(method, ...args)).setTimeout(60).build();
       const sim = await server.simulateTransaction(tx);
-      if (S.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+      if (S.rpc.Api.isSimulationError(sim)) throw new Error(readableError(sim.error));
       return S.scValToNative(sim.result.retval);
     };
     const feeArgs = (stroops, channel) => [
@@ -208,6 +289,7 @@
     ];
     const feeFor = async (stroops, channel) => Number(await callRead("fee_for", feeArgs(stroops, channel)));
     const totalFor = async (stroops, channel) => Number(await callRead("total_for", feeArgs(stroops, channel)));
+    const channelBps = async (channel) => Number(await callRead("channel_bps", [S.nativeToScVal(channel, { type: "symbol" })]));
 
     const readPayment = async (id) => {
       const server = new S.rpc.Server(cfg.rpcUrl);
@@ -217,21 +299,22 @@
         const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: cfg.networkPassphrase })
           .addOperation(contract.call(method, ...args)).setTimeout(60).build();
         return server.simulateTransaction(tx).then((sim) => {
-          if (S.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+          if (S.rpc.Api.isSimulationError(sim)) throw new Error(readableError(sim.error));
           return S.scValToNative(sim.result.retval);
         });
       };
       const u = (n) => S.nativeToScVal(BigInt(n), { type: "u64" });
-      const [p, escrow] = await Promise.all([
-        one("payment_view", [u(id)]),
-        one("read_payment", [u(id)]),
-      ]);
-      const status = String(p.status || "").toUpperCase();
-      return { id: String(p.id), route: p.route || "—", status, deadline: String(p.expiry),
-        dest: p.dest, destMuxedId: p.dest_muxed_id === null || p.dest_muxed_id === undefined ? null : String(p.dest_muxed_id),
-        amount: String(p.net_amount), netAmount: String(p.net_amount), fee: String(p.fee),
-        expiry: String(p.expiry), legs: (escrow.legs || []).map((leg) => ({ to: leg.to, bps: Number(leg.bps) })),
-        quoteHash: bytesToHex(p.quote_hash) };
+      const p = await one("payment_view", [u(id)]);
+      return {
+        id: String(p.id), route: p.route || "—", status: String(p.status || "").toUpperCase(),
+        deadline: String(p.expiry),
+        dest: p.dest,
+        destMuxedId: p.dest_muxed_id === null || p.dest_muxed_id === undefined ? null : String(p.dest_muxed_id),
+        netAmount: String(p.net_amount), fee: String(p.fee), expiry: String(p.expiry),
+        recipient: p.recipient,
+        legs: (p.legs || []).map((leg) => ({ to: leg.to, bps: Number(leg.bps) })),
+        quoteHash: bytesToHex(p.quote_hash),
+      };
     };
 
     // times are shown in UTC+8, with no city name
@@ -262,66 +345,113 @@
       renderRate(); renderQuote(); sync();
     }
 
+    function formState() {
+      const amount = Number($("[data-amount]").value);
+      const deadline = Number($("[data-deadline]").value);
+      const route = $("[data-route]").value;
+      const split = $("[data-split]").value;
+      const stroops = stroopsOf(amount);
+      const problems = [];
+      if (!isFinite(amount) || amount <= 0) problems.push("the amount must be greater than zero");
+      else if (amount > 1000) problems.push("this demo locks at most 1000 " + cfg.tokenAssetCode + " in one payment");
+      else if (state.tokenBalance !== null && stroops > state.tokenBalance) {
+        problems.push("this wallet holds " + units(state.tokenBalance) + " " + cfg.tokenLabel + ", so " + amount + " cannot be locked");
+      }
+      if (!Number.isInteger(deadline) || deadline < cfg.minDeadlineSeconds || deadline > cfg.maxDeadlineSeconds) {
+        problems.push("the deadline must be a whole number of seconds between " + cfg.minDeadlineSeconds + " and " + cfg.maxDeadlineSeconds);
+      }
+      return { amount, deadline, route, split, stroops, problems };
+    }
+
+    function legsFor(split, dest) {
+      if (split === "off") return [[dest, 10000]];
+      const first = Number(split) * 100;
+      return [[dest, first], [dest, 10000 - first]];
+    }
+
+    // the same arithmetic the contract uses at settlement: every leg but the last takes its bps
+    // share, the last takes the remainder, so the legs add up to the net exactly
+    function legAmounts(stroops, legs) {
+      const out = [];
+      let distributed = 0;
+      legs.forEach((leg, index) => {
+        const share = index === legs.length - 1 ? stroops - distributed : Math.floor(stroops * leg.bps / 10000);
+        distributed += share;
+        out.push(share);
+      });
+      return out;
+    }
+
     let quoteSeq = 0;
     async function renderQuote() {
-      const el = $("[data-quote]");
-      const units = Number($("[data-amount]").value || "1");
-      const stroops = Math.round(units * 1e7);
-      const channel = $("[data-route]").value;
-      const idr = state.rate
-        ? (units * state.rate.value).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " IDR"
-        : "rate unavailable";
-      const L = 'display:block;white-space:normal;overflow-wrap:break-word;word-break:normal;text-align:left;';
-      const line = (a, b, c) => `<span style="${L}">${a}</span><span style="${L}">${b}</span><span style="${L}">${c}</span>`;
+      const f = formState();
+      const dest = state.wallet ? state.wallet.publicKey : null;
+      const legs = legsFor(f.split, dest || "the session wallet");
+      set("[data-legsq]", legs.map(([to, bps]) => `${bps / 100}% → ${dest ? short(to) : "the session wallet"}`).join(" · "));
+      set("[data-idr]", state.rate && f.amount > 0
+        ? (f.amount * state.rate.value).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " IDR"
+        : "rate unavailable");
       if (!state.wallet) {
-        el.innerHTML = line("Create a session wallet first and the contract will answer the fee and the total",
-          `recipient receives: ${units.toFixed(4)} ${cfg.tokenLabel} → ${idr}`,
-          "IDR uses the market rate, not 1 unit = 1 USD");
+        set("[data-feebps]", "create a session wallet and the contract answers the fee");
+        set("[data-totalq]", "—");
+        set("[data-netq]", f.amount > 0 ? units(f.stroops) + " " + cfg.tokenLabel : "—");
+        sync();
+        return;
+      }
+      if (!(f.amount > 0)) {
+        set("[data-feebps]", "—"); set("[data-totalq]", "—"); set("[data-netq]", "—"); sync();
         return;
       }
       const seq = ++quoteSeq;
       try {
-        const fee = await feeFor(stroops, channel);
-        const total = await totalFor(stroops, channel);
+        const fee = await feeFor(f.stroops, f.route);
+        const total = await totalFor(f.stroops, f.route);
+        const bps = await channelBps(f.route);
         if (seq !== quoteSeq) return;                       // a newer keystroke already asked
-        state.fees = state.fees || {};
-        state.fees[channel] = fee / 1e7;                    // the contract's answer, in token units
-        el.innerHTML = line(
-          `you pay ${(total / 1e7).toFixed(4)} ${cfg.tokenLabel} (${(stroops / 1e7).toFixed(4)} + ${(fee / 1e7).toFixed(4)} fee from fee_for)`,
-          `recipient receives ${units.toFixed(4)} ${cfg.tokenLabel} → ${idr}`,
-          "IDR uses the market rate, not 1 unit = 1 USD");
+        state.fees[f.route] = fee / 1e7;                    // the contract's answer, in token units
+        state.bps[f.route] = bps;
+        set("[data-feebps]", bps + " bps = " + units(fee) + " " + cfg.tokenLabel);
+        set("[data-totalq]", units(total) + " " + cfg.tokenLabel + " (" + units(f.stroops) + " + " + units(fee) + " fee)");
+        set("[data-netq]", units(f.stroops) + " " + cfg.tokenLabel);
       } catch (e) {
         if (seq !== quoteSeq) return;
-        el.innerHTML = line(`contract fee unavailable: ${String(e.message || e)}`,
-          `recipient receives ${units.toFixed(4)} ${cfg.tokenLabel} → ${idr}`,
-          "the lock stays disabled until fee_for answers");
+        delete state.fees[f.route];
+        set("[data-feebps]", "the contract did not answer: " + readableError(e));
+        set("[data-totalq]", "—"); set("[data-netq]", units(f.stroops) + " " + cfg.tokenLabel);
       }
-    }
-
-    // blocked only when the contract's fee_for answer for this route is over the sender cap
-    function routeBlocked() {
-      const fee = state.fees && state.fees[$("[data-route]").value];
-      return typeof fee === "number" && fee > cfg.senderMaxFee;
+      sync();
     }
 
     function sync() {
-      const blocked = routeBlocked();
-      $("[data-routewarn]").hidden = !blocked;
+      const f = formState();
+      const fee = state.fees[f.route];
+      const overCap = typeof fee === "number" && fee > cfg.senderMaxFee;
+      const warn = $("[data-routewarn]");
+      warn.hidden = !overCap;
+      if (overCap) {
+        warn.textContent = "This route's fee is " + fee + " " + cfg.tokenLabel + ", above the sender's own cap of "
+          + cfg.senderMaxFee + ", so the lock stays disabled. Lower the amount or pick another route.";
+      }
       const fresh = state.rate && Date.now() - state.rate.fetchedAt <= cfg.rateMaxAgeMs;
-      $("[data-lock]").disabled = blocked || !fresh;
+      const validate = $("[data-validate]");
+      validate.hidden = f.problems.length === 0;
+      if (f.problems.length) validate.textContent = f.problems[0];
+      const feeKnown = typeof fee === "number";
+      $("[data-lock]").disabled = !state.wallet || !fresh || !feeKnown || overCap || f.problems.length > 0 || state.busy;
+      $("[data-start]").disabled = state.busy;
+      $("[data-copy]").disabled = !state.wallet || state.busy;
       const now = Math.floor(Date.now() / 1000);
       const live = state.status === "LOCKED" && state.deadline;
-      $("[data-claim]").disabled = !(live && now < state.deadline);
-      $("[data-reclaim]").disabled = !(live && now >= state.deadline);
+      $("[data-claim]").disabled = !(live && now < state.deadline) || state.busy;
+      $("[data-reclaim]").disabled = !(live && now >= state.deadline) || state.busy;
     }
 
     function startClock() {
       if (state.timer) clearInterval(state.timer);
       state.timer = setInterval(() => {
-        if (!state.deadline) { $("[data-clock]").textContent = "—"; return; }
-        if (state.status !== "LOCKED") { $("[data-clock]").textContent = "—"; return; }
+        if (!state.deadline || state.status !== "LOCKED") { set("[data-clock]", "—"); return; }
         const left = state.deadline - Math.floor(Date.now() / 1000);
-        $("[data-clock]").textContent = left > 0 ? `${left}s left` : "expired";
+        set("[data-clock]", left > 0 ? `${left}s left` : "expired");
         sync();
       }, 1000);
     }
@@ -330,198 +460,269 @@
       if (!state.wallet || state.paymentId === null) return null;
       const p = await readPayment(Number(state.paymentId));
       state.status = p.status; state.deadline = Number(p.deadline);
-      $("[data-pid]").textContent = p.id;
-      $("[data-proute]").textContent = p.route;
-      $("[data-plegs]").textContent = p.legs.map((l) => `${l.bps / 100}% → ${l.to.slice(0, 6)}…`).join(", ");
-      $("[data-pstatus]").textContent = p.status;
-      $("[data-payoutid]").textContent = p.id;
-      $("[data-fee]").textContent = (Number(p.fee) / 1e7).toFixed(7) + " " + cfg.tokenLabel;
-      $("[data-net]").textContent = (Number(p.netAmount) / 1e7).toFixed(7) + " " + cfg.tokenLabel;
+      set("[data-pid]", p.id);
+      set("[data-proute]", p.route);
+      set("[data-pstatus]", p.status);
+      const amounts = legAmounts(Number(p.netAmount), p.legs);
+      set("[data-plegs]", p.legs.map((l, i) => `${l.bps / 100}% (${units(amounts[i])}) → ${short(l.to)}`).join(" · ") || "—");
+      set("[data-fee]", units(p.fee) + " " + cfg.tokenLabel);
+      set("[data-net]", units(p.netAmount) + " " + cfg.tokenLabel);
       // Show exactly what payment_view recorded. Never derive an address the contract did not return.
-      $("[data-waddr]").textContent = p.dest || "the contract returned no dest for this payment";
-      $("[data-muxedid]").textContent = p.destMuxedId === null
-        ? "null: the contract returned no muxed id for this payment"
-        : p.destMuxedId;
+      set("[data-waddr]", p.dest || "the contract returned no dest for this payment");
+      set("[data-muxedid]", p.destMuxedId === null ? "none: the contract recorded a plain destination" : p.destMuxedId);
       startClock(); sync();
       return p;
     }
 
-    function resetAll() {
-      state.wallet = null; state.paymentId = null; state.deadline = null; state.status = null;
-      if (state.timer) { clearInterval(state.timer); state.timer = null; }
-      localStorage.removeItem("payoutfirst.wallet");
-      localStorage.removeItem("payoutfirst.dripped");
-      localStorage.removeItem("payoutfirst.testTokenDripped");
-      $("[data-wallet]").textContent = "none";
-      $("[data-walletlog]").textContent = "idle";
-      $("[data-locklog]").textContent = "idle";
-      $("[data-claimlog]").textContent = "idle";
-      ["[data-pid]", "[data-proute]", "[data-plegs]", "[data-pstatus]", "[data-clock]"].forEach((s) => ($(s).textContent = "—"));
-      $("[data-route]").value = "bank"; $("[data-split]").value = "off"; $("[data-amount]").value = "1"; $("[data-deadline]").value = "90";
-      sync();
+    function savePayment() {
+      if (state.paymentId === null) localStorage.removeItem(LS.payment);
+      else localStorage.setItem(LS.payment, JSON.stringify({ id: state.paymentId }));
     }
 
-    async function ensureSdk() {
-      if (!S) S = await loadSdk(cfg.sdkUrl);
-      return S;
+    function resetRound() {
+      state.paymentId = null; state.deadline = null; state.status = null;
+      if (state.timer) { clearInterval(state.timer); state.timer = null; }
+      savePayment();
+      ["[data-pid]", "[data-proute]", "[data-pstatus]", "[data-plegs]", "[data-fee]", "[data-net]",
+       "[data-waddr]", "[data-muxedid]", "[data-clock]"].forEach((s) => set(s, "—"));
+      $("[data-route]").value = "bank"; $("[data-split]").value = "off";
+      $("[data-amount]").value = "1"; $("[data-deadline]").value = "90";
+      clearLog("[data-locklog]"); clearLog("[data-claimlog]");
+      renderQuote(); sync();
+    }
+
+    async function readAccount() {
+      const horizon = new S.Horizon.Server(cfg.horizonUrl);
+      try {
+        const acct = await horizon.loadAccount(state.wallet.publicKey);
+        const native = acct.balances.find((b) => b.asset_type === "native");
+        const line = acct.balances.find((b) => b.asset_code === cfg.tokenAssetCode && b.asset_issuer === cfg.tokenIssuer);
+        state.tokenBalance = line ? stroopsOf(line.balance) : 0;
+        set("[data-xlm]", Number(native.balance).toFixed(2) + " XLM");
+        set("[data-tokenbal]", units(state.tokenBalance) + " " + cfg.tokenLabel + (line ? "" : " · no trustline yet"));
+        return acct;
+      } catch (e) {
+        state.tokenBalance = null;
+        set("[data-xlm]", "not on testnet yet");
+        set("[data-tokenbal]", "—");
+        return null;
+      }
+    }
+
+    async function fundWallet() {
+      state.busy = true; sync();
+      try {
+        await ensureSdk();
+        const horizon = new S.Horizon.Server(cfg.horizonUrl);
+        let acct = await readAccount();
+        if (!acct) {
+          say("[data-walletlog]", "funding the account from testnet friendbot…");
+          const res = await fetch(`${cfg.friendbotUrl}?addr=${encodeURIComponent(state.wallet.publicKey)}`);
+          say("[data-walletlog]", "friendbot answered " + res.status);
+          for (let i = 0; i < 20 && !acct; i++) { await sleep(1500); acct = await readAccount(); }
+          if (!acct) throw new Error("the new account is not visible on Horizon yet; wait a few seconds and press fund again");
+        }
+        const hasLine = () => acct.balances.some((b) => b.asset_code === cfg.tokenAssetCode && b.asset_issuer === cfg.tokenIssuer);
+        if (!hasLine()) {
+          const kp = S.Keypair.fromSecret(state.wallet.secret);
+          const tx = new S.TransactionBuilder(acct, { fee: "100000", networkPassphrase: cfg.networkPassphrase })
+            .addOperation(S.Operation.changeTrust({ asset: new S.Asset(cfg.tokenAssetCode, cfg.tokenIssuer), limit: "1000000" }))
+            .setTimeout(60).build();
+          tx.sign(kp);
+          const sent = await horizon.submitTransaction(tx);
+          say("[data-walletlog]", "trustline for " + cfg.tokenAssetCode + " · tx " + sent.hash + " · " + txLink(sent.hash));
+          for (let i = 0; i < 20; i++) {
+            await sleep(1500);
+            acct = await readAccount();
+            if (acct && hasLine()) break;
+          }
+        }
+        await readAccount();
+        if (!state.tokenBalance || state.tokenBalance <= 0) {
+          say("[data-walletlog]", "asking the demo faucet for " + cfg.tokenLabel + "…");
+          const r = await fetch("/api/faucet", {
+            method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify({ address: state.wallet.publicKey }),
+          });
+          const result = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            say("[data-walletlog]", "faucet " + r.status + ": " + (result.error || "request failed")
+              + (result.detail ? " (" + result.detail + ")" : ""));
+          } else {
+            say("[data-walletlog]", "faucet sent " + result.sent + " " + cfg.tokenLabel
+              + " · tx " + result.hash + " · " + (result.explorer || txLink(result.hash)));
+            await sleep(3000);
+            await readAccount();
+          }
+        } else {
+          say("[data-walletlog]", "the wallet already holds " + units(state.tokenBalance) + " " + cfg.tokenLabel);
+        }
+        renderQuote();
+      } catch (e) {
+        say("[data-walletlog]", "ERROR " + readableError(e));
+        cb.onError && cb.onError({ step: "wallet", error: readableError(e) });
+      }
+      state.busy = false; sync();
     }
 
     $("[data-start]").addEventListener("click", async () => {
       try {
         await ensureSdk();
-        let raw = localStorage.getItem("payoutfirst.wallet");
-        if (raw) state.wallet = JSON.parse(raw);
-        else {
+        if (!state.wallet) {
           const kp = S.Keypair.random();
           state.wallet = { publicKey: kp.publicKey(), secret: kp.secret() };
-          localStorage.setItem("payoutfirst.wallet", JSON.stringify(state.wallet));
+          localStorage.setItem(LS.wallet, JSON.stringify(state.wallet));
+          set("[data-wallet]", short(state.wallet.publicKey));
+          say("[data-walletlog]", "created session wallet " + state.wallet.publicKey);
+          $("[data-start]").textContent = "Fund / top up this wallet";
         }
-        $("[data-wallet]").textContent = state.wallet.publicKey.slice(0, 8) + "…" + state.wallet.publicKey.slice(-4);
-        say("[data-walletlog]", "wallet " + state.wallet.publicKey);
-        if (localStorage.getItem("payoutfirst.dripped") !== "1") {
-          const res = await fetch(`${cfg.friendbotUrl}?addr=${encodeURIComponent(state.wallet.publicKey)}`);
-          say("[data-walletlog]", "drip " + res.status);
-          localStorage.setItem("payoutfirst.dripped", "1");
-        } else say("[data-walletlog]", "drip skipped, this browser already took one");
-        const horizon = new S.Horizon.Server(cfg.horizonUrl);
-        const kp = S.Keypair.fromSecret(state.wallet.secret);
-        let acct = await horizon.loadAccount(state.wallet.publicKey);
-        const hasLine = () => acct.balances.some((b) => b.asset_code === "USDC" && b.asset_issuer === cfg.tokenIssuer);
-        if (!hasLine()) {
-          // the test token is a classic asset: this wallet has to trust it before anything can arrive
-          const asset = new S.Asset("USDC", cfg.tokenIssuer);
-          const tx = new S.TransactionBuilder(acct, { fee: "100000", networkPassphrase: cfg.networkPassphrase })
-            .addOperation(S.Operation.changeTrust({ asset, limit: "1000000" }))
-            .setTimeout(60).build();
-          tx.sign(kp);
-          const sent = await horizon.submitTransaction(tx);
-          say("[data-walletlog]", "trustline tx " + sent.hash + " · waiting for Horizon");
-          for (let i = 0; i < 20; i++) {
-            await new Promise((r) => setTimeout(r, 1500));
-            acct = await horizon.loadAccount(state.wallet.publicKey);
-            if (hasLine()) break;
-          }
-        }
-        const native = acct.balances.find((b) => b.asset_type === "native");
-        let tok = acct.balances.find((b) => b.asset_code === "USDC" && b.asset_issuer === cfg.tokenIssuer);
-        if (!tok) {
-          say("[data-walletlog]", "no trustline yet for " + cfg.tokenLabel + " · add the trustline, then try again");
-        } else {
-          let tokenBalance = Number(tok.balance || "0");
-          const required = Number($("[data-amount]").value || "1");
-          if (tokenBalance < required && localStorage.getItem("payoutfirst.testTokenDripped") !== "1") {
-            try {
-              const response = await fetch("/api/faucet", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ address: state.wallet.publicKey }),
-              });
-              const result = await response.json();
-              if (!response.ok) {
-                say("[data-walletlog]", "test-token faucet " + response.status + ": " +
-                  (result.error || "request failed") + (result.detail ? " (" + result.detail + ")" : ""));
-              } else {
-                localStorage.setItem("payoutfirst.testTokenDripped", "1");
-                say("[data-walletlog]", "test-token faucet sent " + result.sent + " " + cfg.tokenLabel +
-                  " · tx " + result.hash + " · " + result.explorer);
-                acct = await horizon.loadAccount(state.wallet.publicKey);
-                tok = acct.balances.find((b) => b.asset_code === "USDC" && b.asset_issuer === cfg.tokenIssuer);
-                tokenBalance = Number((tok && tok.balance) || "0");
-              }
-            } catch (e) {
-              say("[data-walletlog]", "test-token faucet ERROR " + e.message);
-            }
-          }
-          say("[data-walletlog]", "balance " + tokenBalance + " " + cfg.tokenLabel);
-        }
-        renderQuote();
-      } catch (e) { say("[data-walletlog]", "ERROR " + e.message); cb.onError && cb.onError({ step: "wallet", error: e.message }); }
+        await fundWallet();
+      } catch (e) { say("[data-walletlog]", "ERROR " + readableError(e)); }
     });
 
-    const copyBtn = $("[data-copy]");
-    if (copyBtn) copyBtn.addEventListener("click", async () => {
-      if (!state.wallet) { say("[data-walletlog]", "create a session wallet first"); return; }
-      try { await navigator.clipboard.writeText(state.wallet.publicKey); say("[data-walletlog]", "address copied: " + state.wallet.publicKey); }
-      catch (e) { say("[data-walletlog]", "copy failed, the address is " + state.wallet.publicKey); }
+    $("[data-copy]").addEventListener("click", async () => {
+      if (!state.wallet) return;
+      try {
+        await navigator.clipboard.writeText(state.wallet.publicKey);
+        say("[data-walletlog]", "address copied: " + state.wallet.publicKey);
+      } catch (e) { say("[data-walletlog]", "copy failed, the address is " + state.wallet.publicKey); }
     });
 
-    $("[data-route]").addEventListener("change", () => { sync(); renderQuote(); });
+    $("[data-route]").addEventListener("change", () => { renderQuote(); });
     $("[data-amount]").addEventListener("input", renderQuote);
+    $("[data-split]").addEventListener("change", renderQuote);
+    $("[data-deadline]").addEventListener("input", sync);
 
     $("[data-lock]").addEventListener("click", async () => {
-      if (routeBlocked()) return;
+      const f = formState();
+      if (f.problems.length) return;
+      state.busy = true; sync();
       try {
         await ensureSdk();
-        if (!state.wallet) $("[data-start]").click();
-        const units = Number($("[data-amount]").value || "1");
-        const stroops = Math.round(units * 1e7);
-        const net = stroops;                      // recipient receives exactly this
-        const fee = await feeFor(stroops, $("[data-route]").value); // the contract's answer, paid by the sender on top
-        const deadline = Math.floor(Date.now() / 1000) + Number($("[data-deadline]").value || "90");
-        const split = $("[data-split]").value;
-        const legs = split === "off"
-          ? [[state.wallet.publicKey, 10000]]
-          : [[state.wallet.publicKey, Number(split) * 100], [state.wallet.publicKey, 10000 - Number(split) * 100]];
+        if (!state.wallet) throw new Error("create a session wallet first");
+        const net = f.stroops;                              // the recipient receives exactly this
+        const fee = await feeFor(net, f.route);              // the contract's answer, paid by the sender on top
+        const deadline = Math.floor(Date.now() / 1000) + f.deadline;
+        const dest = state.wallet.publicKey;
+        const legs = legsFor(f.split, dest);
         const legVal = S.xdr.ScVal.scvVec(legs.map(([to, bps]) => S.xdr.ScVal.scvMap([
           new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(bps, { type: "u32" }) }),
           new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: S.nativeToScVal(to, { type: "address" }) }),
         ])));
-        const dest = state.wallet.publicKey;
         const res = await escrowCall("lock", [
-          S.nativeToScVal(state.wallet.publicKey, { type: "address" }),
-          S.nativeToScVal(state.wallet.publicKey, { type: "address" }),
+          S.nativeToScVal(state.wallet.publicKey, { type: "address" }),   // sender
+          S.nativeToScVal(state.wallet.publicKey, { type: "address" }),   // recipient co-signs the quote
           S.nativeToScVal(cfg.token, { type: "address" }),
           S.nativeToScVal(BigInt(net), { type: "i128" }),
-          S.nativeToScVal($("[data-route]").value, { type: "symbol" }),
+          S.nativeToScVal(f.route, { type: "symbol" }),
           S.nativeToScVal(freshQuoteHash(), { type: "bytes" }),
           S.nativeToScVal(BigInt(deadline), { type: "u64" }),
           legVal,
-          S.nativeToScVal(dest, { type: "address" }),
+          S.nativeToScVal(dest, { type: "address" }),                     // plain destination, no muxed id
         ]);
-        say("[data-locklog]", `lock route=${$("[data-route]").value} split=${split} ${safeJson(res)}`);
+        say("[data-locklog]", `lock route=${f.route} split=${f.split} net=${units(net)} fee=${units(fee)} · tx ${res.hash} · ${res.explorer}`);
         state.paymentId = res.returned !== null && res.returned !== undefined ? String(res.returned) : null;
+        savePayment();
         const p = await refresh();
+        await readAccount();
         cb.onLocked && cb.onLocked({ hash: res.hash, explorer: res.explorer, payment: p });
-      } catch (e) { say("[data-locklog]", "ERROR " + e.message); cb.onError && cb.onError({ step: "lock", error: e.message }); }
+      } catch (e) {
+        const msg = readableError(e);
+        say("[data-locklog]", "lock REJECTED " + msg);
+        cb.onError && cb.onError({ step: "lock", error: msg });
+      }
+      state.busy = false; sync();
     });
 
     $("[data-claim]").addEventListener("click", async () => {
+      state.busy = true; sync();
       try {
         await ensureSdk();
-        const pv = await readPayment(Number(state.paymentId));
+        const p = await readPayment(Number(state.paymentId));
+        // the legs must be the ones locked: claim_to refuses anything else (contract error 17)
+        const legVal = S.xdr.ScVal.scvVec(p.legs.map((leg) => S.xdr.ScVal.scvMap([
+          new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(Number(leg.bps), { type: "u32" }) }),
+          new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: S.nativeToScVal(leg.to, { type: "address" }) }),
+        ])));
         const res = await escrowCall("claim_to", [
           S.nativeToScVal(BigInt(state.paymentId), { type: "u64" }),
-          S.nativeToScVal(pv.dest, { type: "address" }),
-          S.nativeToScVal(hexToBytes(pv.quoteHash), { type: "bytes" }),
-          S.nativeToScVal(BigInt(pv.netAmount), { type: "i128" }),
-          S.nativeToScVal(BigInt(pv.fee), { type: "i128" }),
-          S.nativeToScVal(BigInt(pv.expiry), { type: "u64" }),
+          S.nativeToScVal(p.dest, { type: "address" }),                   // the destination locked at lock time
+          S.nativeToScVal(hexToBytes(p.quoteHash), { type: "bytes" }),
+          S.nativeToScVal(BigInt(p.netAmount), { type: "i128" }),
+          S.nativeToScVal(BigInt(p.fee), { type: "i128" }),
+          S.nativeToScVal(BigInt(p.expiry), { type: "u64" }),
+          legVal,
         ]);
-        say("[data-claimlog]", "claim " + safeJson(res));
-        const p = await refresh();
-        cb.onClaimed && cb.onClaimed({ hash: res.hash, explorer: res.explorer, payment: p });
-      } catch (e) { say("[data-claimlog]", "claim REJECTED " + e.message); cb.onError && cb.onError({ step: "claim", error: e.message }); }
+        say("[data-claimlog]", `claim_to net=${units(p.netAmount)} fee=${units(p.fee)} · tx ${res.hash} · ${res.explorer}`);
+        const after = await refresh();
+        await readAccount();
+        cb.onClaimed && cb.onClaimed({ hash: res.hash, explorer: res.explorer, payment: after });
+      } catch (e) {
+        const msg = readableError(e);
+        say("[data-claimlog]", "claim REJECTED " + msg + (e && e.hash ? " · tx " + e.hash : ""));
+        cb.onError && cb.onError({ step: "claim", error: msg });
+      }
+      state.busy = false; sync();
     });
 
     $("[data-reclaim]").addEventListener("click", async () => {
+      state.busy = true; sync();
       try {
         await ensureSdk();
         const res = await escrowCall("reclaim", [S.nativeToScVal(BigInt(state.paymentId), { type: "u64" })]);
-        say("[data-claimlog]", "reclaim " + safeJson(res));
-        const p = await refresh();
-        cb.onReclaimed && cb.onReclaimed({ hash: res.hash, explorer: res.explorer, payment: p });
-      } catch (e) { say("[data-claimlog]", "reclaim REJECTED " + e.message); cb.onError && cb.onError({ step: "reclaim", error: e.message }); }
+        say("[data-claimlog]", `reclaim · tx ${res.hash} · ${res.explorer}`);
+        const after = await refresh();
+        await readAccount();
+        cb.onReclaimed && cb.onReclaimed({ hash: res.hash, explorer: res.explorer, payment: after });
+      } catch (e) {
+        const msg = readableError(e);
+        say("[data-claimlog]", "reclaim REJECTED " + msg + (e && e.hash ? " · tx " + e.hash : ""));
+        cb.onError && cb.onError({ step: "reclaim", error: msg });
+      }
+      state.busy = false; sync();
     });
 
-    $("[data-reset]").addEventListener("click", resetAll);
+    $("[data-reset]").addEventListener("click", () => {
+      resetRound();
+      say("[data-locklog]", "started over; the session wallet and its balance are kept");
+    });
 
-    resetAll();
+    async function restore() {
+      try {
+        const raw = localStorage.getItem(LS.wallet);
+        if (!raw) return;
+        const w = JSON.parse(raw);
+        if (!w || !w.publicKey || !w.secret) return;
+        state.wallet = { publicKey: w.publicKey, secret: w.secret };
+        set("[data-wallet]", short(w.publicKey));
+        $("[data-start]").textContent = "Fund / top up this wallet";
+        say("[data-walletlog]", "restored the session wallet " + w.publicKey + " from this browser");
+        await ensureSdk();
+        await readAccount();
+        renderQuote();
+        const stored = localStorage.getItem(LS.payment);
+        if (stored) {
+          const meta = JSON.parse(stored);
+          state.paymentId = String(meta.id);
+          try {
+            await refresh();
+            say("[data-claimlog]", "restored payment " + state.paymentId + " and re-read it from the contract");
+          } catch (e) {
+            say("[data-claimlog]", "the stored payment " + meta.id + " could not be read: " + readableError(e));
+            resetRound();
+          }
+        }
+      } catch (e) { /* a broken localStorage entry must not break the page */ }
+    }
+
+    resetRound();
     fetchRate();
     state.rateTimer = setInterval(fetchRate, cfg.rateRefreshMs);
+    restore();
 
     return {
       refresh,
-      reset: resetAll,
+      reset: resetRound,
       destroy() {
         if (state.timer) clearInterval(state.timer);
         if (state.rateTimer) clearInterval(state.rateTimer);
