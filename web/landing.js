@@ -174,7 +174,7 @@
 
   var items = Array.prototype.slice.call(steps.children);
   var captions = [
-    "Sender locks a quote for 200.00 USDC",
+    "Sender locks a quote for 200.00 PFT",
     "Recipient picks the route: bank transfer",
     "3,224,100.00 IDR lands in the bank account"
   ];

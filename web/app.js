@@ -2,15 +2,15 @@
    All values come from the Stellar testnet run recorded in evidence.json.
    No build step, no framework, no network calls. */
 
-const SENDER_MAX_FEE = 3.0;        // USDC, set by the sender
+const SENDER_MAX_FEE = 3.0;        // PFT, set by the sender
 const RECIPIENT_MIN_IDR = 3000000; // IDR, set by the recipient
-const RECIPIENT_MIN_USDC = 195.0;  // floor when the recipient keeps USDC
+const RECIPIENT_MIN_PFT = 195.0;  // floor when the recipient keeps PFT
 
 const CHANNELS = [
   { id: "bank_transfer", name: "Bank transfer", note: "1-2 business days", fee: 2.5, rate: 16120.5, ccy: "IDR", onchain: true },
   { id: "ewallet", name: "E-wallet", note: "usually minutes", fee: 1.8, rate: 15980.0, ccy: "IDR" },
   { id: "cash_pickup", name: "Cash pickup", note: "agent, same day", fee: 4.5, rate: 16040.0, ccy: "IDR" },
-  { id: "keep_usdc", name: "Keep as USDC", note: "stays on chain", fee: 0.5, rate: 1, ccy: "USDC" },
+  { id: "keep_usdc", name: "Keep as PFT", note: "stays on chain", fee: 0.5, rate: 1, ccy: "PFT" },
 ];
 
 /* The exact quote object that was hashed and put into the lock transaction. */
@@ -132,7 +132,7 @@ function quoteFor(ch) {
   const netIdr = ch.ccy === "IDR" ? netUsdc * ch.rate : netUsdc;
   const total = netUsdc + ch.fee;
   const feeOk = ch.fee <= SENDER_MAX_FEE;
-  const netOk = ch.ccy === "IDR" ? netIdr >= RECIPIENT_MIN_IDR : netUsdc >= RECIPIENT_MIN_USDC;
+  const netOk = ch.ccy === "IDR" ? netIdr >= RECIPIENT_MIN_IDR : netUsdc >= RECIPIENT_MIN_PFT;
   return { ch, netUsdc, netIdr, total, feeOk, netOk, allowed: feeOk && netOk };
 }
 
@@ -189,7 +189,7 @@ function drawFlow() {
   label.setAttribute("font-family", "PlexMono, monospace");
   label.setAttribute("font-size", "8.5");
   label.setAttribute("letter-spacing", "2");
-  label.textContent = "SENDER LOCKED · 200.00 USDC";
+  label.textContent = "SENDER LOCKED · 200.00 PFT";
   svg.appendChild(label);
 
   const dot = document.createElementNS(ns, "circle");
@@ -290,14 +290,14 @@ function renderChannels() {
     btn.setAttribute("aria-checked", String(ch.id === state.channel));
     btn.dataset.blocked = String(!q.allowed);
     btn.dataset.id = ch.id;
-    const net = ch.ccy === "IDR" ? fmt(q.netIdr, 2) + " IDR" : fmt(q.netUsdc) + " USDC";
+    const net = ch.ccy === "IDR" ? fmt(q.netIdr, 2) + " IDR" : fmt(q.netUsdc) + " PFT";
     const rate = ch.ccy === "IDR" ? fmt(ch.rate) : "no conversion";
     btn.innerHTML = `
       <span class="t-name">${ch.name}</span>
       <span class="t-net">${net}</span>
       <span class="t-rows">
-        <span><i>Fee</i><b>${fmt(ch.fee)} USDC</b></span>
-        <span><i>Sender pays</i><b>${fmt(q.total)} USDC</b></span>
+        <span><i>Fee</i><b>${fmt(ch.fee)} PFT</b></span>
+        <span><i>Sender pays</i><b>${fmt(q.total)} PFT</b></span>
         <span><i>Rate</i><b>${rate}</b></span>
         <span><i>Time</i><b>${ch.note}</b></span>
       </span>
@@ -325,18 +325,18 @@ function renderNet(animated) {
   else setNetText(target);
   state.shownNet = target;
 
-  $("#netUsdc").textContent = `${fmt(q.netUsdc)} USDC arrives · fee ${fmt(q.ch.fee)} on top`;
-  $("#netRate").textContent = `sender pays ${fmt(q.total)} USDC`;
+  $("#netUsdc").textContent = `${fmt(q.netUsdc)} PFT arrives · fee ${fmt(q.ch.fee)} on top`;
+  $("#netRate").textContent = `sender pays ${fmt(q.total)} PFT`;
 
   const limits = $("#limits");
   limits.innerHTML = `
     <div class="limit ${q.feeOk ? "" : "fail"}">
       <span class="pill">${q.feeOk ? "within" : "over"}</span>
-      Sender cap: fee at most ${fmt(SENDER_MAX_FEE)} USDC${q.feeOk ? "" : `, this one is ${fmt(q.ch.fee - SENDER_MAX_FEE)} over`}
+      Sender cap: fee at most ${fmt(SENDER_MAX_FEE)} PFT${q.feeOk ? "" : `, this one is ${fmt(q.ch.fee - SENDER_MAX_FEE)} over`}
     </div>
     <div class="limit ${q.netOk ? "" : "fail"}">
       <span class="pill">${q.netOk ? "meets" : "short"}</span>
-      Your floor: ${q.ch.ccy === "IDR" ? fmt(RECIPIENT_MIN_IDR, 0) + " IDR" : fmt(RECIPIENT_MIN_USDC) + " USDC"}${q.netOk ? "" : `, short by ${q.ch.ccy === "IDR" ? fmt(RECIPIENT_MIN_IDR - q.netIdr, 0) + " IDR" : fmt(RECIPIENT_MIN_USDC - q.netUsdc) + " USDC"}`}
+      Your floor: ${q.ch.ccy === "IDR" ? fmt(RECIPIENT_MIN_IDR, 0) + " IDR" : fmt(RECIPIENT_MIN_PFT) + " PFT"}${q.netOk ? "" : `, short by ${q.ch.ccy === "IDR" ? fmt(RECIPIENT_MIN_IDR - q.netIdr, 0) + " IDR" : fmt(RECIPIENT_MIN_PFT - q.netUsdc) + " PFT"}`}
     </div>
   `;
 
@@ -344,7 +344,7 @@ function renderNet(animated) {
   if (floor) {
     floor.textContent = q.ch.ccy === "IDR"
       ? `minimum ${fmt(RECIPIENT_MIN_IDR, 0)} IDR`
-      : `minimum ${fmt(RECIPIENT_MIN_USDC)} USDC`;
+      : `minimum ${fmt(RECIPIENT_MIN_PFT)} PFT`;
   }
 
   const cta = $("#agreeBtn");
@@ -364,7 +364,7 @@ function renderSplit(q) {
   const keep = CHANNELS.find((c) => c.id === "keep_usdc");
   const isKeep = q.ch.id === "keep_usdc";
   const toggle = $("#splitToggle");
-  /* keeping the whole amount as USDC is already one leg: there is nothing to split */
+  /* keeping the whole amount as PFT is already one leg: there is nothing to split */
   if (toggle) {
     toggle.disabled = isKeep;
     if (isKeep && state.splitOn) { state.splitOn = false; toggle.checked = false; }
@@ -375,19 +375,19 @@ function renderSplit(q) {
   const first = q;
   const blocked = !first.allowed;
   $("#legACh").textContent = first.ch.name;
-  $("#legBCh").textContent = keep ? keep.name : "Keep as USDC";
+  $("#legBCh").textContent = keep ? keep.name : "Keep as PFT";
   $("#legAWrap").classList.toggle("is-blocked", blocked);
   if (blocked) {
     $("#legA").textContent = "\u2014";
     $("#legANote").textContent = `blocked by the ${fmt(SENDER_MAX_FEE)} fee cap`;
-    $("#legB").textContent = `${fmt(first.netUsdc)} USDC`;
-    $("#legBNote").textContent = "all of it, as USDC";
+    $("#legB").textContent = `${fmt(first.netUsdc)} PFT`;
+    $("#legBNote").textContent = "all of it, as PFT";
     return;
   }
   const a = first.netUsdc * (state.split / 100);
   const b = first.netUsdc - a;
-  $("#legA").textContent = `${fmt(a)} USDC`;
-  $("#legB").textContent = `${fmt(b)} USDC`;
+  $("#legA").textContent = `${fmt(a)} PFT`;
+  $("#legB").textContent = `${fmt(b)} PFT`;
   $("#legANote").textContent = `${state.split}% of ${fmt(first.netUsdc)}`;
   $("#legBNote").textContent = `${100 - state.split}% of ${fmt(first.netUsdc)}`;
 }
@@ -396,17 +396,17 @@ function renderLockFacts() {
   const route = $("#lockRoute");
   if (route) route.textContent = `Route · ${REAL_QUOTE.channel_label.toLowerCase()}`;
   $("#lockFacts").innerHTML = `
-    <div><dt>Amount</dt><dd>200.00 USDC</dd></div>
+    <div><dt>Amount</dt><dd>200.00 PFT</dd></div>
     <div><dt>Channel</dt><dd>bank transfer</dd></div>
-    <div><dt>Fee</dt><dd>2.50 USDC, paid by the sender on top</dd></div>
+    <div><dt>Fee</dt><dd>2.50 PFT, paid by the sender on top</dd></div>
     <div><dt>Expires</dt><dd>${REAL_QUOTE.expires_at}</dd></div>
   `;
 }
 
 function renderClaimFacts() {
   $("#claimFacts").innerHTML = `
-    <div><dt>Received</dt><dd>200.00 USDC</dd></div>
-    <div><dt>Channel fee</dt><dd>2.50 USDC, paid by the sender on top</dd></div>
+    <div><dt>Received</dt><dd>200.00 PFT</dd></div>
+    <div><dt>Channel fee</dt><dd>2.50 PFT, paid by the sender on top</dd></div>
     <div><dt>Network fee you paid</dt><dd>0.00, covered by a sponsor in a fee-bump</dd></div>
   `;
 }

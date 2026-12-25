@@ -900,6 +900,7 @@ main > section[id], main > div.panel[id] { scroll-margin-top: 88px; }
 .ha-list .blk .ha-n { color: rgba(255, 91, 58, 0.85); }
 .ha-list .blk b { color: #7c4b41; text-decoration: line-through; }
 .ha-note { margin: 12px 0 0; font-size: 8.5px; line-height: 1.7; color: #5e5e66; }
+.ha-token { margin-top: 6px; color: #8a8a92; }
 
 .land-sec { padding: 64px 56px; border-bottom: 1px solid var(--rule); }
 .sec-kick { margin: 0 0 14px; font-size: 9.5px; letter-spacing: 0.26em; text-transform: uppercase; color: var(--acid); }
