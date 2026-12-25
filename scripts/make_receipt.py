@@ -14,11 +14,39 @@ import p3_account as m
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric import utils as ecutils
-from stellar_sdk import Keypair
+from stellar_sdk import Address, Keypair, StrKey
 
 ESCROW = os.environ.get("PF_ESCROW", "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA")
 PAYMENT_ID = int(sys.argv[1]) if len(sys.argv) > 1 else 9
 CLAIM_TX = sys.argv[2] if len(sys.argv) > 2 else "039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10"
+
+
+def strkey(value):
+    """The address as a string. sc.to_native can hand back an Address object, and str() on that
+    is not the strkey a verifier expects."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        return StrKey.encode_contract(bytes(value))
+    inner = getattr(value, "address", None)          # stellar_sdk.Address keeps the strkey here
+    if isinstance(inner, str):
+        return inner
+    try:
+        return Address(value).address
+    except Exception:
+        return str(value)
+
+
+def read_escrow(pid):
+    """The escrow's own record of the payment, which is where the token contract lives."""
+    account = m.server.load_account(m.SOURCE["public"])
+    op = m.contract_op(ESCROW, "read_payment", [m.U64(pid)])
+    tx = (m.TransactionBuilder(account, base_fee=1000, network_passphrase=m.NPASS)
+          .append_operation(op).set_timeout(60).build())
+    sim = m.server.simulate_transaction(tx)
+    if getattr(sim, "error", None):
+        raise SystemExit("read_payment failed: %s" % str(sim.error)[:300])
+    return m.sc.to_native(m.sim_retval(sim))
 
 
 def canonical(payload):
@@ -34,7 +62,7 @@ def main():
 
     view = m.payment_view(PAYMENT_ID)
     tx = m.http_json("%s/transactions/%s" % (m.HORIZON, CLAIM_TX))
-    record = m.read_payment(PAYMENT_ID)
+    record = read_escrow(PAYMENT_ID)
     asset_code = os.environ.get("PF_ASSET_CODE", "PFT")
     asset_issuer = os.environ.get("PF_ASSET_ISSUER", "")
     payload = {
@@ -56,7 +84,7 @@ def main():
         "channel": view["route"],
         # v2: the asset is named in full and the token contract is the chain's own record of it
         "asset": asset_code + (":" + asset_issuer if asset_issuer else ""),
-        "token": str(record["token"]),
+        "token": strkey(record["token"]),
         "settlement_kind": "claim",
         "settlement_tx": CLAIM_TX,
         "settlement_ledger": int(tx["ledger"]),
@@ -79,7 +107,7 @@ def main():
         "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
         "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))",
     }
-    path = os.path.join(m.ROOT, "evidence", "receipt-%d.json" % PAYMENT_ID)
+    path = os.path.join(m.ROOT, "evidence", "receipt-%d-v2.json" % PAYMENT_ID)
     m.save_json(path, receipt)
     print(json.dumps(payload, indent=2))
     print("wrote", path)
