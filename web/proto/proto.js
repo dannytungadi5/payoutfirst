@@ -84,6 +84,23 @@
       el.resLink.href = prev.href;
     }
 
+    /* round 5 fills the panel with the payment the receipt describes */
+    var sum = $("#summary");
+    if (sum) {
+      sum.hidden = r !== 5;
+      if (r === 5) {
+        var rt5 = ROUTES.filter(function (x) { return x.id === (state.route || "bank"); })[0];
+        sum.innerHTML = '<p class="choice-k">The payment</p><dl class="sum-dl">' +
+          '<div><dt>Route</dt><dd>' + rt5.name + '</dd></div>' +
+          '<div><dt>Arrives</dt><dd>' + rt5.net + '</dd></div>' +
+          '<div><dt>Channel fee</dt><dd>' + rt5.fee + ' USDC, paid by the sender on top</dd></div>' +
+          '<div><dt>Sender paid</dt><dd>' + rt5.total + ' USDC</dd></div>' +
+          '<div><dt>Lock</dt><dd class="mono">' + (state.locked || "").slice(0, 12) + '…</dd></div>' +
+          '<div><dt>Claim</dt><dd class="mono">' + (state.claimed || "").slice(0, 12) + '…</dd></div>' +
+          '</dl>';
+      }
+    }
+
     /* round 3 carries the route choice */
     el.choice.hidden = r !== 3;
     if (r === 3) {
