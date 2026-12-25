@@ -4,7 +4,8 @@
  * transaction from Horizon itself, checks asset, amount, payTo and nonce, refuses a transaction
  * it has already accepted, then answers with the quote plus a server signature over it.
  *
- * Env: PAY_TO, ASSET (CODE:ISSUER), PRICE, QUOTE_SECRET, QUOTE_TTL_SECONDS, USED (KV, optional)
+ * Env: PAY_TO, ASSET (CODE:ISSUER), PRICE, QUOTE_TTL_SECONDS, QUOTE_PRIVATE_KEY,
+ *      QUOTE_PUBLIC_KEY, USED (KV binding, required: no anti-replay, no quote)
  */
 
 const HORIZON = "https://horizon-testnet.stellar.org";
@@ -58,17 +59,19 @@ async function verify(env, txHash, nonce) {
 
 /* Ed25519 over the canonical quote, so anyone holding the public key can verify a quote
    without asking this server. QUOTE_PRIVATE_KEY is a base64 PKCS8 key; the matching public
-   key is returned in every response and published on /paid-quote. */
+   key is returned in every response and published on /paid-quote.
+   Ed25519 is the only scheme. Without the key the endpoint refuses to sign: there is no
+   fallback, because a quote nobody outside this server can verify is not a quote. */
 async function sign(env, payload) {
-  const bytes = new TextEncoder().encode(payload);
   if (!env.QUOTE_PRIVATE_KEY) {
-    const key = await crypto.subtle.importKey(
-      "raw", new TextEncoder().encode(env.QUOTE_SECRET || ""), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-    const mac = await crypto.subtle.sign("HMAC", key, bytes);
-    return { scheme: "hmac-sha256", hash: hex(mac), publicKey: null };
+    return { config: "server misconfigured: QUOTE_PRIVATE_KEY is not set, so no quote can be signed with Ed25519" };
   }
-  const der = Uint8Array.from(atob(env.QUOTE_PRIVATE_KEY), (c) => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey("pkcs8", der, { name: "Ed25519" }, false, ["sign"]);
+  const bytes = new TextEncoder().encode(payload);
+  let der, key;
+  try { der = Uint8Array.from(atob(env.QUOTE_PRIVATE_KEY), (c) => c.charCodeAt(0)); }
+  catch { return { config: "server misconfigured: QUOTE_PRIVATE_KEY is not valid base64" }; }
+  try { key = await crypto.subtle.importKey("pkcs8", der, { name: "Ed25519" }, false, ["sign"]); }
+  catch { return { config: "server misconfigured: QUOTE_PRIVATE_KEY is not a PKCS8 Ed25519 key" }; }
   const sig = await crypto.subtle.sign("Ed25519", key, bytes);
   return { scheme: "ed25519", hash: hex(sig), publicKey: env.QUOTE_PUBLIC_KEY || null };
 }
@@ -115,6 +118,7 @@ export async function onRequestPost({ request, env }) {
   };
   const payload = canonical(quote);
   const sig = await sign(env, payload);
+  if (sig.config) return json({ error: sig.config }, 500);
   return json({ quote, hash: sig.hash, signatureScheme: sig.scheme, publicKey: sig.publicKey, canonical: payload }, 200);
 }
 
