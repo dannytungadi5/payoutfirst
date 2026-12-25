@@ -222,12 +222,15 @@
         });
       };
       const u = (n) => S.nativeToScVal(BigInt(n), { type: "u64" });
-      const p = await one("payment_view", [u(id)]);
+      const [p, escrow] = await Promise.all([
+        one("payment_view", [u(id)]),
+        one("read_payment", [u(id)]),
+      ]);
       const status = String(p.status || "").toUpperCase();
       return { id: String(p.id), route: p.route || "—", status, deadline: String(p.expiry),
         dest: p.dest, destMuxedId: p.dest_muxed_id === null || p.dest_muxed_id === undefined ? null : String(p.dest_muxed_id),
         amount: String(p.net_amount), netAmount: String(p.net_amount), fee: String(p.fee),
-        expiry: String(p.expiry), legs: (p.legs || []).map((l) => ({ to: l.to, bps: l.bps })),
+        expiry: String(p.expiry), legs: (escrow.legs || []).map((leg) => ({ to: leg.to, bps: Number(leg.bps) })),
         quoteHash: bytesToHex(p.quote_hash) };
     };
 
@@ -316,6 +319,7 @@
       if (state.timer) clearInterval(state.timer);
       state.timer = setInterval(() => {
         if (!state.deadline) { $("[data-clock]").textContent = "—"; return; }
+        if (state.status !== "LOCKED") { $("[data-clock]").textContent = "—"; return; }
         const left = state.deadline - Math.floor(Date.now() / 1000);
         $("[data-clock]").textContent = left > 0 ? `${left}s left` : "expired";
         sync();
