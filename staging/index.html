@@ -17,6 +17,8 @@
   </a>
   <div class="topbar-right">
     <span class="badge">Stellar testnet</span>
+    <a class="toplink" href="./judge.html">Judge walkthrough</a>
+    <a class="toplink" href="./pilot.html">Pilot, pricing and proof</a>
     <a class="toplink" href="https://github.com/dannytungadi5/payoutfirst">Source</a>
   </div>
 </header>
@@ -26,14 +28,14 @@
     <p class="eyebrow">Live escrow · two parties · one payment</p>
     <h1>Two screens.<br /><span class="marker">One payment.</span></h1>
     <div class="intro-grid">
-      <p class="lede">The recipient chooses the route and sees the exact amount that lands. The sender locks it. One thread of value runs between them, and the escrow contract decides every step. <a href="./send.html">Run the same flow across two browsers.</a></p>
+      <p class="lede">When a payout crosses a border, the person receiving it usually finds out what actually lands only after the money has moved: the fee comes out of their side, the rate is set out of sight, and the split is decided for them. Here the recipient picks the route and sees the exact net before anything moves, the sender locks that quote, and the escrow contract pays only what the recipient agreed to. <a href="./send.html">Run the same flow across two browsers.</a></p>
       <ol class="steps" aria-label="How one payment runs">
         <li><span>01</span>The recipient picks the route and sees the net</li>
         <li><span>02</span>The sender locks it, and both sides sign</li>
         <li><span>03</span>The contract pays the recipient on claim</li>
       </ol>
       <dl class="intro-facts">
-        <div><dt>one way out</dt><dd>claim_to, nothing else</dd></div>
+        <div><dt>one settlement path</dt><dd>the recipient claims with claim_to; the sender can only reclaim after the deadline</dd></div>
         <div><dt>both sides sign</dt><dd>the lock</dd></div>
         <div><dt>split fixed</dt><dd>at lock time</dd></div>
       </dl>
@@ -71,9 +73,10 @@
         <dl class="rows">
           <div class="row"><dt>to the recipient</dt><dd data-pay-net>—</dd></div>
           <div class="row"><dt>route fee</dt><dd data-pay-fee>—</dd></div>
-          <div class="row"><dt>your fee cap</dt><dd data-fee-cap>0.02 PFT</dd></div>
+          <div class="row"><dt>your fee cap (this page only)</dt><dd data-fee-cap>0.02 PFT</dd></div>
           <div class="row"><dt>balance</dt><dd data-sender-balance>—</dd></div>
         </dl>
+        <p class="fine">The fee cap is the most this page will let one payment cost you in fees. It is a guard on this page, not a rule in the contract: the contract's own ceiling is 250 bps per channel.</p>
 
         <div class="actions">
           <button class="btn" type="button" data-action="start">Create two testnet wallets</button>
@@ -125,6 +128,7 @@
         <p class="idr" data-idr hidden></p>
 
         <p class="cap gap">How it lands</p>
+        <p class="fine">Picking a channel changes the fee the escrow contract charges. It does not move money to a bank, an e-wallet or a cash desk: the payout rail is simulated on testnet.</p>
         <div class="routes" data-routes>
           <button class="route" type="button" data-route="bank" aria-pressed="false">
             <span class="route-name">Bank transfer</span>
@@ -192,9 +196,10 @@
       <div><dt>payment</dt><dd data-tape-id>—</dd></div>
       <div><dt>status</dt><dd data-tape-status>—</dd></div>
       <div><dt>quote hash</dt><dd class="mono-wrap" data-tape-hash>—</dd></div>
-      <div><dt>legs</dt><dd data-tape-legs>—</dd></div>
+      <div><dt>legs (the payout split)</dt><dd data-tape-legs>—</dd></div>
       <div><dt>transactions</dt><dd class="tape-txs" data-tape-txs>—</dd></div>
     </dl>
+    <p class="fine">A leg is one share of the payout: one address taking all of it, or a split such as 60% and 40% to two different addresses.</p>
   </section>
 
   <section class="colophon">
@@ -205,6 +210,8 @@
     <div class="col-block">
       <p class="cap">More</p>
       <ul class="col-links">
+        <li><a href="./judge.html">Judge walkthrough</a></li>
+        <li><a href="./pilot.html">Pilot, pricing and proof</a></li>
         <li><a href="./send.html">Send from another browser</a></li>
         <li><a href="./receive.html">Receive in your own wallet</a></li>
         <li><a href="./track.html" data-footer-track>Track a payment</a></li>
