@@ -422,15 +422,16 @@ async function reconcile() {
     if (cutLedger !== null) {
       cut.textContent = `INCOMPLETE: the RPC returned a full page of ${limit} events and would not advance past ledger ${cutLedger}, so any events after that point in that ledger were not read. The payouts and totals below can be lower than reality. Raise the ledger window or read that ledger directly before trusting them.`;
     }
-    // what the scan can honestly say about coverage: the earliest event it found, and whether that
-    // sits at the very first ledger it read (in which case earlier events may exist before it)
+    // What the scan can honestly say about coverage. It is decided by where the scan starts against
+    // the floor it is meant to start from, never by where the first event happens to fall: a window
+    // that begins between two events would otherwise look like it had covered the whole contract.
     const firstEventLedger = events.length ? Math.min(...events.map((e) => Number(e.ledger) || 0)) : null;
-    const startedLate = firstEventLedger === null || firstEventLedger <= startLedger + 1;
-    const coverage = firstEventLedger === null
-      ? " · no contract events in this window"
-      : startedLate
-        ? ` · coverage may start late: the first event found is at ledger ${firstEventLedger}, the first ledger scanned`
-        : ` · full coverage: every event of this contract from its first at ledger ${firstEventLedger} (scan started at ${startLedger})`;
+    const fullCoverage = startLedger <= SCAN_FLOOR;
+    const coverage = fullCoverage
+      ? (firstEventLedger === null
+        ? " · no contract events in this window"
+        : ` · full coverage: every event of this contract from its first at ledger ${firstEventLedger}`)
+      : ` · coverage starts at ledger ${startLedger}: earlier events are not included, and the totals below cover only this window`;
     $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events)${coverage}`
       + (cutLedger === null ? "" : ` · INCOMPLETE: stopped inside ledger ${cutLedger}`)
       + ` · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
