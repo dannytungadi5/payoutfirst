@@ -298,7 +298,7 @@ async function balanceOf(publicKey) {
     const acct = await horizon().loadAccount(publicKey);
     const native = acct.balances.find((b) => b.asset_type === "native");
     const line = acct.balances.find((b) => b.asset_code === cfg.tokenCode && b.asset_issuer === cfg.tokenIssuer);
-    return { xlm: native ? Number(native.balance) : 0, pft: line ? units(line.balance) : 0, trustline: !!line };
+    return { xlm: native ? Number(native.balance) : 0, pft: line ? Number(line.balance) : 0, trustline: !!line };
   } catch (e) {
     return { xlm: 0, pft: 0, trustline: false, missing: true };
   }

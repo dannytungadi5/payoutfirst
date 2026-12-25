@@ -269,6 +269,7 @@ h1 .marker {
   overflow-wrap: anywhere;
 }
 .log a { color: var(--ink); }
+a.track { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ------------------------------------------------------------------ routes */
 

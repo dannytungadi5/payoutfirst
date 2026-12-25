@@ -140,7 +140,10 @@ export function createView(root) {
     const meta = $("[data-lock-meta]");
     meta.hidden = !state.payment;
     if (state.payment) {
-      set("[data-lock-id]", "#" + state.payment.id);
+      set("[data-lock-id]", "#" + state.payment.id + " · track it");
+      const link = $("[data-lock-link]");
+      link.hidden = false;
+      link.href = "./track.html?id=" + encodeURIComponent(state.payment.id);
       set("[data-lock-status]", state.payment.status || "—");
       set("[data-lock-clock]", state.clock === null ? "—" : state.clock > 0 ? state.clock + "s left" : "deadline passed");
     }
