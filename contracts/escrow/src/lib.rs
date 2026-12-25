@@ -70,6 +70,8 @@ pub enum Error {
     Overflow = 15,
     /// The payout channel is not one this contract knows, so it has no agreed fee.
     UnknownChannel = 16,
+    /// The legs carried by the settlement are not the legs that were agreed at lock time.
+    LegsMismatch = 17,
 }
 
 /// One payout path: where the money goes and what share of the locked amount it carries.
@@ -120,6 +122,8 @@ pub struct PaymentView {
     pub expiry: u64,
     pub dest: Address,
     pub dest_muxed_id: Option<u64>,
+    /// The payout split agreed at lock time. A receipt has to show it to prove the split.
+    pub legs: Vec<Leg>,
 }
 
 #[contracttype]
@@ -214,7 +218,12 @@ impl PayoutFirstEscrow {
         legs: Vec<Leg>,
         dest: MuxedAddress,
     ) -> u64 {
+        // Both sides sign before any money moves. The sender releases the funds; the recipient
+        // agrees, before anything is locked, to the amount, the legs, the destination and the
+        // deadline this payment will be settled against. A payment cannot be locked to an address
+        // the recipient never agreed to.
         sender.require_auth();
+        recipient.require_auth();
 
         if net_amount <= 0 {
             soroban_sdk::panic_with_error!(&env, Error::AmountNotPositive);
@@ -227,7 +236,11 @@ impl PayoutFirstEscrow {
         }
         let mut total_bps: u32 = 0;
         for leg in legs.iter() {
-            total_bps += leg.bps;
+            // Checked: a leg list cannot wrap the total around onto 10_000.
+            total_bps = match total_bps.checked_add(leg.bps) {
+                Some(sum) => sum,
+                None => soroban_sdk::panic_with_error!(&env, Error::Overflow),
+            };
         }
         if total_bps != BPS_DENOM {
             soroban_sdk::panic_with_error!(&env, Error::LegsDoNotSumTo10000);
@@ -284,100 +297,34 @@ impl PayoutFirstEscrow {
             .persistent()
             .extend_ttl(&key, extend_to, extend_to);
 
+        // The lock event carries the legs and the destination, so the split a payment will settle
+        // is on the ledger from the moment the money is locked, not only at settlement.
         env.events().publish(
             (symbol_short!("lock"), id),
-            (sender, recipient, token, net_amount, fee, route, deadline, quote_hash),
+            (
+                sender,
+                recipient,
+                token,
+                net_amount,
+                fee,
+                route,
+                deadline,
+                quote_hash,
+                dest.address(),
+                dest.id(),
+                legs,
+            ),
         );
         id
     }
 
-    /// Claim a payment. Only the recipient recorded at lock time, only before the deadline, and
-    /// only once. Each payout leg is paid out at the share agreed in the quote.
-    pub fn claim(env: Env, id: u64) {
-        let mut escrow: Escrow = Self::load(&env, id);
-        if escrow.claimed || escrow.reclaimed {
-            soroban_sdk::panic_with_error!(&env, Error::AlreadySettled);
-        }
-        if env.ledger().timestamp() >= escrow.deadline {
-            soroban_sdk::panic_with_error!(&env, Error::DeadlinePassed);
-        }
-        escrow.recipient.require_auth();
-
-        // Settled before any transfer, so a second call in the same ledger cannot pass the guard.
-        escrow.claimed = true;
-        escrow.settled_at = env.ledger().timestamp();
-        env.storage()
-            .persistent()
-            .set(&DataKey::Escrow(id), &escrow);
-
-        let client = token::Client::new(&env, &escrow.token);
-        let me = env.current_contract_address();
-        let legs = escrow.legs.clone();
-        let last = legs.len() - 1;
-        let payout = escrow.net_amount;
-        let mut distributed: i128 = 0;
-        for (index, leg) in legs.iter().enumerate() {
-            // Every leg but the last takes its bps share; the last takes the remainder so the
-            // payout is exact to the stroop and nothing is left behind.
-            let share: i128 = if index as u32 == last {
-                payout - distributed
-            } else {
-                payout * (leg.bps as i128) / (BPS_DENOM as i128)
-            };
-            distributed += share;
-            client.transfer(&me, &leg.to, &share);
-        }
-
-        // The platform fee is taken at claim time and only when there is a claim. Nothing is
-        // charged on a payment that is never claimed.
-        if escrow.fee > 0 {
-            client.transfer(&me, &Self::treasury(env.clone()), &escrow.fee);
-        }
-
-        env.events().publish(
-            (symbol_short!("claim"), id),
-            (escrow.recipient, payout, escrow.fee, escrow.settled_at),
-        );
-    }
-
-    /// Take the money back. Only the sender recorded at lock time, only from the deadline on, and
-    /// only if the payment was never claimed.
-    pub fn reclaim(env: Env, id: u64) {
-        let mut escrow: Escrow = Self::load(&env, id);
-        if escrow.claimed || escrow.reclaimed {
-            soroban_sdk::panic_with_error!(&env, Error::AlreadySettled);
-        }
-        if env.ledger().timestamp() < escrow.deadline {
-            soroban_sdk::panic_with_error!(&env, Error::DeadlineNotReached);
-        }
-        escrow.sender.require_auth();
-
-        escrow.reclaimed = true;
-        escrow.settled_at = env.ledger().timestamp();
-        env.storage()
-            .persistent()
-            .set(&DataKey::Escrow(id), &escrow);
-
-        let total = match escrow.net_amount.checked_add(escrow.fee) {
-            Some(total) => total,
-            None => soroban_sdk::panic_with_error!(&env, Error::Overflow),
-        };
-        token::Client::new(&env, &escrow.token).transfer(
-            &env.current_contract_address(),
-            &escrow.sender,
-            &total,
-        );
-
-        env.events().publish(
-            (symbol_short!("reclaim"), id),
-            (escrow.sender, escrow.net_amount, escrow.fee, escrow.settled_at),
-        );
-    }
-
-    /// Claim and pay straight to a muxed address: a contract address plus a u64 id, the `W...`
-    /// strkey added by CAP-84 in protocol 30. One payout account can then stand for many
-    /// payouts, one id each, and the asset contract's transfer event carries `to_muxed_id`, so
-    /// the money can be reconciled from the ledger alone.
+    /// Settle a payment. This is the only path money leaves the escrow by.
+    ///
+    /// Only the recipient recorded at lock time may call it, only before the deadline, and only
+    /// once. It checks the whole quote the recipient agreed to - the destination and its muxed id,
+    /// the quote hash, the net, the fee and the expiry - against what `lock` stored, and it pays
+    /// the payout legs at the shares agreed at lock time, the last leg taking the remainder so the
+    /// payout is exact to the stroop. The platform fee goes to the treasury after the legs.
     pub fn claim_to(
         env: Env,
         id: u64,
@@ -386,6 +333,7 @@ impl PayoutFirstEscrow {
         net: i128,
         fee: i128,
         expiry: u64,
+        legs: Vec<Leg>,
     ) {
         let mut escrow: Escrow = Self::load(&env, id);
         if escrow.claimed || escrow.reclaimed {
@@ -408,24 +356,94 @@ impl PayoutFirstEscrow {
         {
             soroban_sdk::panic_with_error!(&env, Error::QuoteMismatch);
         }
+        // The legs travel with the call so the recipient's account can apply its own allowlist to
+        // every one of them before it authorises the settlement. They must be the legs the
+        // recipient agreed to at lock time.
+        if legs != escrow.legs {
+            soroban_sdk::panic_with_error!(&env, Error::LegsMismatch);
+        }
 
+        // Settled before the first transfer, so a second call in the same ledger cannot pass the
+        // guard, and so the state a receipt reads is already final.
         escrow.claimed = true;
         escrow.settled_at = env.ledger().timestamp();
-        env.storage()
-            .persistent()
-            .set(&DataKey::Escrow(id), &escrow);
+        env.storage().persistent().set(&DataKey::Escrow(id), &escrow);
 
         let client = token::Client::new(&env, &escrow.token);
         let me = env.current_contract_address();
-        // The asset contract emits the transfer event with to_muxed_id for this call.
-        client.transfer(&me, &to, &escrow.amount);
+        let legs = escrow.legs.clone();
+        let last = legs.len() - 1;
+        let payout = escrow.net_amount;
+        let mut distributed: i128 = 0;
+        for (index, leg) in legs.iter().enumerate() {
+            // Every leg but the last takes its bps share; the last takes the remainder so the
+            // payout is exact to the stroop and nothing is left behind.
+            let share: i128 = if index as u32 == last {
+                payout - distributed
+            } else {
+                payout * (leg.bps as i128) / (BPS_DENOM as i128)
+            };
+            distributed += share;
+            if leg.to == escrow.dest {
+                // The destination leg keeps its muxed id, so the asset contract's transfer event
+                // carries to_muxed_id and the payout reconciles from the ledger alone.
+                client.transfer(&me, &to, &share);
+            } else {
+                client.transfer(&me, &leg.to, &share);
+            }
+        }
+
+        // The platform fee is taken at settlement and only when there is a settlement. Nothing is
+        // charged on a payment that is never claimed.
         if escrow.fee > 0 {
             client.transfer(&me, &Self::treasury(env.clone()), &escrow.fee);
         }
 
+        // The settlement event carries the destination, its muxed id and every leg, so a receipt
+        // and a reconciliation can prove the split from the ledger alone.
         env.events().publish(
             (symbol_short!("claimto"), id),
-            (to.address(), to.id(), escrow.amount),
+            (
+                escrow.recipient,
+                escrow.dest.clone(),
+                escrow.dest_muxed_id,
+                payout,
+                escrow.fee,
+                escrow.settled_at,
+                legs,
+            ),
+        );
+    }
+
+    /// Take the money back. Only the sender recorded at lock time, only from the deadline on, and
+    /// only if the payment was never claimed.
+    pub fn reclaim(env: Env, id: u64) {
+        let mut escrow: Escrow = Self::load(&env, id);
+        if escrow.claimed || escrow.reclaimed {
+            soroban_sdk::panic_with_error!(&env, Error::AlreadySettled);
+        }
+        if env.ledger().timestamp() < escrow.deadline {
+            soroban_sdk::panic_with_error!(&env, Error::DeadlineNotReached);
+        }
+        escrow.sender.require_auth();
+
+        escrow.reclaimed = true;
+        escrow.settled_at = env.ledger().timestamp();
+        env.storage().persistent().set(&DataKey::Escrow(id), &escrow);
+
+        let total = match escrow.net_amount.checked_add(escrow.fee) {
+            Some(total) => total,
+            None => soroban_sdk::panic_with_error!(&env, Error::Overflow),
+        };
+        token::Client::new(&env, &escrow.token).transfer(
+            &env.current_contract_address(),
+            &escrow.sender,
+            &total,
+        );
+
+        env.events().publish(
+            (symbol_short!("reclaim"), id),
+            (escrow.sender, escrow.net_amount, escrow.fee, escrow.settled_at),
         );
     }
 
@@ -460,6 +478,7 @@ impl PayoutFirstEscrow {
             expiry: escrow.deadline,
             dest: escrow.dest,
             dest_muxed_id: escrow.dest_muxed_id,
+            legs: escrow.legs,
         }
     }
 
