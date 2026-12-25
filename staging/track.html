@@ -167,24 +167,27 @@ async function look(id) {
     showAnswer(`Payment ${id} reads as ${status} on the escrow.`, "That is the contract's own status string, reported as it is.", true);
   }
 
+  // on a reclaimed payment nothing was paid to the recipient: the escrow returned the net and the
+  // fee to the sender, so the labels have to say that instead of reusing the paid-out wording
+  const back = status === "RECLAIMED";
   const rows = [
     kv("payment id", String(id)),
     kv("status", status, "mono"),
-    kv("net to the recipient", net + " PFT"),
-    kv("fee paid by the sender", fee + " PFT"),
+    kv(back ? "net returned to the sender" : "net to the recipient", net + " PFT"),
+    kv(back ? "fee returned with it" : "fee paid by the sender", fee + " PFT"),
     kv("route", String(view.route || "—")),
-    kv(status === "LOCKED" || status === "EXPIRED" ? "would pay to" : "paid to", short(dest) + ` <span class="mono" style="color:var(--muted)">(${dest.slice(0, 6)}…${dest.slice(-4)})</span>`),
+    kv(status === "LOCKED" || status === "EXPIRED" ? "would pay to" : back ? "was meant to pay" : "paid to", short(dest) + ` <span class="mono" style="color:var(--muted)">(${dest.slice(0, 6)}…${dest.slice(-4)})</span>`),
     kv("locked", lockEv ? when(new Date(lockEv.ledgerClosedAt || Date.now()).getTime() / 1000) + ` · ledger ${lockEv.ledger}` : "—"),
     kv("deadline", when(record.deadline)),
-    kv("settled", settledAt ? when(settledAt) : "not settled"),
-    kv("legs", (view.legs || []).map((l) => `${Number(l.bps) / 100}% → ${short(String(l.to))}`).join(", ") || "—"),
+    kv(back ? "returned to the sender" : "settled", settledAt ? when(settledAt) : back ? "not returned" : "not settled"),
+    kv(back ? "legs, never paid" : "legs", (view.legs || []).map((l) => `${Number(l.bps) / 100}% → ${short(String(l.to))}`).join(", ") || "—"),
   ];
   $("card").innerHTML = rows.join("");
   $("card").className = "card";
 
   const links = [];
   if (lockEv) links.push(`<a href="${txLink(lockEv.txHash)}" target="_blank" rel="noreferrer">lock transaction ${String(lockEv.txHash).slice(0, 10)}…</a>`);
-  if (settleEv) links.push(`<a href="${txLink(settleEv.txHash)}" target="_blank" rel="noreferrer">settlement transaction ${String(settleEv.txHash).slice(0, 10)}…</a>`);
+  if (settleEv) links.push(`<a href="${txLink(settleEv.txHash)}" target="_blank" rel="noreferrer">${back ? "reclaim transaction" : "settlement transaction"} ${String(settleEv.txHash).slice(0, 10)}…</a>`);
   links.push(`<a href="/receipt.html">check a receipt for this payment</a>`);
   $("links").innerHTML = links.join("");
   $("links").className = "links";
