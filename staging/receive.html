@@ -362,7 +362,26 @@ function renderPayment(p) {
     say($("claim-log"), "the deadline has passed, so this payment can no longer be claimed", "bad");
   } else {
     say($("claim-log"), "payment #" + p.id + " is held by the escrow until the deadline. Claiming is signed by this browser's wallet.", "good");
+    // while the money is still in the escrow it can still move without this page doing anything:
+    // the sender can reclaim it the moment the deadline passes, so the card keeps reading the
+    // contract instead of offering a Claim button for a payment that is already gone
+    watchStatus();
   }
+}
+
+let statusPoll = null;
+function watchStatus() {
+  if (statusPoll) return;
+  statusPoll = setInterval(async () => {
+    if (!state.payment) { clearInterval(statusPoll); statusPoll = null; return; }
+    try {
+      const p = await PF.readPayment(state.payment.id);
+      if (p.status !== state.payment.status) {
+        renderPayment(p);
+        if (p.status !== "LOCKED") { clearInterval(statusPoll); statusPoll = null; }
+      }
+    } catch (e) { /* the next tick tries again */ }
+  }, 8000);
 }
 
 async function readClaimById(id) {
