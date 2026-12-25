@@ -1391,3 +1391,49 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after { transition: none
   .lf-grid { grid-template-columns: 1fr 1fr; gap: 14px 16px; }
 }
 @media (max-width: 520px) { .lf-grid { grid-template-columns: 1fr; } }
+
+/* the two sticky bars must cover what scrolls under them, with no gap on a phone */
+.topbar { background: var(--ink); backdrop-filter: none; }
+.tabbar-wrap { background: var(--ink); backdrop-filter: none; }
+@media (max-width: 900px) { .tabbar-wrap { top: 58px; } }
+
+/* the recorded run: a label where the live flow has a button, and a number that
+   can never outgrow the card it sits in */
+.recorded #agreeBtn {
+  width: 100%; height: auto; min-height: 44px; padding: 12px 14px;
+  background: transparent; border: 1px solid var(--dim); color: #a0a0aa;
+  font-size: 11px; letter-spacing: 0.18em; opacity: 1; cursor: default; pointer-events: none;
+}
+.recorded #agreeFine { display: none; }
+.rec-note-2 { margin: 10px 0 0; font-size: 13px; line-height: 1.6; color: #a0a0aa; max-width: 640px; }
+@media (max-width: 640px) {
+  .recorded .net-amount { font-size: clamp(30px, 11.6vw, 56px) !important; line-height: 1 !important; }
+  .recorded .net-dec { margin-left: 0.08em; }
+  .recorded .net-meta { margin-top: 10px; }
+  .recorded .terminal { height: auto; }
+}
+/* the recorded run's button keeps its box but reads as a stamp, whatever the app writes into it */
+.recorded #agreeBtn { font-size: 0; line-height: 0; }
+.recorded #agreeBtn::after {
+  content: "Recorded run · agreed before the deadline";
+  display: block; font-size: 11px; line-height: 1.4; letter-spacing: 0.18em; text-transform: uppercase; color: #a0a0aa;
+}
+@media (max-width: 900px) {
+  .tabbar-wrap::before, .tabbar-wrap::after {
+    content: ""; position: absolute; top: 1px; bottom: 1px; width: 22px; pointer-events: none; z-index: 2;
+  }
+  .tabbar-wrap::before { left: 0; background: linear-gradient(to right, var(--ink), rgba(11, 11, 12, 0)); }
+  .tabbar-wrap::after { right: 0; background: linear-gradient(to left, var(--ink), rgba(11, 11, 12, 0)); }
+}
+@media (max-width: 520px) {
+  .tab { padding: 15px 13px 13px; font-size: 10.5px; letter-spacing: 0.12em; }
+}
+
+/* on a narrow phone the five tabs fit without scrolling, so nothing is cut */
+.tab-s { display: none; }
+@media (max-width: 520px) {
+  .tab { padding: 15px 9px 13px; font-size: 10px; letter-spacing: 0.08em; }
+  .tab .tab-l { display: none; }
+  .tab .tab-s { display: inline; }
+  .tab .tab-i { font-size: 9px; }
+}

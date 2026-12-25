@@ -19,6 +19,14 @@
 
   function panelOf(id) { return document.getElementById(id); }
 
+  /* start the tab strip on a whole tab instead of mid-word */
+  function alignStrip(tab) {
+    if (!tab || !bar || bar.scrollWidth <= bar.clientWidth) return;
+    var br = bar.getBoundingClientRect();
+    var ar = tab.getBoundingClientRect();
+    if (ar.left < br.left || ar.right > br.right) bar.scrollLeft += (ar.left - br.left) - 12;
+  }
+
   function activate(id, moveFocus, updateHash) {
     if (IDS.indexOf(id) < 0) return false;
     tabs.forEach(function (t) {
@@ -47,12 +55,14 @@
     /* a panel that was hidden has no width while hidden, so anything that
        sizes itself to its box has to be measured again once it is shown */
     window.dispatchEvent(new Event("resize"));
-    var activeTab = tabs[IDS.indexOf(id)];
-    if (activeTab && bar.scrollWidth > bar.clientWidth) {
-      var br = bar.getBoundingClientRect();
-      var ar = activeTab.getBoundingClientRect();
-      bar.scrollLeft += (ar.left - br.left) - (br.width - ar.width) / 2;
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        window.dispatchEvent(new Event("resize"));
+        alignStrip(tabs[IDS.indexOf(id)]);
+      });
     }
+    var activeTab = tabs[IDS.indexOf(id)];
+    alignStrip(activeTab);
     return true;
   }
 
