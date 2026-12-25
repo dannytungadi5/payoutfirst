@@ -118,8 +118,22 @@
     var wrap = document.getElementById("cmpWrap");
     var box = document.getElementById("channels");
     if (!wrap || !box) return;
-    var rateEl = document.getElementById("netRate");
-    var rate = rateEl ? rateEl.textContent.replace(/[^0-9.,]/g, "") : "";
+    /* the rate each route actually uses: its net divided by the amount left
+       after that route's own channel fee, taken from the engine's own numbers */
+    var amount = 0;
+    var usdcEl = document.getElementById("netUsdc");
+    if (usdcEl) {
+      var am = usdcEl.textContent.match(/([\d.,]+)\s*USDC\s*after fee\s*([\d.,]+)/i);
+      if (am) amount = parseFloat(am[1].replace(/,/g, "")) + parseFloat(am[2].replace(/,/g, ""));
+    }
+    function rateFor(netText, fee) {
+      if (!amount || !fee || !/IDR/.test(netText)) return "\u2014";
+      var net = parseFloat(netText.replace(/,/g, "").replace(/[^\d.]/g, ""));
+      if (!isFinite(net)) return "\u2014";
+      var r = net / (amount - fee);
+      if (!isFinite(r) || r <= 0) return "\u2014";
+      return r.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
     var rows = Array.prototype.slice.call(box.querySelectorAll(".terminal")).map(function (t) {
       var name = t.querySelector(".t-name").textContent.trim();
       var net = t.querySelector(".t-net").textContent.trim();
@@ -127,8 +141,10 @@
       var feeM = sub.match(/fee\s*([\d.,]+)/);
       var time = sub.split("\u00b7")[0].trim();
       if (/^fee/i.test(time)) time = "\u2014";
+      var feeNum = feeM ? parseFloat(feeM[1].replace(/,/g, "")) : 0;
       return {
-        name: name, net: net, fee: feeM ? feeM[1] : "\u2014", time: time,
+        name: name, net: net, fee: feeM ? feeM[1] : "\u2014",
+        rate: rateFor(net, feeNum), time: time,
         blocked: t.dataset.blocked === "true",
         sel: t.getAttribute("aria-checked") === "true"
       };
@@ -142,7 +158,7 @@
       html += '<tr' + (r.sel ? ' class="on"' : "") + '><th scope="row">' + r.name + '</th>'
         + '<td class="num" data-k="Net ">' + r.net + '</td>'
         + '<td data-k="Fee ">' + r.fee + '</td>'
-        + '<td data-k="Rate ">' + rate + '</td>'
+        + '<td data-k="Rate ">' + r.rate + '</td>'
         + '<td data-k="Time ">' + r.time + '</td>'
         + '<td data-k="Status ">' + status + '</td></tr>';
     });
@@ -274,5 +290,47 @@
       }
     }
   }
+
+  /* ---------------- keep the channel and the split across a reload -------- */
+  (function rememberChoice() {
+    var KEY = "pf-replay-choice";
+    var channels = document.getElementById("channels");
+    var toggle = document.getElementById("splitToggle");
+    var range = document.getElementById("splitRange");
+    if (!channels || !toggle || !range) return;
+    function save() {
+      var sel = channels.querySelector('[aria-checked="true"]');
+      try {
+        localStorage.setItem(KEY, JSON.stringify({
+          channel: sel ? sel.getAttribute("data-id") : "",
+          splitOn: !!toggle.checked,
+          split: Number(range.value)
+        }));
+      } catch (e) {}
+    }
+    function restore() {
+      var saved = null;
+      try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+      if (!saved) return;
+      if (saved.splitOn && !toggle.checked) {
+        toggle.checked = true;
+        toggle.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      if (typeof saved.split === "number" && saved.split !== Number(range.value)) {
+        range.value = String(saved.split);
+        range.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (saved.channel) {
+        var btn = channels.querySelector('[data-id="' + saved.channel + '"]');
+        if (btn && btn.getAttribute("aria-checked") !== "true") btn.click();
+      }
+    }
+    channels.addEventListener("click", save);
+    toggle.addEventListener("change", save);
+    range.addEventListener("input", save);
+    /* app.js builds the channel buttons on DOMContentLoaded, so wait for load */
+    if (document.readyState === "complete") restore();
+    else window.addEventListener("load", restore);
+  })();
 
   window.payoutFlow = { update: updateFlow };
