@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>PayoutFirst — pilot design and pricing</title>
+<meta name="description" content="One corridor, one channel partner type, who pays each cost, the price per channel recomputed from the escrow contract, and a proof panel from a real testnet payment." />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="stylesheet" href="./app.css" />
+<style>
+  .doc { max-width: 900px; margin: 0 auto; padding: 32px 24px 72px; }
+  .doc h1 { font-size: clamp(28px, 4.4vw, 42px); line-height: 1.06; margin: 8px 0 12px; }
+  .doc h2 { font-size: 20px; margin: 34px 0 8px; }
+  .doc h3 { font-size: 15px; margin: 20px 0 6px; letter-spacing: .02em; }
+  .doc p, .doc li { line-height: 1.65; }
+  .doc .lede { max-width: 66ch; }
+  .doc .fine { color: var(--muted); font-size: 13px; }
+  .doc table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 14px; }
+  .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  .doc th { font: 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .doc td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .doc .box { border: 1px solid var(--grid); border-radius: 12px; padding: 16px 18px; margin: 18px 0; }
+  .doc .box.acid { border-color: rgba(150,200,0,.45); }
+  .doc code, .doc .mono { font: 13px/1.5 ui-monospace, monospace; word-break: break-all; }
+  .doc ul { padding-left: 20px; }
+  .doc .tag { font: 10px/1.6 ui-monospace, monospace; letter-spacing: .08em; padding: 1px 7px; border: 1px solid var(--grid); border-radius: 999px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="PayoutFirst"><span class="brand-name">PayoutFirst</span></a>
+  <div class="topbar-right">
+    <span class="badge">Stellar testnet</span>
+    <a class="toplink" href="https://github.com/dannytungadi5/payoutfirst">Source</a>
+  </div>
+</header>
+
+<main class="doc">
+  <p class="eyebrow">Pilot design, pricing, and proof</p>
+  <h1>One corridor, one partner type,<br />and a price you can recompute.</h1>
+  <p class="lede">This page is the market-fit artifact: a pilot design for a single corridor, the price per payout channel taken from the escrow contract itself, a worked US$200 case, and a proof panel built from payments that already settled on Stellar testnet. Everything below is either measured on chain or labelled as an assumption with its basis. There are no users, volumes or partners claimed here.</p>
+
+  <div class="box">
+    <p><strong>Verification note.</strong> At a second party's request, their Instinct tested PayoutFirst's two-party flow on Stellar testnet.</p>
+    <p class="fine">That is a note about a test, not a customer reference: it does not say the party is a user of PayoutFirst, and it does not claim they ran the test themselves.</p>
+  </div>
+
+  <h2>1. The pilot</h2>
+  <table>
+    <tr><th>Decision</th><th>Choice</th><th>Basis</th></tr>
+    <tr><td>Corridor</td><td>United States → Indonesia, one-way payouts to a recipient wallet</td><td>Chosen for the worked case in section 3; not a claim that it is the best corridor</td></tr>
+    <tr><td>Payer</td><td>A small business paying a contractor, or a platform paying its sellers</td><td>Repeat payouts to known recipients, where a wrong amount is a support ticket</td></tr>
+    <tr><td>Channel partner type</td><td>An e-wallet or bank payout aggregator that already holds the recipient's account details</td><td>PayoutFirst does not hold bank or wallet credentials; the partner does</td></tr>
+    <tr><td>What runs on chain</td><td>Quote hash, both signatures, the lock, the claim or reclaim, and the receipt</td><td>Live in the frozen build; see section 4</td></tr>
+    <tr><td>What does not</td><td>The actual bank or e-wallet credit</td><td>The channels are fee schedules in the contract, not integrations. <span class="tag">simulated</span></td></tr>
+  </table>
+
+  <h2>2. Who pays what</h2>
+  <table>
+    <tr><th>Cost component</th><th>Paid by</th><th>Where it is set</th></tr>
+    <tr><td>Payout channel fee</td><td>Sender, on top of the net</td><td>Escrow contract, per channel bps; <code>fee_for</code> and <code>total_for</code></td></tr>
+    <tr><td>Stellar network fee</td><td>Sender for the lock, recipient for the claim</td><td>Stellar itself; testnet fees are fractions of a cent and are not part of the pricing below</td></tr>
+    <tr><td>FX conversion</td><td>Whoever converts, outside this build</td><td>Not implemented. PayoutFirst does not quote an exchange rate</td></tr>
+    <tr><td>Partner payout cost</td><td>Partner, recovered inside the channel fee</td><td>Assumption: the bps per channel is where a partner's cost would be recovered</td></tr>
+    <tr><td>Recipient</td><td>Nothing</td><td>The recipient receives the full net; the fee never comes out of their amount</td></tr>
+  </table>
+  <p class="fine">Bank and e-wallet channels are simulated fee schedules. No real payout rail is connected, and nothing here is a quote for a real transfer.</p>
+
+  <h2>3. Price per channel, recomputed from the contract</h2>
+  <p>The escrow contract charges the sender a fee in basis points of the net, per channel. These are the contract's own numbers, read from <code>channel_bps</code>, and the fee column is what <code>fee_for(200)</code> returns. Testnet token units are used as the unit of account; the US$ mapping below is a convention for this worked case, not an exchange rate.</p>
+  <table>
+    <tr><th>Channel</th><th>Contract bps</th><th>Rate</th><th>Fee on 200</th><th>Sender pays</th><th>Recipient receives</th></tr>
+    <tr><td>Bank transfer <span class="tag">simulated</span></td><td class="num">125</td><td class="num">1.25%</td><td class="num">2.50</td><td class="num">202.50</td><td class="num">200.00</td></tr>
+    <tr><td>E-wallet <span class="tag">simulated</span></td><td class="num">90</td><td class="num">0.90%</td><td class="num">1.80</td><td class="num">201.80</td><td class="num">200.00</td></tr>
+    <tr><td>Cash pickup <span class="tag">simulated</span></td><td class="num">225</td><td class="num">2.25%</td><td class="num">4.50</td><td class="num">204.50</td><td class="num">200.00</td></tr>
+    <tr><td>Keep as PFT <span class="tag">simulated</span></td><td class="num">25</td><td class="num">0.25%</td><td class="num">0.50</td><td class="num">200.50</td><td class="num">200.00</td></tr>
+  </table>
+  <p class="fine">Recompute it yourself: <code>fee_for(2000000000, "bank")</code> returns 25000000 in the token's smallest unit, which is 2.50 at seven decimals. The treasury can change a channel rate, but only with the treasury's authorisation and never above 250 bps.</p>
+
+  <h2>4. Proof panel: what a third party can check without a wallet</h2>
+  <p>Two payments settled on testnet in the frozen build. Everything in this table can be read from the public ledger and the escrow contract by anyone with a browser; nothing here needs a wallet or our site.</p>
+  <table>
+    <tr><th>Payment</th><th>Outcome</th><th>Lock transaction</th><th>Settlement transaction</th></tr>
+    <tr>
+      <td>#59</td>
+      <td>CLAIMED</td>
+      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/b86d83901f49858a1ff2872c8fac004802381df3502eb135d472dad7d19693eb">b86d8390…693eb</a> ledger 6437680</td>
+      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/7b7c8827053d4405860e0b59fed13d5ac7b64cf5b56255faaeb6a46def82f591">7b7c8827…2f591</a> ledger 6437686</td>
+    </tr>
+    <tr>
+      <td>#60</td>
+      <td>RECLAIMED after the deadline</td>
+      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/76ffbf19fdf4b152b36c1970208de2c9399ab281c2047034d7feb270b04af236">76ffbf19…4af236</a> ledger 6437846</td>
+      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/239995ba596dd02e5a275b10de7f1a476479bf6785fb0b87ae76b902a7e25522">239995ba…7e25522</a> ledger 6437870</td>
+    </tr>
+  </table>
+  <h3>From public data alone</h3>
+  <ul>
+    <li>The lock transaction's arguments carry the sender, the recipient, the token contract, the net, the channel, the quote hash, the deadline, every payout leg and the destination.</li>
+    <li>The settlement transaction calls <code>claim_to</code> or <code>reclaim</code> on the same escrow with the same payment id, and the contract's <code>payment_view</code> reports CLAIMED or RECLAIMED.</li>
+    <li>The two transactions have different ledgers, so the order is fixed by the ledger, not by our page.</li>
+    <li>Payment #60's reclaim is the sender's own call after the deadline passed; the money went back to the sender, not to the recipient.</li>
+  </ul>
+  <h3>Only the UI shows</h3>
+  <ul>
+    <li>What the recipient was shown before signing, and that the sender's page compared the signed fee with the contract's fee at that moment. The refusal happens in the browser; the chain only shows that no lock followed.</li>
+    <li>The plain-language wording of a refusal, and the receipt page's verdict line.</li>
+  </ul>
+  <p class="fine">The receipt is not a signature by PayoutFirst. It is a set of values that the check page re-reads from the contract and the two transactions, and it says so on its face.</p>
+
+  <h2>5. The worked case: US$200 from a US client to an Indonesian freelancer</h2>
+  <p>The scenario: a US client pays an Indonesian freelancer US$200. Two things are being bought here, and they are separate: the cost of moving the money, and the rate at which it is converted.</p>
+  <table>
+    <tr><th>Question</th><th>Today, on the corridor</th><th>In this build</th></tr>
+    <tr>
+      <td>When does the recipient learn the exact net?</td>
+      <td>After the transfer is initiated, when the provider shows the amount to be received; the World Bank measures the corridor's average total cost for a US$200 transfer at 5.71%, made up of fees plus an exchange-rate margin it reports separately</td>
+      <td>Before the sender locks anything: the recipient picks the channel and sees the net, the fee and the sender's total, and signs those numbers</td>
+    </tr>
+    <tr><td>Who picks the route?</td><td>The sender, or the provider on the sender's behalf</td><td>The recipient</td></tr>
+    <tr><td>What does the sender hold if it settles?</td><td>A provider receipt with a fee and an implied rate</td><td>A lock and a settlement transaction on a public ledger, plus a receipt that re-checks itself against both</td></tr>
+    <tr><td>What does the sender hold if it expires?</td><td>Whatever the provider's support process produces</td><td>The reclaim transaction, and the contract's record showing the payment was never settled</td></tr>
+    <tr><td>What does the recipient hold?</td><td>A credit on their bank or wallet statement</td><td>The signed terms they agreed to, and the settlement transaction that paid them</td></tr>
+  </table>
+  <p class="fine">Corridor figure: World Bank, Remittance Prices Worldwide, corridor United States → Indonesia, data collected 13–20 August 2025, total average cost 5.71% for a US$200 transfer, with fee and exchange-rate margin reported separately (<a href="https://remittanceprices.worldbank.org/corridor/United-States/Indonesia">remittanceprices.worldbank.org/corridor/United-States/Indonesia</a>, read 25 December 2026). That figure is market context for what the corridor costs today. It is not a saving PayoutFirst delivers, and this build does no FX conversion at all, so the exchange-rate margin is outside what it can address.</p>
+
+  <h2>6. What would have to be true for this to be real</h2>
+  <ul>
+    <li><strong>A payout partner in the corridor.</strong> An e-wallet or bank aggregator that will credit recipients against a settlement it can verify on chain, under contract, with its own compliance checks. <span class="tag">target, not committed</span></li>
+    <li><strong>A licence or a partner who holds one.</strong> Sending money for others is regulated; the pilot would run on the partner's authorisation, not ours.</li>
+    <li><strong>An FX quote the recipient can see before signing.</strong> Today the contract prices the channel fee only. Conversion is out of scope, and the corridor's exchange-rate margin is the larger half of its cost.</li>
+    <li><strong>Recipients who value knowing the net in advance more than they value a familiar app.</strong> That is an assumption. The honest test is whether a partner will pay for it, and no partner has been asked.</li>
+    <li><strong>An external audit of the escrow and the policy account.</strong> Neither has one, and that is the largest gap between this build and a live rail.</li>
+    <li><strong>Volume on a real corridor.</strong> Every number on this page is a price or a testnet transaction. None of it is a measurement of demand.</li>
+  </ul>
+
+  <p class="fine">Pages: <a href="./judge.html">the judge path</a> · <a href="./receipt.html">check a receipt</a> · <a href="./track.html">track a payment</a> · <a href="https://github.com/dannytungadi5/payoutfirst">source</a></p>
+</main>
+</body>
+</html>
