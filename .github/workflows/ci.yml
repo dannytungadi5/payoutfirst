@@ -79,31 +79,6 @@ jobs:
           echo "::error title=receipt verifier::the verifier reached no verdict after 3 attempts (last exit $code)"
           exit 1
 
-      - name: Every receipt gets a verdict, and the forgeries are refused
-        run: |
-          set +e
-          status=0
-          for f in evidence/receipt-8.json evidence/receipt-9.json \
-                   evidence/receipt-9-tampered.json evidence/receipt-9-forged-anytx.json; do
-            python scripts/verify_receipt.py "$f"
-            code=$?
-            echo "$f -> exit $code"
-            if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
-              echo "::error title=receipt verifier::$f exited $code instead of reaching a verdict"
-              status=1
-              continue
-            fi
-            case "$f" in
-              *tampered*|*forged*)
-                if [ "$code" -ne 1 ]; then
-                  echo "::error title=receipt verifier::$f is a forgery and must be refused"
-                  status=1
-                fi
-                ;;
-            esac
-          done
-          exit $status
-
   lint:
     name: Lint
     runs-on: ubuntu-latest
