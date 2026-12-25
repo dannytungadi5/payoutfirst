@@ -4,12 +4,12 @@ PayoutFirst is an escrow payout rail on Stellar. The recipient picks the payout 
 
 **Testnet only.** The amounts below are test tokens issued on testnet. Nothing here is real money, and there is no anchor integration.
 
-- [Live testnet demo](https://payoutfirst-staging.pages.dev/)
+- [Live testnet demo](https://feat-settlement-v2.payoutfirst-staging.pages.dev/)
 - [Landing page](https://landing.payoutfirst.pages.dev/)
 - [Source repository](https://github.com/dannytungadi5/payoutfirst)
 - [MIT License](LICENSE)
 
-The hosted demo pages may run an older build than the contracts described below. The transactions in this file are the source of truth for what the contract does.
+The live demo above serves the settlement v2 build in this repository's `staging/` folder, the same build the transactions in this file were made with. The transactions are the source of truth for what the contract does.
 
 ## What the contract enforces
 
@@ -180,3 +180,11 @@ python3 scripts/verify_receipt.py evidence/receipt-9-forged-anytx.json
 Expected output: `VALID: signature, escrow record and settlement transaction all agree` for the first, `INVALID: signature does not verify against the signer recorded in account contract ...` for the second.
 
 The testnet regression scripts (`scripts/escrow_cases.py`, `escrow_demo_round.py`, `p3_run.py`, `p3_account.py`, `relayer_claim.py`, `make_receipt.py`) do not run from a clean clone. They read `keys/state-*.json`, which holds funded testnet secret keys and is not in the repository, so `python3 scripts/escrow_cases.py` stops immediately with `FileNotFoundError: keys/state-escrow.json`. Re-running them means funding new testnet accounts, writing that state file and issuing a fresh test token first. It is a setup job, not a single command. The transactions and receipts they produced are the ones recorded above.
+
+## Security: what is covered, what is open, what is not claimed
+
+**Covered by design.** Funds only move through the escrow contract, and every settlement is bound to the quote that was locked: `claim_to` refuses a destination, net, fee, expiry or leg set that differs from the record, so a settlement cannot be redirected after the fact. The recipient account is a contract account whose `__check_auth` verifies a WebAuthn P-256 assertion and then applies its payout policy to the same call, so the allowlist and the period limit are enforced by the account, not by the page. Receipts are checked against the chain, never against themselves: the signer is read from the account contract, the payment from `payment_view`, and the settlement transaction from the ledger, and a receipt that cannot be proven reads INVALID.
+
+**Open, and stated rather than hidden.** The paid-quote endpoint keeps used transactions in Workers KV, which has no compare-and-set, so two requests carrying the same payment at the same instant can both pass the replay check; sequential reuse is refused. The demo's session wallet holds its secret in the browser's localStorage, which is what makes it a demo wallet and not a custody product. The reconciliation page reads a public RPC endpoint and says on the page when it could not finish a ledger.
+
+**Not claimed.** There has been no external security audit and no fuzzing of these contracts. The testing in this repository is unit tests plus recorded testnet transactions. Nothing here is a promise of safety for real funds, and no real funds are involved: the asset is a self-issued test token on testnet.
