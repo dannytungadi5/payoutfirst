@@ -231,7 +231,13 @@
     };
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const units = (stroops) => (Number(stroops) / 1e7).toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
-    const stroopsOf = (n) => Math.round(Number(n) * 1e7);
+    // seven decimals is the finest this asset carries: anything smaller is cut, never rounded up
+    // into a stroop the reader did not type
+    const stroopsOf = (n) => {
+      const v = Number(n);
+      if (!isFinite(v) || v <= 0) return 0;
+      return Math.floor(Number((v * 1e7).toFixed(4)));
+    };
     const short = (a) => (a ? String(a).slice(0, 6) + "…" + String(a).slice(-4) : "—");
     const txLink = (hash) => "https://stellar.expert/explorer/testnet/tx/" + hash;
 
@@ -307,6 +313,8 @@
     async function loadTreasury() {
       if (treasuryAddr) { set("[data-treasury]", treasuryAddr); return treasuryAddr; }
       try {
+        // the first contract read needs the SDK: on a clean load this runs before anything else
+        await ensureSdk();
         treasuryAddr = String(await callRead("treasury", [], READ_SOURCE));
         set("[data-treasury]", treasuryAddr);
       } catch (e) {
@@ -361,13 +369,19 @@
           + " IDR/USD · the rate you typed, used because the live feed is unavailable or too old";
         return;
       }
-      if (!state.rate) { el.textContent = "rate: unavailable — type a rate below, or the lock stays disabled"; return; }
+      if (!state.rate) { el.textContent = "rate: unusable — type a rate below, or the lock stays disabled"; return; }
       const age = Date.now() - state.rate.fetchedAt;
-      const stale = state.stale ? ` · STALE, last good ${fmtClock(state.rate.fetchedAt)}` : "";
-      const old = age > cfg.rateMaxAgeMs ? " · too old, lock disabled" : "";
+      if (state.stale || age > cfg.rateMaxAgeMs) {
+        // the same state the IDR line reports: there is no usable rate, only a last good number
+        el.textContent = "rate: unusable — the live feed is stale or too old; last good "
+          + state.rate.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          + " IDR/USD at " + fmtClock(state.rate.fetchedAt)
+          + " · type a rate below to lock";
+        return;
+      }
       el.textContent = `rate: ${state.rate.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} IDR/USD`
         + ` · source open.er-api.com · fetched ${fmtClock(state.rate.fetchedAt)}`
-        + ` · provider updated ${fmtClock(state.rate.providerUpdatedAt)}${stale}${old}`;
+        + ` · provider updated ${fmtClock(state.rate.providerUpdatedAt)}`;
     }
 
     async function fetchRate() {
@@ -439,12 +453,14 @@
       const f = formState();
       const dest = f.dest || null;
       const legs = legsFor(f.split, dest || "the session wallet");
-      set("[data-legsq]", legs.map(([to, bps]) => `${bps / 100}% → ${dest ? short(to) : "the session wallet"}`).join(" · "));
+      // only an address the page will actually pay is drawn as a destination; a typo shows as —
+      const destOk = !!f.dest && /^G[A-Z2-7]{55}$/.test(f.dest);
+      set("[data-legsq]", legs.map(([to, bps]) => `${bps / 100}% → ${destOk ? short(to) : f.dest ? "—" : "the session wallet"}`).join(" · "));
       const info = rateInfo();
       const rate = info ? info.value : null;
       set("[data-idr]", rate && f.amount > 0
         ? (f.amount * rate).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " IDR"
-        : f.amount > 0 ? "no rate yet" : "—");
+        : f.amount > 0 ? "no usable rate yet — type a rate below" : "—");
       if (!state.wallet) {
         set("[data-feebps]", "create a session wallet and the contract answers the fee");
         set("[data-totalq]", "—");
