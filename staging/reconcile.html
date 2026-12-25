@@ -356,6 +356,8 @@ function render(events, escrow, treasury) {
 }
 
 async function reconcile() {
+  // one scan at a time: a second click while the RPC is answering would run two scans at once
+  $("run").disabled = true;
   const escrow = $("escrow").value.trim() || DEFAULTS.escrow;
   const token = $("token").value.trim() || DEFAULTS.token;
   const back = Number($("window").value || 3000);
@@ -403,6 +405,8 @@ async function reconcile() {
       (treasury ? ` · fee paid to ${treasury}` : " · the treasury address could not be read, so the fee line is left out");
   } catch (e) {
     $("log").textContent = "ERROR " + e.message;
+  } finally {
+    $("run").disabled = false;
   }
 }
 
