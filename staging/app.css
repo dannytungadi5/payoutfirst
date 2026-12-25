@@ -294,6 +294,7 @@ a.track { color: var(--ink); text-decoration: underline; text-underline-offset: 
 .route-note { grid-area: note; font-size: 9.5px; color: var(--muted); letter-spacing: .02em; }
 .route[aria-pressed="true"] { background: var(--acid); box-shadow: 2px 2px 0 var(--ink); }
 .route[aria-pressed="true"] .route-fee { color: var(--ink); }
+.route[aria-pressed="true"] .route-note { color: var(--ink); opacity: .82; }
 .route[data-blocked="true"] { border-style: dashed; border-color: var(--coral); background: #fff1ec; }
 .route[data-blocked="true"] .route-name,
 .route[data-blocked="true"] .route-fee { color: var(--coral); }
