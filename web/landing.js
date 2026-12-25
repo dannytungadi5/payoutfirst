@@ -1,34 +1,152 @@
-/* Landing motion: three moves, each one carrying a meaning. */
+/* Landing: tabs, plus three moves that each carry a meaning. */
 (function () {
+  /* one place to change when the end-to-end flow is live */
+  var TRY_URL = "https://landing.payoutfirst.pages.dev/";
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  /* 1. hero entrance: the number lands, then the quote card arrives */
   if (reduce) document.documentElement.classList.add("no-anim");
   requestAnimationFrame(function () { document.body.classList.add("ready"); });
 
-  /* 2. the three gap numbers count up once, when the block is on screen */
-  var values = Array.prototype.slice.call(document.querySelectorAll(".num-v"));
-  function settle(el) {
-    el.textContent = Number(el.getAttribute("data-to")).toFixed(Number(el.getAttribute("data-dec")));
+  /* every try button and the QR point at the same URL */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-try]"), function (a) { a.setAttribute("href", TRY_URL); });
+  var qr = document.querySelector(".qr-block");
+  if (qr && qr.getAttribute("data-url") !== TRY_URL) { qr.hidden = true; console.warn("QR hidden: it encodes a different URL than TRY_URL"); }
+
+  /* ---------------------------------------------------------------- tabs */
+  var bar = document.querySelector(".tabbar");
+  var tabs = bar ? Array.prototype.slice.call(bar.querySelectorAll('[role="tab"]')) : [];
+  var wrap = document.querySelector(".tabbar-wrap");
+  var IDS = tabs.map(function (t) { return t.getAttribute("aria-controls"); });
+
+  function panelOf(id) { return document.getElementById(id); }
+
+  function activate(id, moveFocus, updateHash) {
+    if (IDS.indexOf(id) < 0) return false;
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("aria-controls") === id;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.setAttribute("tabindex", on ? "0" : "-1");
+      var p = panelOf(t.getAttribute("aria-controls"));
+      if (!p) return;
+      if (on) {
+        p.hidden = false;
+        if (!reduce) {
+          p.classList.remove("is-entering");
+          void p.offsetWidth;
+          p.classList.add("is-entering");
+        }
+      } else {
+        p.hidden = true;
+        p.classList.remove("is-entering");
+      }
+    });
+    if (moveFocus) {
+      var active = tabs[IDS.indexOf(id)];
+      if (active) active.focus();
+    }
+    if (updateHash !== false && history.replaceState) history.replaceState(null, "", "#" + id);
+    var activeTab = tabs[IDS.indexOf(id)];
+    if (activeTab && activeTab.scrollIntoView && bar.scrollWidth > bar.clientWidth) {
+      activeTab.scrollIntoView({ block: "nearest", inline: "center" });
+    }
+    return true;
   }
+
+  if (tabs.length) {
+    tabs.forEach(function (t, i) {
+      t.addEventListener("click", function (e) {
+        e.preventDefault();
+        activate(t.getAttribute("aria-controls"), false);
+        if (wrap && window.scrollY > wrap.offsetTop - 80) {
+          window.scrollTo({ top: Math.max(0, wrap.offsetTop - 72), behavior: reduce ? "auto" : "smooth" });
+        }
+      });
+      t.addEventListener("keydown", function (e) {
+        var k = e.key, next = null;
+        if (k === "ArrowRight" || k === "ArrowDown") next = (i + 1) % tabs.length;
+        else if (k === "ArrowLeft" || k === "ArrowUp") next = (i - 1 + tabs.length) % tabs.length;
+        else if (k === "Home") next = 0;
+        else if (k === "End") next = tabs.length - 1;
+        else if (k === " " || k === "Spacebar" || k === "Enter") { e.preventDefault(); activate(t.getAttribute("aria-controls"), true); return; }
+        if (next === null) return;
+        e.preventDefault();
+        activate(tabs[next].getAttribute("aria-controls"), true);
+      });
+    });
+
+    var initial = (location.hash || "").replace("#", "");
+    activate(IDS.indexOf(initial) >= 0 ? initial : IDS[0], false, false);
+    window.addEventListener("hashchange", function () {
+      var id = (location.hash || "").replace("#", "");
+      if (IDS.indexOf(id) >= 0) activate(id, false, false);
+    });
+  }
+
+
+  /* ------------------- the four routes, compared from the live demo state */
+  function buildCompare() {
+    var wrap = document.getElementById("cmpWrap");
+    var box = document.getElementById("channels");
+    if (!wrap || !box) return;
+    var rateEl = document.getElementById("netRate");
+    var rate = rateEl ? rateEl.textContent.replace(/[^0-9.,]/g, "") : "";
+    var rows = Array.prototype.slice.call(box.querySelectorAll(".terminal")).map(function (t) {
+      var name = t.querySelector(".t-name").textContent.trim();
+      var net = t.querySelector(".t-net").textContent.trim();
+      var sub = t.querySelector(".t-sub").textContent.trim();
+      var feeM = sub.match(/fee\s*([\d.,]+)/);
+      var time = sub.split("\u00b7")[0].trim();
+      if (/^fee/i.test(time)) time = "\u2014";
+      return {
+        name: name, net: net, fee: feeM ? feeM[1] : "\u2014", time: time,
+        blocked: t.dataset.blocked === "true",
+        sel: t.getAttribute("aria-checked") === "true"
+      };
+    });
+    var caps = Array.prototype.slice.call(document.querySelectorAll(".limit")).map(function (l) {
+      return l.textContent.replace(/\s+/g, " ").trim();
+    });
+    var html = '<table class="cmp"><thead><tr><th scope="col">Route</th><th scope="col">Net you receive</th><th scope="col">Fee</th><th scope="col">Rate</th><th scope="col">Time</th><th scope="col">Cap and floor</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var status = r.blocked ? '<span class="cmp-no">Over fee cap</span>' : (r.sel ? '<span class="cmp-ok">Selected</span>' : '<span class="cmp-yes">Available</span>');
+      html += '<tr' + (r.sel ? ' class="on"' : "") + '><th scope="row">' + r.name + '</th>'
+        + '<td class="num" data-k="Net ">' + r.net + '</td>'
+        + '<td data-k="Fee ">' + r.fee + '</td>'
+        + '<td data-k="Rate ">' + rate + '</td>'
+        + '<td data-k="Time ">' + r.time + '</td>'
+        + '<td data-k="Status ">' + status + '</td></tr>';
+    });
+    html += "</tbody></table>";
+    if (caps.length) html += '<ul class="cmp-foot">' + caps.map(function (c) { return "<li>" + c + "</li>"; }).join("") + "</ul>";
+    wrap.innerHTML = html;
+  }
+  buildCompare();
+  setTimeout(buildCompare, 60);
+  var chan = document.getElementById("channels");
+  if (chan && "MutationObserver" in window) {
+    new MutationObserver(buildCompare).observe(chan, { attributes: true, subtree: true, attributeFilter: ["aria-checked", "data-blocked"], childList: true });
+  }
+
+  /* ------------------------------------------- numbers count up once, on view */
+  var values = Array.prototype.slice.call(document.querySelectorAll(".num-v"));
   function run(el) {
     var to = Number(el.getAttribute("data-to"));
     var dec = Number(el.getAttribute("data-dec"));
-    var start = null;
-    var dur = 900;
+    var start = null, dur = 900;
     function frame(t) {
       if (document.hidden) { el.dataset.started = ""; return; }
       if (start === null) start = t;
       var p = Math.min(1, (t - start) / dur);
-      var eased = 1 - Math.pow(1 - p, 3);
-      el.textContent = (to * eased).toFixed(dec);
+      el.textContent = (to * (1 - Math.pow(1 - p, 3))).toFixed(dec);
       if (p < 1) requestAnimationFrame(frame); else el.textContent = to.toFixed(dec);
     }
     requestAnimationFrame(frame);
   }
   if (values.length) {
-    if (reduce) { values.forEach(settle); }
-    else if ("IntersectionObserver" in window) {
+    if (reduce) {
+      values.forEach(function (el) {
+        el.textContent = Number(el.getAttribute("data-to")).toFixed(Number(el.getAttribute("data-dec")));
+      });
+    } else {
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (e) {
           if (e.isIntersecting && !e.target.dataset.done) {
@@ -42,7 +160,7 @@
     }
   }
 
-  /* 3. the flow diagram in "how it works": runs only while it is on screen */
+  /* -------------------------------- the flow diagram, only while it is on screen */
   var stage = document.getElementById("howStage");
   var cap = document.getElementById("howCap");
   var steps = document.getElementById("howSteps");
@@ -54,9 +172,7 @@
     "Recipient picks the route: bank transfer",
     "3,183,798.75 IDR lands in the bank account"
   ];
-  var phase = 0;
-  var timer = null;
-  var running = false;
+  var phase = 0, timer = null, running = false;
 
   function show(i) {
     phase = i;
@@ -70,7 +186,7 @@
     if (timer) { clearInterval(timer); timer = null; }
   }
   function start() {
-    if (running || reduce) return;
+    if (running || reduce || stage.closest("[hidden]")) return;
     running = true;
     show(0);
     timer = setInterval(function () { show((phase + 1) % 3); }, 3800);
@@ -78,13 +194,11 @@
 
   if (reduce) { show(2); return; }
   show(0);
-  if ("IntersectionObserver" in window) {
-    new IntersectionObserver(function (entries) {
-      for (var i = 0; i < entries.length; i++) {
-        if (entries[i].isIntersecting) start(); else stop();
-      }
-    }, { threshold: 0.25 }).observe(stage);
-  } else { start(); }
+  new IntersectionObserver(function (entries) {
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].isIntersecting) start(); else stop();
+    }
+  }, { threshold: 0.25 }).observe(stage);
 
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { stop(); return; }

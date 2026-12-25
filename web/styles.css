@@ -1225,3 +1225,128 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after { transition: none
   .ts-list b { font-size: 13px; }
   .foot { font-size: 12px; }
 }
+
+/* ------------------------------------------------------------------- tabs */
+
+.tabbar-wrap {
+  position: sticky; top: 72px; z-index: 15;
+  background: rgba(11, 11, 12, 0.94); backdrop-filter: blur(10px);
+  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+}
+.tabbar { display: flex; padding: 0 56px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tabbar::-webkit-scrollbar { display: none; }
+.tab {
+  display: inline-flex; align-items: center; gap: 9px; flex: none;
+  padding: 17px 18px 15px; border: 0; border-bottom: 2px solid transparent;
+  color: var(--label); text-decoration: none;
+  font-family: var(--mono); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.tab:hover { color: var(--paper); }
+.tab:focus-visible { outline: 2px solid var(--acid); outline-offset: -3px; }
+.tab[aria-selected="true"] { color: var(--paper); border-bottom-color: var(--acid); }
+.tab-i { font-size: 11px; color: #6f6f79; }
+.tab[aria-selected="true"] .tab-i { color: var(--acid); }
+
+.panel { padding: 38px 56px 52px; }
+.panel[hidden] { display: none; }
+.panel.is-entering { animation: panelIn 200ms ease both; }
+@keyframes panelIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.panel .hero { padding: 6px 0 0; border-top: 0; }
+.panel .rules { padding: 40px 0 0; }
+.panel .payments { padding: 30px 0 0; }
+.panel .proof-cta { border-top: 0; padding: 0; }
+.panel-actions { margin: 22px 0 0; }
+
+.how-below { display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 34px; margin-top: 30px; align-items: start; }
+.sub-k { margin: 0 0 14px; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--label); }
+.feat-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.how-below .test-grid { grid-template-columns: 1fr; }
+.how-below .test-side { padding: 18px; }
+.how-below .test-slot { padding: 18px; }
+
+@media (max-width: 900px) {
+  .tabbar-wrap { top: 58px; }
+  .tabbar { padding: 0 8px; }
+  .tab { padding: 14px 12px 12px; font-size: 11px; letter-spacing: 0.12em; gap: 6px; }
+  .tab-i { font-size: 10px; }
+  .panel { padding: 26px 18px 34px; }
+  .panel .hero { padding: 4px 0 0; }
+  .panel .rules { padding: 26px 0 0; }
+  .panel .payments { padding: 22px 0 0; }
+  .how-below { grid-template-columns: 1fr; gap: 22px; margin-top: 22px; }
+  .feat-grid.two { grid-template-columns: 1fr; }
+  .panel-actions .btn-solid { width: 100%; }
+}
+
+/* ------------------------------------------------------------------ try CTA */
+
+.qr-block { display: flex; align-items: center; gap: 16px; margin: 22px 0 34px; }
+.qr-code { width: 136px; height: 136px; background: var(--paper); padding: 9px; flex: none; }
+.qr-code svg { display: block; width: 100%; height: 100%; }
+.qr-label { margin: 0; max-width: 190px; font-size: 14px; line-height: 1.5; color: var(--label); }
+.ts-cta { margin: 18px 0 0; }
+
+@media (max-width: 900px) {
+  .qr-block { display: none; }
+  .ts-cta .btn-solid { width: 100%; }
+}
+
+/* ----------------------------------------------------------------- footer */
+
+.foot { border-top: 2px solid var(--dim); padding: 26px 56px 40px; }
+.foot-links { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.foot-links a {
+  font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--body);
+  text-decoration: none; border-bottom: 1px solid rgba(216, 216, 222, 0.45); padding-bottom: 2px;
+}
+.foot-links a:hover { color: var(--acid); border-bottom-color: var(--acid); }
+.foot-note { margin: 16px 0 0; font-size: 13px; line-height: 1.6; color: var(--label); }
+
+@media (max-width: 900px) {
+  .foot { padding: 22px 18px 32px; }
+  .foot-links { flex-direction: column; gap: 12px; }
+  .foot-links a { font-size: 15px; align-self: flex-start; }
+  .foot-note { font-size: 13px; }
+}
+
+/* ------------------------------------------------- hero additions + compare */
+
+.hero-problem { margin: 18px 0 0; max-width: 620px; font-size: 18px; line-height: 1.5; color: var(--paper); }
+.hero-solution { margin: 10px 0 0; max-width: 620px; font-size: 16px; line-height: 1.6; color: var(--body); }
+.hero-disc { margin: 14px 0 0; font-size: 13px; line-height: 1.5; color: var(--label); }
+
+.compare { margin: 34px 0 0; }
+.cmp { width: 100%; border-collapse: collapse; }
+.cmp th, .cmp td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--grid); font-size: 15px; font-weight: 400; }
+.cmp thead th { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--label); border-bottom: 1px solid var(--dim); }
+.cmp tbody th { color: var(--paper); font-size: 15px; letter-spacing: 0.02em; }
+.cmp td { color: var(--body); }
+.cmp td.num { color: var(--paper); font-variant-numeric: tabular-nums; }
+.cmp tr.on th, .cmp tr.on td { background: rgba(204, 255, 0, 0.06); }
+.cmp-ok { color: var(--acid); }
+.cmp-no { color: var(--coral); }
+.cmp-yes { color: var(--label); }
+.cmp-foot { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.cmp-foot li { font-size: 13px; color: var(--label); }
+
+.panel-split { margin-top: 34px; border-top: 2px solid var(--dim); padding-top: 30px; }
+.sec-kick-sub { color: var(--label); }
+
+.faq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--grid); }
+.faq { background: var(--ink); padding: 18px 20px; }
+.faq summary { cursor: pointer; font-size: 17px; line-height: 1.4; color: var(--paper); }
+.faq summary::marker { color: var(--acid); }
+.faq p { margin: 10px 0 0; font-size: 16px; line-height: 1.6; color: var(--body); }
+
+@media (max-width: 900px) {
+  .hero-problem { font-size: 17px; }
+  .cmp { display: block; overflow-x: auto; }
+  .cmp thead { display: none; }
+  .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; }
+  .cmp tr { border-bottom: 1px solid var(--grid); padding: 8px 0; }
+  .cmp th, .cmp td { border: 0; padding: 4px 0; font-size: 15px; }
+  .cmp td::before { content: attr(data-k); }
+  .faq-grid { grid-template-columns: 1fr; }
+}
