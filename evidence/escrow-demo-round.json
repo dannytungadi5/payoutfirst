@@ -1,0 +1,106 @@
+{
+  "contract_id": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
+  "network": "testnet",
+  "cases": [
+    {
+      "case": "claim",
+      "step": "lock 200.00 on the e-wallet channel",
+      "expected": "accepted, 201.80 leaves the sender",
+      "caller": "sender",
+      "function": "lock",
+      "actual": "accepted",
+      "tx_hash": "b5e890255e5a4316097baec31ab34bbfaf6de7246536bdbf2942a4652ecaef46",
+      "ledger": 6429215,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/b5e890255e5a4316097baec31ab34bbfaf6de7246536bdbf2942a4652ecaef46",
+      "returned": 6
+    },
+    {
+      "case": "claim",
+      "step": "recipient claims: 200.00 to the payout destination, 1.80 to the treasury",
+      "expected": "accepted",
+      "caller": "r1",
+      "function": "claim_to",
+      "actual": "accepted",
+      "tx_hash": "b4bb8bb4fd45b5a5c7ce21310dac657653852a85c94ed3c25a42b2ee000fc3db",
+      "ledger": 6429216,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/b4bb8bb4fd45b5a5c7ce21310dac657653852a85c94ed3c25a42b2ee000fc3db",
+      "returned": null,
+      "balances": {
+        "before": {
+          "sender": "822.6375000",
+          "recipient": "414.8750000",
+          "treasury": "5.9900000"
+        },
+        "after_lock": {
+          "sender": "620.8375000",
+          "recipient": "414.8750000",
+          "treasury": "6.0200000"
+        },
+        "after_claim": {
+          "sender": "620.8375000",
+          "recipient": "614.8750000",
+          "treasury": "7.8200000"
+        }
+      }
+    },
+    {
+      "case": "reclaim",
+      "step": "lock 20.00 with a short deadline",
+      "expected": "accepted, 20.05 leaves the sender",
+      "caller": "sender",
+      "function": "lock",
+      "actual": "accepted",
+      "tx_hash": "dc99b1f31a8404cf8faf55b95eda0b7cddc241f1db571dca85e8cdf4baa4711d",
+      "ledger": 6429217,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/dc99b1f31a8404cf8faf55b95eda0b7cddc241f1db571dca85e8cdf4baa4711d",
+      "returned": 7
+    },
+    {
+      "case": "reclaim",
+      "step": "sender reclaims after the deadline",
+      "expected": "accepted, 20.05 comes back",
+      "caller": "sender",
+      "function": "reclaim",
+      "actual": "accepted",
+      "tx_hash": "4b66c128f6bf4db60e24ec634323bf6e079579591ff42f8fcea94afcf5e2d79e",
+      "ledger": 6429221,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4b66c128f6bf4db60e24ec634323bf6e079579591ff42f8fcea94afcf5e2d79e",
+      "returned": null,
+      "balances": {
+        "before": {
+          "sender": "600.7875000",
+          "treasury": "7.8200000"
+        },
+        "after": {
+          "sender": "620.8375000",
+          "treasury": "7.8200000",
+          "recipient": "614.8750000"
+        }
+      }
+    },
+    {
+      "case": "wrong-caller",
+      "step": "an account that is not the recipient authorises the claim",
+      "expected": "the transaction lands on the ledger and fails",
+      "actual": "GetTransactionStatus.FAILED",
+      "tx_hash": "9dc8558ddd14474c4d5f07b6c322f34bfd28089c4c4482af733aefa0f3ebd9bf",
+      "result_xdr": "AAAAAAAANYX/////AAAAAQAAAAAAAAAY/////gAAAAA=",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/9dc8558ddd14474c4d5f07b6c322f34bfd28089c4c4482af733aefa0f3ebd9bf",
+      "note": "submitted with the impostor's authorisation; the contract asks the recipient to authorise, so the host rejects it"
+    }
+  ],
+  "asset": "USDC:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
+  "asset_contract": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3",
+  "accounts": {
+    "sender": "GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN",
+    "recipient_authorising": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
+    "payout_destination": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+    "treasury": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR"
+  },
+  "recorded_at": "2026-12-25T03:36:06Z",
+  "wrong_caller_decoded": {
+    "transaction": "TransactionResultCode.txFAILED",
+    "operation": "OperationResultCode.opINNER",
+    "invoke_host_function_result": "InvokeHostFunctionResultCode.INVOKE_HOST_FUNCTION_TRAPPED"
+  }
+}
