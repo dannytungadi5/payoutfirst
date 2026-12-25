@@ -1,0 +1,59 @@
+{
+  "kind": "payoutfirst.cost-model.v1",
+  "network": "testnet",
+  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "token": "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+  "token_code": "PFT",
+  "read_at_utc": "2026-12-25T16:44:25.196Z",
+  "read_at_ledger": 6438680,
+  "worked_case_net": 2000000000,
+  "worked_case_net_display": 200,
+  "source": "channel_bps, fee_for and total_for on the escrow contract, called read-only from the same client the pages use",
+  "channels": [
+    {
+      "channel": "bank",
+      "label": "Bank transfer",
+      "bps": 125,
+      "rate_percent": 1.25,
+      "fee_smallest": 25000000,
+      "fee": 2.5,
+      "total_smallest": 2025000000,
+      "total": 202.5,
+      "net": 200
+    },
+    {
+      "channel": "ewallet",
+      "label": "E-wallet",
+      "bps": 90,
+      "rate_percent": 0.9,
+      "fee_smallest": 18000000,
+      "fee": 1.8,
+      "total_smallest": 2018000000,
+      "total": 201.8,
+      "net": 200
+    },
+    {
+      "channel": "cash",
+      "label": "Cash pickup",
+      "bps": 225,
+      "rate_percent": 2.25,
+      "fee_smallest": 45000000,
+      "fee": 4.5,
+      "total_smallest": 2045000000,
+      "total": 204.5,
+      "net": 200
+    },
+    {
+      "channel": "usdc",
+      "label": "Keep as PFT",
+      "bps": 25,
+      "rate_percent": 0.25,
+      "fee_smallest": 5000000,
+      "fee": 0.5,
+      "total_smallest": 2005000000,
+      "total": 200.5,
+      "net": 200
+    }
+  ],
+  "how_to_recompute": "fee_for(2000000000, \"bank\") returns 25000000 in the token's smallest unit, which is 2.50 at seven decimals"
+}
