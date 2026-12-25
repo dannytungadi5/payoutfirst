@@ -863,7 +863,10 @@ main > section[id] { scroll-margin-top: 88px; }
 }
 .btn-line:hover { border-color: var(--acid); color: var(--acid); }
 
-.hero-aside { border: 1px solid var(--grid); background: #0d0d0f; padding: 18px 18px 16px; margin-top: 4px; display: flex; flex-direction: column; align-self: stretch; }
+.ha-stamp { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 14px 0 0; padding: 10px 0 0; border-top: 1px solid var(--rule); }
+.ha-stamp li { font-size: 7.5px; letter-spacing: 0.16em; text-transform: uppercase; color: #5e5e66; }
+
+.hero-aside { border: 1px solid var(--grid); background: #0d0d0f; padding: 18px 18px 16px; margin-top: 4px; display: flex; flex-direction: column; align-self: start; }
 .ha-k { margin: 0 0 12px; font-size: 8px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--acid); }
 .ha-list { list-style: none; margin: 0; padding: 0; }
 .ha-list li {
@@ -875,7 +878,7 @@ main > section[id] { scroll-margin-top: 88px; }
 .ha-list i { font-style: normal; font-size: 8px; letter-spacing: 0.14em; color: #5e5e66; }
 .ha-list .blk .ha-n { color: rgba(255, 91, 58, 0.85); }
 .ha-list .blk b { color: #7c4b41; text-decoration: line-through; }
-.ha-note { margin: 12px 0 0; margin-top: auto; padding-top: 12px; font-size: 8.5px; line-height: 1.7; color: #5e5e66; }
+.ha-note { margin: 12px 0 0; font-size: 8.5px; line-height: 1.7; color: #5e5e66; }
 
 .land-sec { padding: 64px 56px; border-bottom: 1px solid var(--rule); }
 .sec-kick { margin: 0 0 14px; font-size: 9.5px; letter-spacing: 0.26em; text-transform: uppercase; color: var(--acid); }
