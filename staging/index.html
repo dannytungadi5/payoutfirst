@@ -5,151 +5,204 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>PayoutFirst staging — escrow contract</title>
 <style>
-  :root { --bg:#0d0d0d; --ink:#c6f432; --dim:#8a9a5b; --line:#243018; --card:#12160e; }
-  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:#eaeaea;font:15px/1.5 system-ui,sans-serif;padding:20px}
-  h1{font-size:22px;margin:0 0 4px;color:var(--ink)} p.sub{margin:0 0 18px;color:var(--dim);font-size:13px}
-  section{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px;background:var(--card)}
-  h2{font-size:14px;margin:0 0 10px;color:var(--ink);letter-spacing:.04em;text-transform:uppercase}
+  :root{--bg:#0d0d0d;--ink:#c6f432;--dim:#93a86a;--line:#26331a;--card:#12160e;--bad:#ff7a59}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eaeaea;font:15px/1.5 system-ui,sans-serif;padding:18px}
+  h1{font-size:20px;margin:0 0 6px;color:var(--ink)}
+  .disc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--dim);margin:0 0 16px}
+  section{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--card)}
+  h2{font-size:13px;margin:0 0 10px;color:var(--ink);letter-spacing:.06em;text-transform:uppercase}
   label{display:block;font-size:12px;color:var(--dim);margin:8px 0 3px}
   input,select{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0a0c08;color:#fff;font:inherit}
-  button{margin-top:10px;padding:11px 14px;border-radius:9px;border:0;background:var(--ink);color:#0d0d0d;font-weight:700;font:inherit;font-weight:700;cursor:pointer}
+  button{margin-top:10px;padding:11px 14px;border-radius:9px;border:0;background:var(--ink);color:#0d0d0d;font:inherit;font-weight:700;cursor:pointer}
   button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  button[disabled]{opacity:.35;cursor:not-allowed}
   pre{white-space:pre-wrap;word-break:break-all;font-size:12px;color:#cfcfcf;background:#0a0c08;border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0 0}
-  .kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0;border-bottom:1px dashed #1b2413}
+  .kv{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:4px 0;border-bottom:1px dashed #1b2413}
   .kv span:first-child{color:var(--dim)}
+  .kv span:last-child{text-align:right;word-break:break-all}
   a{color:var(--ink)}
-  .badge{display:inline-block;padding:2px 8px;border-radius:99px;background:#1b2413;color:var(--ink);font-size:11px}
+  .clock{font-variant-numeric:tabular-nums;color:var(--ink)}
+  .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#1b2413;color:var(--ink)}
+  .warn{color:var(--bad);font-size:12px}
 </style>
 </head>
 <body>
 <h1>PayoutFirst — staging</h1>
-<p class="sub">Escrow contract on Stellar testnet. Test XLM only, no real money. Every action prints a real transaction hash.</p>
+<p class="disc">
+  <strong>Testnet demo.</strong> Every payment here is test XLM on Stellar testnet. Rates, fees and the bank or
+  e-wallet payout are simulated. No real money moves, no account is credited anywhere, and nothing here is a
+  claim about an anchor or a licence.
+</p>
 
 <section>
-  <h2>1. Judge wallet</h2>
-  <div id="walletBox"><div class="kv"><span>wallet</span><span id="wallet">not created</span></div></div>
+  <h2>1. Wallet</h2>
+  <div class="kv"><span>session wallet</span><span id="wallet">none</span></div>
   <button id="start">Try it</button>
   <pre id="walletLog">idle</pre>
 </section>
 
 <section>
-  <h2>2. Sender locks a payment</h2>
+  <h2>2. Sender: choose a route, then lock</h2>
   <label>Amount (XLM)</label><input id="amount" value="1" />
-  <label>Route</label>
-  <select id="route"><option value="bank">bank transfer</option><option value="ewallet">e-wallet</option><option value="cash">cash pickup</option></select>
-  <label>Deadline (seconds from now)</label><input id="deadline" value="120" />
+  <label>Route the recipient wants</label>
+  <select id="route">
+    <option value="bank">bank transfer</option>
+    <option value="ewallet">e-wallet</option>
+    <option value="cash">cash pickup (blocked by the fee cap)</option>
+  </select>
+  <p class="warn" id="routeWarn" hidden>Cash pickup costs more than the sender's fee cap, so it cannot be locked.</p>
+  <label>Split into two legs (recipient's choice)</label>
+  <select id="split">
+    <option value="off">no split, one leg</option>
+    <option value="60">60% cash pickup / 40% e-wallet</option>
+    <option value="50">50 / 50</option>
+  </select>
+  <label>Deadline (seconds from now)</label><input id="deadline" value="90" />
   <button id="lock">Lock</button>
   <pre id="lockLog">idle</pre>
 </section>
 
 <section>
-  <h2>3. Recipient claims</h2>
+  <h2>3. Payment</h2>
   <div class="kv"><span>payment id</span><span id="pid">—</span></div>
-  <div class="kv"><span>status from contract</span><span id="status">—</span></div>
+  <div class="kv"><span>route locked in the contract</span><span id="proute">—</span></div>
+  <div class="kv"><span>legs locked in the contract</span><span id="plegs">—</span></div>
+  <div class="kv"><span>status from the contract</span><span id="pstatus">—</span></div>
   <div class="kv"><span>quote hash</span><span id="qhash">—</span></div>
-  <div class="kv"><span>deadline</span><span id="dl">—</span></div>
-  <button id="claim">Claim</button>
-  <button id="reclaim" class="ghost">Reclaim (sender, after deadline)</button>
+  <div class="kv"><span>time left</span><span class="clock" id="clock">—</span></div>
+  <button id="claim" disabled>Claim</button>
+  <button id="reclaim" class="ghost" disabled>Reclaim (sender, after the deadline)</button>
+  <button id="reset" class="ghost">Start over</button>
   <pre id="claimLog">idle</pre>
 </section>
 
 <section>
-  <h2>Recipient link</h2>
-  <div class="kv"><span>open this on another device</span><span id="linkBox">—</span></div>
+  <h2>Recorded runs <span class="tag">RECORDED, not live</span></h2>
+  <p class="disc" style="margin:8px 0 0">
+    These are fixed transactions from earlier runs. They are evidence, not state: the buttons above never read them.
+  </p>
+  <pre>e-wallet route   lock 25041db135537d73435a46a0bcba41f11927f7a5d7202952d401e409a7b5bd0d  claim d52211e6b6f5278b945d43270925ce095a6f8ac952f195738fda71d4f6c5855e
+split 60/40      lock a89103b4650c4079a85dfeab344b0f005e241fdcde5fd179ec651d1d82870b11  claim c529caf9e3972215d2871df9bc6b97de4d0ff5c20533c2b85851dbac3ec8088f</pre>
 </section>
 
 <script src="sdk.js"></script>
 <script type="module">
 import * as pf from "./plumbing.js";
-
 const $ = (id) => document.getElementById(id);
-const log = (el, line) => { el.textContent += "\n" + line; };
-let wallet = null;
-let paymentId = null;
+const say = (el, line) => { el.textContent += "\n" + line; };
 const QUOTE_HASH = "a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e";
+const BLOCKED = new Set(["cash"]);
 
+let wallet = null, paymentId = null, deadlineUnix = null, status = null, ticker = null;
 pf.setEscrowAdapter(pf.contractAdapter());
 
+function resetAll() {
+  wallet = null; paymentId = null; deadlineUnix = null; status = null;
+  if (ticker) { clearInterval(ticker); ticker = null; }
+  localStorage.removeItem("payoutfirst.wallet");
+  localStorage.removeItem("payoutfirst.dripped");
+  $("wallet").textContent = "none"; $("walletLog").textContent = "idle";
+  $("lockLog").textContent = "idle"; $("claimLog").textContent = "idle";
+  $("pid").textContent = "—"; $("proute").textContent = "—"; $("plegs").textContent = "—";
+  $("pstatus").textContent = "—"; $("qhash").textContent = "—"; $("clock").textContent = "—";
+  $("route").value = "bank"; $("split").value = "off"; $("amount").value = "1"; $("deadline").value = "90";
+  $("routeWarn").hidden = false ? false : true;
+  syncControls();
+}
+
+function routeBlocked() { return BLOCKED.has($("route").value); }
+
+function syncControls() {
+  const blocked = routeBlocked();
+  $("routeWarn").hidden = !blocked;
+  $("lock").disabled = blocked;
+  const live = status === "LOCKED" && deadlineUnix;
+  const now = Math.floor(Date.now() / 1000);
+  const beforeDeadline = live && now < deadlineUnix;
+  const afterDeadline = live && now >= deadlineUnix;
+  $("claim").disabled = !beforeDeadline;
+  $("reclaim").disabled = !afterDeadline;
+}
+
+function startClock() {
+  if (ticker) clearInterval(ticker);
+  ticker = setInterval(() => {
+    if (!deadlineUnix) { $("clock").textContent = "—"; return; }
+    const left = deadlineUnix - Math.floor(Date.now() / 1000);
+    $("clock").textContent = left > 0 ? `${left}s left` : "expired";
+    syncControls();
+  }, 1000);
+}
+
+async function refresh() {
+  if (!wallet || paymentId === null) return;
+  const p = await pf.escrow.read({ publicKey: wallet.publicKey, id: Number(paymentId) });
+  status = p.status; deadlineUnix = Number(p.deadline);
+  $("pid").textContent = p.id;
+  $("proute").textContent = p.route;
+  $("plegs").textContent = p.legs.map((l) => `${l.bps / 100}% → ${l.to.slice(0, 6)}…`).join(", ");
+  $("pstatus").textContent = p.status;
+  $("qhash").textContent = p.quoteHash.slice(0, 16) + "…";
+  startClock(); syncControls();
+}
+
+$("route").addEventListener("change", syncControls);
+
 $("start").addEventListener("click", async () => {
-  $("walletLog").textContent = "working";
   try {
     wallet = pf.createWallet();
     $("wallet").textContent = wallet.publicKey.slice(0, 8) + "…" + wallet.publicKey.slice(-4);
-    log($("walletLog"), "wallet " + wallet.publicKey);
-    const drip = await pf.dripOnce(wallet.publicKey);
-    log($("walletLog"), "drip " + JSON.stringify(drip));
-    const bal = await pf.balance(wallet.publicKey);
-    log($("walletLog"), "balance " + bal.xlm + " XLM");
-    log($("walletLog"), "DONE");
-  } catch (e) { log($("walletLog"), "ERROR " + e.message); }
+    say($("walletLog"), "wallet " + wallet.publicKey);
+    say($("walletLog"), "drip " + JSON.stringify(await pf.dripOnce(wallet.publicKey)));
+    say($("walletLog"), "balance " + (await pf.balance(wallet.publicKey)).xlm + " XLM");
+  } catch (e) { say($("walletLog"), "ERROR " + e.message); }
 });
 
 $("lock").addEventListener("click", async () => {
-  $("lockLog").textContent = "working";
+  if (routeBlocked()) return;
+  $("lockLog").textContent = "locking";
   try {
     if (!wallet) wallet = pf.createWallet();
-    const xlm = Number($("amount").value || "1");
-    const stroops = Math.round(xlm * 1e7);
-    const deadlineUnix = Math.floor(Date.now() / 1000) + Number($("deadline").value || "120");
+    const route = $("route").value;
+    const stroops = Math.round(Number($("amount").value || "1") * 1e7);
+    const net = Math.round(stroops * 0.95);
+    const dl = Math.floor(Date.now() / 1000) + Number($("deadline").value || "90");
+    const split = $("split").value;
     const res = await pf.escrow.lock({
       secret: wallet.secret,
-      recipient: wallet.publicKey, // staging: the judge plays both sides
+      recipient: wallet.publicKey,
       amountStroops: stroops,
-      netStroops: stroops,
-      route: $("route").value,
+      netStroops: net,
+      route,
       quoteHashHex: QUOTE_HASH,
-      deadlineUnix,
+      deadlineUnix: dl,
+      splitBps: split === "off" ? null : Number(split) * 100,
     });
-    log($("lockLog"), "lock " + JSON.stringify(res));
-    paymentId = res.returned !== undefined && res.returned !== null ? String(res.returned) : null;
+    say($("lockLog"), `lock route=${route} split=${split} ` + JSON.stringify(res));
+    paymentId = res.returned !== null && res.returned !== undefined ? String(res.returned) : null;
     await refresh();
-  } catch (e) { log($("lockLog"), "ERROR " + e.message); }
+  } catch (e) { say($("lockLog"), "ERROR " + e.message); }
 });
-
-async function refresh() {
-  if (!wallet || !paymentId) return;
-  try {
-    const p = await pf.escrow.read({ publicKey: wallet.publicKey, id: Number(paymentId) });
-    $("pid").textContent = p.id;
-    $("status").textContent = p.status;
-    $("qhash").textContent = p.quoteHash.slice(0, 16) + "…";
-    $("dl").textContent = new Date(Number(p.deadline) * 1000).toISOString();
-    $("linkBox").textContent = location.origin + location.pathname + "#pay=" + p.id;
-  } catch (e) { log($("claimLog"), "read ERROR " + e.message); }
-}
 
 $("claim").addEventListener("click", async () => {
   try {
-    if (!wallet) wallet = pf.createWallet();
     const res = await pf.escrow.claim({ secret: wallet.secret, id: Number(paymentId) });
-    log($("claimLog"), "claim " + JSON.stringify(res));
-  } catch (e) { log($("claimLog"), "claim REJECTED " + e.message); }
+    say($("claimLog"), "claim " + JSON.stringify(res));
+  } catch (e) { say($("claimLog"), "claim REJECTED " + e.message); }
   await refresh();
 });
-
-const auto = new URLSearchParams(location.search).get("auto");
-if (auto) {
-  (async () => {
-    document.getElementById("start").click();
-    await new Promise((r) => setTimeout(r, 9000));
-    document.getElementById("lock").click();
-    await new Promise((r) => setTimeout(r, 12000));
-    document.getElementById("claim").click();
-    await new Promise((r) => setTimeout(r, 12000));
-    document.getElementById("claim").click();
-    await new Promise((r) => setTimeout(r, 8000));
-    document.body.dataset.auto = "done";
-  })();
-}
 
 $("reclaim").addEventListener("click", async () => {
   try {
-    if (!wallet) wallet = pf.createWallet();
     const res = await pf.escrow.reclaim({ secret: wallet.secret, id: Number(paymentId) });
-    log($("reclaimLog") || $("claimLog"), "reclaim " + JSON.stringify(res));
-  } catch (e) { log($("claimLog"), "reclaim REJECTED " + e.message); }
+    say($("claimLog"), "reclaim " + JSON.stringify(res));
+  } catch (e) { say($("claimLog"), "reclaim REJECTED " + e.message); }
   await refresh();
 });
+
+$("reset").addEventListener("click", resetAll);
+
+resetAll();
 </script>
 </body>
 </html>

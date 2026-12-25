@@ -219,6 +219,16 @@ function legsVec(recipient, bps) {
   return S.xdr.ScVal.scvVec([leg]);
 }
 
+/* Two legs, both to the recipient in this staging build, shares in bps summing to 10000. */
+function legsVecPair(recipient, firstBps, secondBps) {
+  const S = sdk();
+  const mk = (bps) => S.xdr.ScVal.scvMap([
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(bps, { type: "u32" }) }),
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: address(recipient) }),
+  ]);
+  return S.xdr.ScVal.scvVec([mk(firstBps), mk(secondBps)]);
+}
+
 async function readContract(publicKey, method, args) {
   const S = sdk();
   const server = rpcServer();
@@ -235,7 +245,7 @@ async function readContract(publicKey, method, args) {
 
 export function contractAdapter() {
   return {
-    async lock({ secret, recipient, amountStroops, netStroops, route, quoteHashHex, deadlineUnix }) {
+    async lock({ secret, recipient, amountStroops, netStroops, route, quoteHashHex, deadlineUnix, splitBps }) {
       const sender = sdk().Keypair.fromSecret(secret).publicKey();
       return invokeContract(
         secret,
@@ -244,7 +254,8 @@ export function contractAdapter() {
         [
           address(sender), address(recipient), address(ESCROW.token),
           i128(amountStroops), i128(netStroops), symbol(route),
-          bytes32(quoteHashHex), u64(deadlineUnix), legsVec(recipient, 10000),
+          bytes32(quoteHashHex), u64(deadlineUnix),
+          splitBps ? legsVecPair(recipient, splitBps, 10000 - splitBps) : legsVec(recipient, 10000),
         ],
       );
     },
