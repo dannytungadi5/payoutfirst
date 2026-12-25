@@ -51,7 +51,19 @@ jobs:
       # transaction from testnet itself, so this job needs network access and fails if the
       # network cannot answer.
       - name: Regression suite
-        run: python scripts/test_verify_receipt.py
+        run: |
+          set +e
+          for attempt in 1 2 3; do
+            python scripts/test_verify_receipt.py
+            code=$?
+            echo "attempt $attempt: exit $code"
+            if [ "$code" -eq 0 ]; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error title=receipt verifier::the regression suite did not pass after 3 attempts (last exit $code)"
+          exit 1
 
       # The verifier answers through its exit code: 0 VALID, 1 INVALID, anything else means it
       # did not reach a verdict. Nothing here parses its output, so a note on stderr cannot be
