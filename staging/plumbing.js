@@ -3,8 +3,8 @@
  * Everything a judge needs to go from "no wallet" to "a signed transaction on
  * Stellar testnet", with no extension, no faucet, no account and no real money.
  *
- * The escrow itself is a separate seam at the bottom of this file: until the
- * escrow contract lands, `escrow.lock` refuses to run instead of quietly doing
+ * The escrow calls sit behind an adapter at the bottom of this file. With no
+ * adapter injected, `escrow.lock` refuses to run instead of quietly doing
  * something else. Nothing here fakes a payment.
  */
 
@@ -133,7 +133,7 @@ export function setEscrowAdapter(next) {
 function requireAdapter() {
   if (!adapter) {
     throw new Error(
-      "escrow contract not wired yet: waiting for the contract interface on feat/escrow-contract"
+      "escrow contract is not wired into this page: no adapter was injected"
     );
   }
   return adapter;
@@ -142,10 +142,9 @@ function requireAdapter() {
 /* ----------------------------------------------------------------- escrow */
 
 export const escrow = {
-  /* The escrow contract is a separate piece of work on its own branch. Until an
-     adapter is injected, this refuses. It must never fall back to a classic
-     claimable balance: that is a different primitive and would read as a second
-     product. */
+  /* Escrow calls run through the adapter the page injects. With no adapter this
+     refuses, and it never falls back to a different payment primitive: that would
+     read as a second product. */
   async lock(params) {
     return requireAdapter().lock(params);
   },
