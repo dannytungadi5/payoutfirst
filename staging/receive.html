@@ -393,6 +393,7 @@ async function claim() {
     $("claim-links").appendChild(a);
     const p = await PF.readPayment(state.payment.id);
     renderPayment(p);
+    await showWallet();
   } catch (e) {
     say($("claim-log"), PF.readableError(e), "bad");
     $("claim-do").disabled = false;
