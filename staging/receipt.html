@@ -490,7 +490,9 @@ async function run() {
         const id = vals.find((v) => v && v.t === "u64");
         const ctr = vals.find((v) => v && v.t === "contract");
         seen.push(fn.v + "(" + (id ? id.v : "no id") + ")");
-        if (id && String(id.v) === want && (!ctr || ctr.v === escrowHex)) { hit = { fn: fn.v, id: id.v }; break; }
+        // fail closed: a settlement only counts as this payment settlement when the call also
+        // names the escrow contract. An unreadable contract is not a match.
+        if (id && String(id.v) === want && ctr && ctr.v === escrowHex) { hit = { fn: fn.v, id: id.v }; break; }
       }
       bindOk = !!hit;
       line(bindOk ? "pass" : "fail", "Settlement binds this payment",
