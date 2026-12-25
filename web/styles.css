@@ -1121,3 +1121,107 @@ main > section[id] { scroll-margin-top: 88px; }
 
   .proof-cta .btn-solid { width: 100%; }
 }
+
+/* ---------------------------------------------------------- polish pass
+   readable type first: landing prose is 16px, body grey is light, and every
+   label still passes 4.5:1 on the ink field. Product styles are untouched. */
+
+body { --body: #d8d8de; --label: #a0a0aa; }
+
+.hook-sub, .sec-sub, .num-p, .fail-b, .feat p, .how-steps p, .ts-p, .diff,
+.ha-note, .num-note, .hero-tail { font-size: 16px; line-height: 1.6; color: var(--body); }
+
+.num-s { font-size: 13px; line-height: 1.5; color: var(--label); letter-spacing: 0.02em; }
+.num-note { font-size: 16px; line-height: 1.6; color: var(--body); max-width: 820px; }
+.foot { font-size: 12px; color: var(--label); letter-spacing: 0.14em; }
+
+.kicker, .sec-kick, .ha-k, .ts-k { font-size: 12px; letter-spacing: 0.18em; color: var(--label); }
+.sec-kick { color: var(--acid); }
+.fail-tag { font-size: 12px; letter-spacing: 0.16em; color: var(--coral); }
+.ha-n { font-size: 13px; color: var(--label); }
+.ha-list b { font-size: 16px; }
+.ha-list i { font-size: 12px; color: var(--label); }
+.ha-stamp li { font-size: 12px; letter-spacing: 0.12em; color: var(--label); }
+.how-cap { font-size: 13px; color: var(--label); }
+.hs-i { font-size: 12px; color: var(--acid); }
+.feat-n { color: #6f6f79; }
+.feat h3, .how-steps h3, .sec-h, .num-n, .usp-line { color: var(--paper); }
+.feat h3 { font-size: 20px; }
+.how-steps h3 { font-size: 22px; }
+.how-steps li { opacity: 1; }
+.how-steps li:not(.on) p { color: var(--label); }
+.how-steps li:not(.on) h3 { color: #c6c6cd; }
+.ts-list b { font-size: 14px; color: var(--label); }
+.ts-list span { font-size: 12px; color: var(--label); }
+.test-side .btn-line { font-size: 12px; }
+.btn-solid, .btn-line { font-size: 12px; letter-spacing: 0.18em; }
+
+/* firm separators: each section opens on its own rule, not on white space */
+.land-hero { border-bottom: 2px solid var(--dim); }
+.land-sec { border-top: 2px solid var(--dim); border-bottom: 0; }
+.land-sec .sec-kick { display: inline-block; border-top: 2px solid var(--acid); padding-top: 12px; }
+.proof-cta { border-top: 2px solid var(--dim); }
+.hero { border-top: 2px solid var(--dim); }
+
+/* hero: the number is the element, the sentence follows it */
+.hero-big { margin: 6px 0 6px; }
+.hero-num {
+  display: block; font-family: var(--display); font-weight: 400; color: var(--acid);
+  font-size: clamp(88px, 12.6vw, 200px); line-height: 0.82; letter-spacing: -0.02em;
+  opacity: 0; transform: translateY(16px) scale(0.985);
+  transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.hero-pct { font-size: 0.44em; letter-spacing: 0; }
+body.ready .hero-num { opacity: 1; transform: none; }
+
+.hook {
+  margin-top: 10px;
+  font-size: clamp(24px, 3vw, 44px); line-height: 1.06; letter-spacing: 0;
+  color: var(--paper); text-transform: uppercase; max-width: 760px;
+}
+.hook-sub { margin: 16px 0 0; max-width: 620px; }
+.hero-actions { margin: 24px 0 0; }
+.hero-tail { margin: 16px 0 34px; max-width: 560px; color: var(--body); }
+
+/* the quote card arrives as a quote: a spine grows, then the routes light in order */
+.hero-aside {
+  position: relative; padding-left: 22px;
+  opacity: 0; transform: translateX(20px);
+  transition: opacity 0.5s ease 0.15s, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s;
+}
+body.ready .hero-aside { opacity: 1; transform: none; }
+.ha-spine {
+  position: absolute; left: 0; top: 2px; bottom: 2px; width: 2px; background: var(--acid);
+  transform: scaleY(0); transform-origin: top;
+  transition: transform 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s;
+}
+body.ready .ha-spine { transform: scaleY(1); }
+.ha-list li { position: relative; }
+.ha-list li::before {
+  content: ""; position: absolute; left: -27px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
+  border-radius: 50%; background: var(--dim); transition: background 0.35s ease, box-shadow 0.35s ease;
+}
+.ha-list li:nth-child(1)::before { transition-delay: 0.55s; }
+.ha-list li:nth-child(2)::before { transition-delay: 0.75s; }
+.ha-list li:nth-child(3)::before { transition-delay: 0.95s; }
+.ha-list li:nth-child(4)::before { transition-delay: 1.15s; }
+body.ready .ha-list li.lit::before { background: var(--acid); box-shadow: 0 0 10px rgba(204, 255, 0, 0.55); }
+.ha-list li.lit .ha-n { transition: color 0.35s ease; }
+body.ready .ha-list li.lit .ha-n { color: var(--acid); }
+.ha-list li.blk.lit::before { background: var(--coral); box-shadow: 0 0 10px rgba(255, 91, 58, 0.5); }
+body.ready .ha-list li.blk.lit .ha-n { color: var(--coral); }
+
+html.no-anim *, html.no-anim *::before, html.no-anim *::after { transition: none !important; animation: none !important; }
+
+@media (max-width: 900px) {
+  .hook { font-size: clamp(20px, 5.6vw, 34px); }
+  .hero-num { font-size: clamp(76px, 24vw, 132px); }
+  .hero-big { margin: 4px 0 4px; }
+  .hero-tail { margin: 14px 0 24px; }
+  .land-sec .sec-kick { padding-top: 10px; }
+  .num-s { font-size: 13px; }
+  .feat h3 { font-size: 18px; }
+  .how-steps h3 { font-size: 20px; }
+  .ts-list b { font-size: 13px; }
+  .foot { font-size: 12px; }
+}
