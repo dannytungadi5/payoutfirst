@@ -171,22 +171,22 @@
   <div class="fail-grid">
     <article class="fail">
       <p class="fail-tag">Regulator finding</p>
-      <p class="fail-b">US examiners found providers whose transfers did not reach the recipient by the promised date, then did not investigate or refund a deduction taken by the receiving bank abroad.</p>
+      <p class="fail-b">US examiners found providers whose transfers missed the promised date, then neither investigated nor refunded a deduction taken abroad.</p>
       <p class="num-s">US Consumer Financial Protection Bureau, Supervisory Highlights Issue 25 · 2021</p>
     </article>
     <article class="fail">
       <p class="fail-tag">Allegation in a filed complaint</p>
-      <p class="fail-b">The US consumer bureau and the New York Attorney General alleged that MoneyGram failed to make transfers available, or refunds, on time, and that its own complaint data showed the availability dates it disclosed were wrong.</p>
+      <p class="fail-b">The US consumer bureau and the New York Attorney General alleged MoneyGram failed to make transfers or refunds available on time.</p>
       <p class="num-s">CFPB and People of New York v. MoneyGram, SDNY 22-cv-3256 · filed January 2025 · allegations, not a ruling; the New York case continues</p>
     </article>
     <article class="fail">
       <p class="fail-tag">Documented case</p>
-      <p class="fail-b">Two transfers marked complete in the app in May 2025; the receiving bank in Indonesia said it does not accept international transfers into that account, the money never arrived, and no refund was issued.</p>
+      <p class="fail-b">Two transfers marked complete in the app in May 2025. The receiving bank said it does not accept international transfers into that account; the money never arrived and no refund was issued.</p>
       <p class="num-s">Consumer complaint, June 2025 · individual case, not a statistic</p>
     </article>
     <article class="fail">
       <p class="fail-tag">Standing problem</p>
-      <p class="fail-b">Bank Indonesia and the Ministry of Migrant Worker Protection opened a joint complaint channel for migrant workers' payment problems in August 2025. Settlement can run from real time to H+3, through a correspondent bank nobody can see.</p>
+      <p class="fail-b">Bank Indonesia and the Ministry of Migrant Worker Protection opened a joint complaint channel in August 2025. Settlement can run from real time to H+3 through a correspondent bank nobody can see.</p>
       <p class="num-s">Bank Indonesia release 27/203/DKom, 29 August 2025 · JariPMI settlement guidance</p>
     </article>
   </div>
@@ -232,8 +232,8 @@
       <p class="how-cap" id="howCap">Sender locks a quote for 200.00 USDC</p>
     </div>
     <ol class="how-steps" id="howSteps">
-      <li data-phase="1"><span class="hs-i">01</span><h3>Sender locks</h3><p>The quote is agreed and hashed. 200.00 USDC is locked in an escrow contract on Stellar testnet, bound to the quote the recipient already saw.</p></li>
-      <li data-phase="2"><span class="hs-i">02</span><h3>Recipient chooses</h3><p>Four routes, each with its own cost. The channel fee differs per channel and the sender pays it on top of the amount, so none of it comes out of the net. Cash pickup is dashed because its cost goes past the sender's cap, and the page says why instead of hiding it.</p></li>
+      <li data-phase="1"><span class="hs-i">01</span><h3>Sender locks</h3><p>The quote is agreed and hashed. 200.00 USDC is locked in escrow, bound to the quote the recipient saw.</p></li>
+      <li data-phase="2"><span class="hs-i">02</span><h3>Recipient chooses</h3><p>Four routes, each with its own cost. The sender pays the channel fee on top. Cash pickup is dashed because its cost goes past the sender's cap.</p></li>
       <li data-phase="3"><span class="hs-i">03</span><h3>Money lands</h3><p>The chosen route pays out the quoted amount. The quote hash recorded inside the payment can be read back from the contract by anyone.</p></li>
     </ol>
   </div>
@@ -250,40 +250,26 @@
   </div>
   <div class="how-below">
     <div>
-      <p class="sub-k">Six things the quote carries</p>
+      <p class="sub-k">Four things the quote carries</p>
       <div class="feat-grid two">
-    <article class="feat"><span class="feat-n">01</span><h3>Quote locked, hash stored</h3><p>The agreed quote is hashed and passed to the lock, which stores the hash inside the payment record, so the price can be checked afterwards.</p></article>
-    <article class="feat"><span class="feat-n">02</span><h3>Recipient picks the route</h3><p>Bank transfer, e-wallet, cash pickup, or keep it as USDC. Four routes, chosen on the receiving side.</p></article>
-    <article class="feat"><span class="feat-n">03</span><h3>The sender pays the fee, on top</h3><p>Each channel charges its own fee, paid by the sender and added on top, never taken out of what the recipient receives. The sender also sets a cap, and a route whose cost goes past it cannot be locked.</p></article>
+    <article class="feat"><span class="feat-n">01</span><h3>Quote locked, hash stored</h3><p>The quote is hashed and stored inside the payment record, so the price can be checked later.</p></article>
+    <article class="feat"><span class="feat-n">02</span><h3>Recipient picks the route</h3><p>Bank transfer, e-wallet, cash pickup, or keep it as USDC, chosen on the receiving side.</p></article>
+    <article class="feat"><span class="feat-n">03</span><h3>The sender pays the fee, on top</h3><p>Each channel charges its own fee, added on top and paid by the sender. A route over the sender's cap cannot be locked.</p></article>
     <article class="feat"><span class="feat-n">04</span><h3>Net floor from the recipient</h3><p>The recipient sets the least they will accept. If the rate drops under it, the app shows the gap and refuses to lock.</p></article>
-    <article class="feat"><span class="feat-n">05</span><h3>Escrow with a deadline</h3><p>The money is locked in an escrow contract with a deadline. Before it, only the recipient can claim. After it, only the sender can take it back.</p></article>
-    <article class="feat"><span class="feat-n">06</span><h3>Two endings, both provable</h3><p>Claimed and reclaimed are both recorded on the ledger, and both can be checked in an explorer.</p></article>
   </div>
     </div>
     <div class="test-grid">
     <div class="test-slot">
-      <p class="ts-k">Four steps, as recorded on testnet</p>
-      <p class="ts-p">No install, no wallet extension, no faucet run by hand. This replays a run that already happened on Stellar testnet, so no real money moves and nothing here can be signed.</p>
-      <ol class="ts-list">
-        <li><span>01</span><b>Press Try the replay. The run was recorded with a session wallet created in the browser, no extension and no faucet run by hand.</b></li>
-        <li><span>02</span><b>Pick a channel and the amount you want to receive. The net updates as you go, before anything would be signed.</b></li>
-        <li><span>03</span><b>The recorded lock put the money in the escrow contract and stored the quote hash inside the payment record.</b></li>
-        <li><span>04</span><b>The recording carries both endings: a recipient who claimed inside the window, and a second run where the sender reclaimed after the deadline.</b></li>
-      </ol>
+      <p class="ts-k">The recorded run</p>
+      <p class="ts-p">No install, no wallet extension. The replay walks a run that already happened on testnet, so nothing here can be signed.</p>
       <p class="ts-cta"><a class="btn-solid" href="https://landing.payoutfirst.pages.dev/#demo" data-try>Try the replay</a></p>
-    </div>
-    <div class="test-side">
-      <p class="ts-k">What already runs today</p>
-      <p class="ts-p">The quote calculator, the four routes with their fees, the two-leg split, and the recorded runs with their explorer links.</p>
-      <a class="btn-line" href="#calc">Go to the calculator</a>
     </div>
   </div>
 
   <div class="recon" id="reconcile">
     <p class="sub-k">Reconciliation</p>
     <h3>One treasury, one payout address per payout</h3>
-    <p>Every payout leaves a single treasury, and each one records the destination it was locked with, so a transfer can be traced back to the payout it belongs to without guessing. That destination is the address recorded at lock time. A muxed id is carried when one is set: payment 9 in the recorded run carries 2001, and the later payments carry none.</p>
-    <p>Reconciliation is read from the transfer events. The events are what the ledger recorded, and the money is counted per payout id from the transfers that carry it. Finance matches one payout id to one transfer event, and anything unmatched stays visible instead of being rounded away.</p>
+    <p>Every payout leaves a single treasury and records the destination it was locked with, so a transfer traces back to its payout. That destination is the address recorded at lock; a muxed id is carried when one is set (payment 9 carries 2001, later payments carry none). Reconciliation is read from the transfer events, not from a memo.</p>
     <p class="recon-note"><a href="https://payoutfirst-staging.pages.dev/reconcile" target="_blank" rel="noopener">Open the reconciliation view</a>. It is a separate page and reads the events live from testnet.</p>
   </div>
   </div>
@@ -368,7 +354,7 @@
           <div class="two-col">
             <div class="col-main">
               <div class="big-amount"><span>200.00</span><span class="unit">USDC</span></div>
-              <p class="sub">Waiting for you on Stellar testnet, with the quote you agreed to. Claim before the quote expires, or the money goes back to the sender.</p>
+              <p class="sub">Waiting on Stellar testnet with the quote you agreed to. Claim before it expires, or the money goes back to the sender.</p>
               <div class="lockbar" aria-hidden="true"><span></span></div>
               <button class="cta" id="claimBtn">Claim now</button>
               <p class="fine">This screen replays the recorded testnet lock: bank transfer, 200.00 USDC arriving. It signs nothing and holds no keys.</p>
@@ -471,8 +457,8 @@
     <p class="sec-kick">FAQ</p>
     <h2 class="sec-h">The questions a judge asks first.</h2>
     <div class="faq-grid">
-      <details class="faq"><summary>Is this real money?</summary><p>No. Everything runs on Stellar testnet with a self-issued test token shaped like USDC. No bank or e-wallet was credited, and the rates and fees are simulated.</p></details>
-      <details class="faq" open><summary>Who pays the fee?</summary><p>The sender. Each channel charges its own fee and it is added on top of the amount.</p><ul><li>The recipient gets exactly the net that was shown and locked.</li><li>The sender sets a cap on what they will pay, so a route over the cap is shown as blocked, not hidden.</li></ul></details>
+      <details class="faq"><summary>Is this real money?</summary><p>No. Everything runs on Stellar testnet with a self-issued test token shaped like USDC. No bank was credited, and the rates and fees are simulated.</p></details>
+      <details class="faq" open><summary>Who pays the fee?</summary><p>The sender. Each channel charges its own fee, added on top of the amount.</p><ul><li>The recipient gets exactly the net shown and locked.</li><li>A route over the sender's cap is shown as blocked, not hidden.</li></ul></details>
       <details class="faq"><summary>What if the rate moves before I claim?</summary><p>The quote is hashed when the sender agrees to it and written into the lock transaction, so the net amount cannot move afterwards. If nobody claims before the deadline, the sender can take the money back.</p></details>
       <details class="faq"><summary>Can the sender change the route later?</summary><p>No. The route is chosen on the receiving side before the money is locked, and the lock is bound to that quote.</p></details>
       <details class="faq"><summary>Do I need a bank account?</summary><p>No. There are four routes: bank transfer, e-wallet, cash pickup at an agent, or keep the balance as USDC.</p></details>

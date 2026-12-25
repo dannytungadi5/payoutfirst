@@ -1805,3 +1805,32 @@ html.anim .beat.rev .beat-viz path, html.anim .beat.rev .beat-viz rect, html.ani
 .proof-runs .pr-rejected .pr-k { color: var(--coral); }
 .proof-runs .pr-rejected .pr-v { color: var(--coral); border-bottom-color: rgba(255,91,58,.4); }
 .proof-runs .pr-reclaim .pr-k { color: var(--paper); }
+
+/* the claimed screen: the facts sit beside the amount, and the panel stops
+   leaving a band of empty space under the button */
+.screen-claimed .two-col { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.screen-claimed .col-side .facts { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--grid); border: 1px solid var(--grid); }
+.screen-claimed .col-side .facts > div { background: var(--ink); padding: 12px 14px; }
+.screen-claimed .cta { max-width: 460px; }
+.screen-claimed .big-amount { margin-top: 4px; }
+@media (max-width: 900px) {
+  .screen-claimed .col-side .facts { grid-template-columns: 1fr; }
+  .screen-claimed .cta { max-width: none; }
+}
+
+/* prose reads in a sans; mono stays for numbers, hashes and short labels */
+:root { --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.hook, .sec-sub, .num-p, .num-note, .num-s, .fail-b, .feat p, .how-steps p, .ts-p, .diff,
+.faq p, .faq li, .beat-t, .rec-note, .rec-note-2, .fine, .sm-cap, .hero-problem, .hero-solution,
+.hero-disc, .mech-line, .pr-note, .pay-note, .off-body, .hero-tail, .ha-note, .proof-facts li,
+.sub, .agree-dl dd, .leg-note, .hint, .note, .vsub, .pay-note, .how-cap, .ts-cta, .diff {
+  font-family: var(--sans);
+  letter-spacing: 0;
+}
+.hook { font-weight: 700; }
+.sec-sub, .num-p, .fail-b, .feat p, .how-steps p, .ts-p, .diff, .faq p, .faq li, .beat-t,
+.rec-note, .rec-note-2, .fine, .sm-cap, .hero-problem, .hero-solution, .hero-disc, .mech-line,
+.pr-note, .pay-note, .off-body, .proof-facts li, .sub, .leg-note {
+  line-height: 1.65;
+}
+.num-s { font-size: 13px; }
