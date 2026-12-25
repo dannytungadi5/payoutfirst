@@ -175,13 +175,18 @@
           <option value="usdc">keep as ${cfg.tokenAssetCode}</option>
         </select>
         <p class="pf-warn" data-routewarn hidden></p>
+        <p class="pf-note">This demo caps the sender's own fee at 0.03 PFT. A route whose contract fee is above that cap cannot be locked here, and the contract refuses any channel it does not know.</p>
         <label>Split</label>
         <select data-split>
           <option value="off">one leg</option>
           <option value="60">two legs, 60 / 40</option>
           <option value="50">two legs, 50 / 50</option>
         </select>
+        <label>Payout destination (optional: paste another testnet address to pay someone else)</label>
+        <input data-dest placeholder="G… leave empty to pay this session wallet" spellcheck="false" />
         <label>Deadline (seconds from now)</label><input data-deadline value="90" inputmode="numeric" />
+        <label>IDR per USD (optional: use this when the live rate is unavailable)</label>
+        <input data-manualrate placeholder="e.g. 18400" inputmode="decimal" />
         <div class="pf-kv"><span>channel fee (from the contract)</span><span data-feebps>—</span></div>
         <div class="pf-kv"><span>you pay</span><span data-totalq>—</span></div>
         <div class="pf-kv"><span>recipient receives</span><span data-netq>—</span></div>
@@ -274,10 +279,14 @@
       return { status: got.status, hash: sent.hash, returned, explorer };
     };
 
+    // A funded testnet account used only as the simulation source when this browser has no
+    // wallet yet: a read-only simulation needs some account to pay its fee, nothing is signed.
+    const READ_SOURCE = "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK";
+
     // Read-only call: simulate and take the contract's answer. No signing, no state change.
-    const callRead = async (method, args) => {
+    const callRead = async (method, args, source) => {
       const server = new S.rpc.Server(cfg.rpcUrl);
-      const account = await server.getAccount(state.wallet.publicKey);
+      const account = await server.getAccount(source || (state.wallet && state.wallet.publicKey) || READ_SOURCE);
       const contract = new S.Contract(cfg.contractId);
       const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: cfg.networkPassphrase })
         .addOperation(contract.call(method, ...args)).setTimeout(60).build();
@@ -296,10 +305,9 @@
     // where the fee goes, read from the contract itself rather than hardcoded in the page
     let treasuryAddr = null;
     async function loadTreasury() {
-      if (!state.wallet) return null;
       if (treasuryAddr) { set("[data-treasury]", treasuryAddr); return treasuryAddr; }
       try {
-        treasuryAddr = String(await callRead("treasury", []));
+        treasuryAddr = String(await callRead("treasury", [], READ_SOURCE));
         set("[data-treasury]", treasuryAddr);
       } catch (e) {
         set("[data-treasury]", "the contract did not answer: " + readableError(e));
@@ -336,9 +344,24 @@
     // times are shown in UTC+8, with no city name
     const fmtClock = (d) => new Date(new Date(d).getTime() + 8 * 3600 * 1000).toISOString().slice(11, 16) + " UTC+8";
 
+    // the live feed is preferred; the rate typed by the reader is the fallback, so the demo still
+    // runs when the FX API is down or the last answer is too old
+    function rateInfo() {
+      const liveFresh = state.rate && Date.now() - state.rate.fetchedAt <= cfg.rateMaxAgeMs && !state.stale;
+      if (liveFresh) return { value: state.rate.value, live: true };
+      if (state.manualRate) return { value: state.manualRate, live: false };
+      return null;
+    }
+
     function renderRate() {
       const el = $("[data-rate]");
-      if (!state.rate) { el.textContent = "rate: unavailable — the lock stays disabled until a rate arrives"; return; }
+      const info = rateInfo();
+      if (info && !info.live) {
+        el.textContent = "rate: " + info.value.toLocaleString("en-US", { maximumFractionDigits: 2 })
+          + " IDR/USD · the rate you typed, used because the live feed is unavailable or too old";
+        return;
+      }
+      if (!state.rate) { el.textContent = "rate: unavailable — type a rate below, or the lock stays disabled"; return; }
       const age = Date.now() - state.rate.fetchedAt;
       const stale = state.stale ? ` · STALE, last good ${fmtClock(state.rate.fetchedAt)}` : "";
       const old = age > cfg.rateMaxAgeMs ? " · too old, lock disabled" : "";
@@ -361,22 +384,35 @@
       renderRate(); renderQuote(); sync();
     }
 
+    // "1,5" is how most of the world writes one and a half; accept it and say so when it is not a number
+    const parseAmount = (raw) => Number(String(raw == null ? "" : raw).trim().replace(",", "."));
+
     function formState() {
-      const amount = Number($("[data-amount]").value);
+      const rawAmount = $("[data-amount]").value;
+      const amount = parseAmount(rawAmount);
       const deadline = Number($("[data-deadline]").value);
       const route = $("[data-route]").value;
       const split = $("[data-split]").value;
+      const destRaw = $("[data-dest]").value.trim().toUpperCase();
       const stroops = stroopsOf(amount);
       const problems = [];
-      if (!isFinite(amount) || amount <= 0) problems.push("the amount must be greater than zero");
-      else if (amount > 1000) problems.push("this demo locks at most 1000 " + cfg.tokenAssetCode + " in one payment");
-      else if (state.tokenBalance !== null && stroops > state.tokenBalance) {
-        problems.push("this wallet holds " + units(state.tokenBalance) + " " + cfg.tokenLabel + ", so " + amount + " cannot be locked");
+      // the first problem is the one the page shows: fix the amount before anything else
+      if (String(rawAmount).trim() === "" || !isFinite(amount) || amount <= 0) {
+        problems.push("the amount must be a number greater than zero, with a dot or a comma for decimals");
+      } else if (stroops < 1) {
+        problems.push("the smallest amount this asset can carry is 0.0000001 " + cfg.tokenAssetCode + " (one stroop)");
+      } else if (amount > 1000) {
+        problems.push("this demo locks at most 1000 " + cfg.tokenAssetCode + " in one payment");
+      } else if (state.tokenBalance !== null && stroops > state.tokenBalance) {
+        problems.push("this wallet holds " + units(state.tokenBalance) + " " + cfg.tokenLabel + ", so " + amount + " cannot be locked; fund the wallet or lower the amount");
+      }
+      if (destRaw && !/^G[A-Z2-7]{55}$/.test(destRaw)) {
+        problems.push("the payout destination must be a Stellar account address (G…, 56 characters) or empty");
       }
       if (!Number.isInteger(deadline) || deadline < cfg.minDeadlineSeconds || deadline > cfg.maxDeadlineSeconds) {
         problems.push("the deadline must be a whole number of seconds between " + cfg.minDeadlineSeconds + " and " + cfg.maxDeadlineSeconds);
       }
-      return { amount, deadline, route, split, stroops, problems };
+      return { amount, deadline, route, split, stroops, problems, dest: destRaw || (state.wallet ? state.wallet.publicKey : "") };
     }
 
     function legsFor(split, dest) {
@@ -401,12 +437,14 @@
     let quoteSeq = 0;
     async function renderQuote() {
       const f = formState();
-      const dest = state.wallet ? state.wallet.publicKey : null;
+      const dest = f.dest || null;
       const legs = legsFor(f.split, dest || "the session wallet");
       set("[data-legsq]", legs.map(([to, bps]) => `${bps / 100}% → ${dest ? short(to) : "the session wallet"}`).join(" · "));
-      set("[data-idr]", state.rate && f.amount > 0
-        ? (f.amount * state.rate.value).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " IDR"
-        : "rate unavailable");
+      const info = rateInfo();
+      const rate = info ? info.value : null;
+      set("[data-idr]", rate && f.amount > 0
+        ? (f.amount * rate).toLocaleString("en-US", { maximumFractionDigits: 0 }) + " IDR"
+        : f.amount > 0 ? "no rate yet" : "—");
       if (!state.wallet) {
         set("[data-feebps]", "create a session wallet and the contract answers the fee");
         set("[data-totalq]", "—");
@@ -432,7 +470,10 @@
       } catch (e) {
         if (seq !== quoteSeq) return;
         delete state.fees[f.route];
-        set("[data-feebps]", "the contract did not answer: " + readableError(e));
+        const why = readableError(e);
+        set("[data-feebps]", /account not found|not found/i.test(why)
+          ? "fund this wallet first (press Fund / top up), then the contract can answer the fee"
+          : "the contract did not answer: " + why);
         set("[data-totalq]", "—"); set("[data-netq]", units(f.stroops) + " " + cfg.tokenLabel);
       }
       sync();
@@ -448,10 +489,12 @@
         warn.textContent = "This route's fee is " + fee + " " + cfg.tokenLabel + ", above the sender's own cap of "
           + cfg.senderMaxFee + ", so the lock stays disabled. Lower the amount or pick another route.";
       }
-      const fresh = state.rate && Date.now() - state.rate.fetchedAt <= cfg.rateMaxAgeMs;
+      const fresh = !!rateInfo();
       const validate = $("[data-validate]");
       validate.hidden = f.problems.length === 0;
       if (f.problems.length) validate.textContent = f.problems[0];
+      // one message at a time: while the form itself is wrong, the fee-cap warning waits
+      if (f.problems.length) warn.hidden = true;
       const feeKnown = typeof fee === "number";
       $("[data-lock]").disabled = !state.wallet || !fresh || !feeKnown || overCap || f.problems.length > 0 || state.busy;
       $("[data-start]").disabled = state.busy;
@@ -607,6 +650,12 @@
     $("[data-route]").addEventListener("change", () => { renderQuote(); });
     $("[data-amount]").addEventListener("input", renderQuote);
     $("[data-split]").addEventListener("change", renderQuote);
+    $("[data-dest]").addEventListener("input", () => { renderQuote(); });
+    $("[data-manualrate]").addEventListener("input", () => {
+      const v = parseAmount($("[data-manualrate]").value);
+      state.manualRate = isFinite(v) && v > 0 ? v : null;
+      renderRate(); renderQuote(); sync();
+    });
     $("[data-deadline]").addEventListener("input", sync);
 
     $("[data-lock]").addEventListener("click", async () => {
@@ -619,7 +668,7 @@
         const net = f.stroops;                              // the recipient receives exactly this
         const fee = await feeFor(net, f.route);              // the contract's answer, paid by the sender on top
         const deadline = Math.floor(Date.now() / 1000) + f.deadline;
-        const dest = state.wallet.publicKey;
+        const dest = f.dest || state.wallet.publicKey;
         const legs = legsFor(f.split, dest);
         const legVal = S.xdr.ScVal.scvVec(legs.map(([to, bps]) => S.xdr.ScVal.scvMap([
           new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(bps, { type: "u32" }) }),
@@ -733,6 +782,7 @@
     }
 
     resetRound();
+    loadTreasury();
     fetchRate();
     state.rateTimer = setInterval(fetchRate, cfg.rateRefreshMs);
     restore();
