@@ -399,7 +399,8 @@ function renderLockFacts() {
 function renderClaimFacts() {
   $("#claimFacts").innerHTML = `
     <div><dt>Received</dt><dd>200.00 USDC</dd></div>
-    <div><dt>Fee you paid</dt><dd>0.00 (sponsored)</dd></div>
+    <div><dt>Channel fee</dt><dd>2.50 USDC, paid by the sender on top</dd></div>
+    <div><dt>Network fee you paid</dt><dd>0.00, covered by a sponsor in a fee-bump</dd></div>
   `;
 }
 
