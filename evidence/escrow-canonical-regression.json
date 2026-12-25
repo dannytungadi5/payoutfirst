@@ -1,0 +1,740 @@
+{
+  "contract_id": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
+  "network": "testnet",
+  "asset": "USDC:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
+  "asset_contract": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3",
+  "test_method": "Node Stellar SDK 17.5.0; fresh testnet wallets",
+  "setup": {
+    "sender_public": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+    "impostor_public": "GDVHT7KJUD6OFY7VDT4VEPVYZNE4TAQYMHI5LRZRFNR773HVYW75363W",
+    "split_recipient_public": "GBQQ3SWQ4SJQKE2FLO6D7P3T23XMVSTF6YW6RQL42O2MVWFYL7AVDHDI",
+    "sender_friendbot_tx": "b1bcaca9984d18e9482d6fc7d07439b1321202d00577d533ff1e58f83dd47bc6",
+    "impostor_friendbot_tx": "d5b26a544a246b7d49166b6a79fc1cda1278c675ff3246eb23e57343ab4d1436",
+    "split_recipient_friendbot_tx": "73bb96560ac586844604f56130a446517a75503adf1b8e7b5f3d5b1550d48260",
+    "sender_trustline": {
+      "hash": "a6f0ebd9742c2c1c8e57cdf5f84ba85fa1a57c0d294a7bb00e9ad134ae8554ad",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/a6f0ebd9742c2c1c8e57cdf5f84ba85fa1a57c0d294a7bb00e9ad134ae8554ad",
+      "horizon_verification": {
+        "url": "https://horizon-testnet.stellar.org/transactions/a6f0ebd9742c2c1c8e57cdf5f84ba85fa1a57c0d294a7bb00e9ad134ae8554ad",
+        "successful": true,
+        "ledger": 6430370,
+        "operation_count": 1,
+        "fee_charged": "100",
+        "result_xdr": "AAAAAAAAAGQAAAAAAAAAAQAAAAAAAAAGAAAAAAAAAAA="
+      }
+    },
+    "impostor_trustline": {
+      "hash": "5629e2e1ae3ec7f4914b12aa02d58940d476f77ba62fc20edeff5eff8ef7e507",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/5629e2e1ae3ec7f4914b12aa02d58940d476f77ba62fc20edeff5eff8ef7e507",
+      "horizon_verification": {
+        "url": "https://horizon-testnet.stellar.org/transactions/5629e2e1ae3ec7f4914b12aa02d58940d476f77ba62fc20edeff5eff8ef7e507",
+        "successful": true,
+        "ledger": 6430371,
+        "operation_count": 1,
+        "fee_charged": "100",
+        "result_xdr": "AAAAAAAAAGQAAAAAAAAAAQAAAAAAAAAGAAAAAAAAAAA="
+      }
+    },
+    "split_recipient_trustline": {
+      "hash": "bd664b42927639a64921d81ddd920d4fd199928fd34ca9090ddf3fa4cba87ce8",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/bd664b42927639a64921d81ddd920d4fd199928fd34ca9090ddf3fa4cba87ce8",
+      "horizon_verification": {
+        "url": "https://horizon-testnet.stellar.org/transactions/bd664b42927639a64921d81ddd920d4fd199928fd34ca9090ddf3fa4cba87ce8",
+        "successful": true,
+        "ledger": 6430372,
+        "operation_count": 1,
+        "fee_charged": "100",
+        "result_xdr": "AAAAAAAAAGQAAAAAAAAAAQAAAAAAAAAGAAAAAAAAAAA="
+      }
+    },
+    "faucet": {
+      "hash": "89ce62f19f8c6c8605b13d3a77fd8a2663002020d18230a63d5d708d701bb584",
+      "ledger": 6430373,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/89ce62f19f8c6c8605b13d3a77fd8a2663002020d18230a63d5d708d701bb584",
+      "sent": "5.0000000",
+      "horizon_verification": {
+        "url": "https://horizon-testnet.stellar.org/transactions/89ce62f19f8c6c8605b13d3a77fd8a2663002020d18230a63d5d708d701bb584",
+        "successful": true,
+        "ledger": 6430373,
+        "operation_count": 1,
+        "fee_charged": "100",
+        "result_xdr": "AAAAAAAAAGQAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAA="
+      }
+    }
+  },
+  "cases": [
+    {
+      "case": "claim-once",
+      "lock": {
+        "step": "lock 1 on bank",
+        "function": "lock",
+        "result": "SUCCESS",
+        "tx_hash": "24ada49299e33db8e5cc3e2f73f142d82867a44481b8fe52c4fdc46b3e0be39c",
+        "ledger": 6430374,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/24ada49299e33db8e5cc3e2f73f142d82867a44481b8fe52c4fdc46b3e0be39c",
+        "return_value": "25",
+        "result_xdr": {
+          "fee_charged": "354139",
+          "result": {
+            "tx_success": [
+              {
+                "op_inner": {
+                  "invoke_host_function": {
+                    "success": "9552a2e1ff41c427836cc0d71ef247c87e49b31e1a820a389db9320355793f20"
+                  }
+                }
+              }
+            ]
+          },
+          "ext": "v0"
+        },
+        "quote_hash": "c7f73a8939dc359b2ba55813a4238672f2797d24ee30d9f259b8c70826682dfa",
+        "net_amount_stroops": 10000000,
+        "fee_stroops": 125000,
+        "deadline": 1798179125,
+        "payment_id": "25",
+        "horizon_verification": {
+          "url": "https://horizon-testnet.stellar.org/transactions/24ada49299e33db8e5cc3e2f73f142d82867a44481b8fe52c4fdc46b3e0be39c",
+          "successful": true,
+          "ledger": 6430374,
+          "operation_count": 1,
+          "fee_charged": "354139",
+          "result_xdr": "AAAAAAAFZ1sAAAAAAAAAAQAAAAAAAAAYAAAAAJVSouH/QcQng2zA1x7yR8h+SbMeGoIKOJ25MgNVeT8gAAAAAA=="
+        }
+      },
+      "read_before_claim": {
+        "amount": "10000000",
+        "claimed": false,
+        "deadline": "1798179125",
+        "dest": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "dest_muxed_id": null,
+        "fee": "125000",
+        "id": "25",
+        "legs": [
+          {
+            "bps": 10000,
+            "to": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E"
+          }
+        ],
+        "net_amount": "10000000",
+        "quote_hash": {
+          "0": 199,
+          "1": 247,
+          "2": 58,
+          "3": 137,
+          "4": 57,
+          "5": 220,
+          "6": 53,
+          "7": 155,
+          "8": 43,
+          "9": 165,
+          "10": 88,
+          "11": 19,
+          "12": 164,
+          "13": 35,
+          "14": 134,
+          "15": 114,
+          "16": 242,
+          "17": 121,
+          "18": 125,
+          "19": 36,
+          "20": 238,
+          "21": 48,
+          "22": 217,
+          "23": 242,
+          "24": 89,
+          "25": 184,
+          "26": 199,
+          "27": 8,
+          "28": 38,
+          "29": 104,
+          "30": 45,
+          "31": 250
+        },
+        "recipient": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "reclaimed": false,
+        "route": "bank",
+        "sender": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "settled_at": "0",
+        "token": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3"
+      },
+      "claim": {
+        "step": "recipient claims locked payment",
+        "function": "claim",
+        "result": "SUCCESS",
+        "tx_hash": "565e0291bc077857c327172fa48c4e63faaa1974ac6dc2f7423d1dc49ead0f5c",
+        "ledger": 6430375,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/565e0291bc077857c327172fa48c4e63faaa1974ac6dc2f7423d1dc49ead0f5c",
+        "return_value": null,
+        "result_xdr": {
+          "fee_charged": "11692",
+          "result": {
+            "tx_success": [
+              {
+                "op_inner": {
+                  "invoke_host_function": {
+                    "success": "a1ac02aceb89c7c3ce83f34cbe71227007bfc486655c008c8122f6b6d26212cc"
+                  }
+                }
+              }
+            ]
+          },
+          "ext": "v0"
+        },
+        "horizon_verification": {
+          "url": "https://horizon-testnet.stellar.org/transactions/565e0291bc077857c327172fa48c4e63faaa1974ac6dc2f7423d1dc49ead0f5c",
+          "successful": true,
+          "ledger": 6430375,
+          "operation_count": 1,
+          "fee_charged": "11692",
+          "result_xdr": "AAAAAAAALawAAAAAAAAAAQAAAAAAAAAYAAAAAKGsAqzricfDzoPzTL5xInAHv8SGZVwAjIEi9rbSYhLMAAAAAA=="
+        }
+      },
+      "second_claim": {
+        "step": "second claim attempt",
+        "function": "claim",
+        "result": "rejected during simulation",
+        "contract_error": 6,
+        "error": "HostError: Error(Contract, #6)",
+        "tx_hash": null
+      },
+      "read_after_claim": {
+        "amount": "10000000",
+        "claimed": true,
+        "deadline": "1798179125",
+        "dest": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "dest_muxed_id": null,
+        "fee": "125000",
+        "id": "25",
+        "legs": [
+          {
+            "bps": 10000,
+            "to": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E"
+          }
+        ],
+        "net_amount": "10000000",
+        "quote_hash": {
+          "0": 199,
+          "1": 247,
+          "2": 58,
+          "3": 137,
+          "4": 57,
+          "5": 220,
+          "6": 53,
+          "7": 155,
+          "8": 43,
+          "9": 165,
+          "10": 88,
+          "11": 19,
+          "12": 164,
+          "13": 35,
+          "14": 134,
+          "15": 114,
+          "16": 242,
+          "17": 121,
+          "18": 125,
+          "19": 36,
+          "20": 238,
+          "21": 48,
+          "22": 217,
+          "23": 242,
+          "24": 89,
+          "25": 184,
+          "26": 199,
+          "27": 8,
+          "28": 38,
+          "29": 104,
+          "30": 45,
+          "31": 250
+        },
+        "recipient": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "reclaimed": false,
+        "route": "bank",
+        "sender": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "settled_at": "1798175534",
+        "token": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3"
+      }
+    },
+    {
+      "case": "third-party-claim",
+      "lock": {
+        "step": "lock 0.5 on bank",
+        "function": "lock",
+        "result": "SUCCESS",
+        "tx_hash": "ba6f388bc2a2920675f107ecacde416fb7908312862ac7a5c2293a89d7c52e16",
+        "ledger": 6430376,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/ba6f388bc2a2920675f107ecacde416fb7908312862ac7a5c2293a89d7c52e16",
+        "return_value": "26",
+        "result_xdr": {
+          "fee_charged": "354139",
+          "result": {
+            "tx_success": [
+              {
+                "op_inner": {
+                  "invoke_host_function": {
+                    "success": "6f6da0a0d6621a6c520ef4fa99a3b1b048cfd1f8ee92f06ec84f95f2a5852617"
+                  }
+                }
+              }
+            ]
+          },
+          "ext": "v0"
+        },
+        "quote_hash": "693be9df638e1f049904d9b58c485fa37199b6b392df6bf4ec2513312adfdb36",
+        "net_amount_stroops": 5000000,
+        "fee_stroops": 62500,
+        "deadline": 1798179136,
+        "payment_id": "26",
+        "horizon_verification": {
+          "url": "https://horizon-testnet.stellar.org/transactions/ba6f388bc2a2920675f107ecacde416fb7908312862ac7a5c2293a89d7c52e16",
+          "successful": true,
+          "ledger": 6430376,
+          "operation_count": 1,
+          "fee_charged": "354139",
+          "result_xdr": "AAAAAAAFZ1sAAAAAAAAAAQAAAAAAAAAYAAAAAG9toKDWYhpsUg70+pmjsbBIz9H47pLwbshPlfKlhSYXAAAAAA=="
+        }
+      },
+      "attempt": {
+        "step": "third party attempts claim_to for another wallet",
+        "function": "claim_to",
+        "result": "FAILED",
+        "tx_hash": "97c2ad834ce18b11ec318ca2e2d1308c626b0a498cba84edaaffa7e8e8a96b0e",
+        "ledger": 6430377,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/97c2ad834ce18b11ec318ca2e2d1308c626b0a498cba84edaaffa7e8e8a96b0e",
+        "return_value": null,
+        "result_xdr": {
+          "fee_charged": "13326",
+          "result": {
+            "tx_failed": [
+              {
+                "op_inner": {
+                  "invoke_host_function": "trapped"
+                }
+              }
+            ]
+          },
+          "ext": "v0"
+        },
+        "horizon_verification": {
+          "url": "https://horizon-testnet.stellar.org/transactions/97c2ad834ce18b11ec318ca2e2d1308c626b0a498cba84edaaffa7e8e8a96b0e",
+          "successful": false,
+          "ledger": 6430377,
+          "operation_count": 1,
+          "fee_charged": "13326",
+          "result_xdr": "AAAAAAAANA7/////AAAAAQAAAAAAAAAY/////gAAAAA="
+        }
+      },
+      "read_after_attempt": {
+        "amount": "5000000",
+        "claimed": false,
+        "deadline": "1798179136",
+        "dest": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "dest_muxed_id": null,
+        "fee": "62500",
+        "id": "26",
+        "legs": [
+          {
+            "bps": 10000,
+            "to": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E"
+          }
+        ],
+        "net_amount": "5000000",
+        "quote_hash": {
+          "0": 105,
+          "1": 59,
+          "2": 233,
+          "3": 223,
+          "4": 99,
+          "5": 142,
+          "6": 31,
+          "7": 4,
+          "8": 153,
+          "9": 4,
+          "10": 217,
+          "11": 181,
+          "12": 140,
+          "13": 72,
+          "14": 95,
+          "15": 163,
+          "16": 113,
+          "17": 153,
+          "18": 182,
+          "19": 179,
+          "20": 146,
+          "21": 223,
+          "22": 107,
+          "23": 244,
+          "24": 236,
+          "25": 37,
+          "26": 19,
+          "27": 49,
+          "28": 42,
+          "29": 223,
+          "30": 219,
+          "31": 54
+        },
+        "recipient": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "reclaimed": false,
+        "route": "bank",
+        "sender": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "settled_at": "0",
+        "token": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3"
+      }
+    },
+    {
+      "case": "deadline-reclaim",
+      "lock": {
+        "step": "lock 0.5 on usdc",
+        "function": "lock",
+        "result": "SUCCESS",
+        "tx_hash": "9e912ebb81c3a164f391b9e819adbbe6ac21a0840c0666b045edf50cb69fd063",
+        "ledger": 6430378,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/9e912ebb81c3a164f391b9e819adbbe6ac21a0840c0666b045edf50cb69fd063",
+        "return_value": "27",
+        "result_xdr": {
+          "fee_charged": "353669",
+          "result": {
+            "tx_success": [
+              {
+                "op_inner": {
+                  "invoke_host_function": {
+                    "success": "85db42bd36dd40220012c90dfa42354b6f6c14740cfcbb07d335e05677a6ee4b"
+                  }
+                }
+              }
+            ]
+          },
+          "ext": "v0"
+        },
+        "quote_hash": "b866d38b1cffc30d6dcc1fbcebd2086c508b4466c480804861ae64d517c9e79f",
+        "net_amount_stroops": 5000000,
+        "fee_stroops": 12500,
+        "deadline": 1798175569,
+        "payment_id": "27",
+        "horizon_verification": {
+          "url": "https://horizon-testnet.stellar.org/transactions/9e912ebb81c3a164f391b9e819adbbe6ac21a0840c0666b045edf50cb69fd063",
+          "successful": true,
+          "ledger": 6430378,
+          "operation_count": 1,
+          "fee_charged": "353669",
+          "result_xdr": "AAAAAAAFZYUAAAAAAAAAAQAAAAAAAAAYAAAAAIXbQr023UAiABLJDfpCNUtvbBR0DPy7B9M14FZ3pu5LAAAAAA=="
+        }
+      },
+      "reclaim": {
+        "step": "sender reclaims after deadline",
+        "function": "reclaim",
+        "result": "SUCCESS",
+        "tx_hash": "7a634a1e04d7a8d91c634d86f32e6047864029f9fda2e720b2811e5eb34f6661",
+        "ledger": 6430384,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/7a634a1e04d7a8d91c634d86f32e6047864029f9fda2e720b2811e5eb34f6661",
+        "return_value": null,
+        "result_xdr": {
+          "fee_charged": "8754",
+          "result": {
+            "tx_success": [
+              {
+                "op_inner": {
+                  "invoke_host_function": {
+                    "success": "721e24b37afc233acc2e4cda235f3923f96387b788166e7cbb04ed8459a27218"
+                  }
+                }
+              }
+            ]
+          },
+          "ext": "v0"
+        },
+        "horizon_verification": {
+          "url": "https://horizon-testnet.stellar.org/transactions/7a634a1e04d7a8d91c634d86f32e6047864029f9fda2e720b2811e5eb34f6661",
+          "successful": true,
+          "ledger": 6430384,
+          "operation_count": 1,
+          "fee_charged": "8754",
+          "result_xdr": "AAAAAAAAIjIAAAAAAAAAAQAAAAAAAAAYAAAAAHIeJLN6/CM6zC5M2iNfOSP5Y4e3iBZufLsE7YRZonIYAAAAAA=="
+        }
+      },
+      "second_reclaim": {
+        "step": "second reclaim attempt",
+        "function": "reclaim",
+        "result": "rejected during simulation",
+        "contract_error": 6,
+        "error": "HostError: Error(Contract, #6)",
+        "tx_hash": null
+      },
+      "read_after_reclaim": {
+        "amount": "5000000",
+        "claimed": false,
+        "deadline": "1798175569",
+        "dest": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "dest_muxed_id": null,
+        "fee": "12500",
+        "id": "27",
+        "legs": [
+          {
+            "bps": 10000,
+            "to": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E"
+          }
+        ],
+        "net_amount": "5000000",
+        "quote_hash": {
+          "0": 184,
+          "1": 102,
+          "2": 211,
+          "3": 139,
+          "4": 28,
+          "5": 255,
+          "6": 195,
+          "7": 13,
+          "8": 109,
+          "9": 204,
+          "10": 31,
+          "11": 188,
+          "12": 235,
+          "13": 210,
+          "14": 8,
+          "15": 108,
+          "16": 80,
+          "17": 139,
+          "18": 68,
+          "19": 102,
+          "20": 196,
+          "21": 128,
+          "22": 128,
+          "23": 72,
+          "24": 97,
+          "25": 174,
+          "26": 100,
+          "27": 213,
+          "28": 23,
+          "29": 201,
+          "30": 231,
+          "31": 159
+        },
+        "recipient": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "reclaimed": true,
+        "route": "usdc",
+        "sender": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "settled_at": "1798175579",
+        "token": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3"
+      }
+    },
+    {
+      "case": "95-5-split",
+      "lock": {
+        "step": "lock 2 on bank",
+        "function": "lock",
+        "result": "SUCCESS",
+        "tx_hash": "7adf9ee6f99970a7d5ea1de8959240baa429e5dc4b856d9cb4987447a9be101a",
+        "ledger": 6430385,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/7adf9ee6f99970a7d5ea1de8959240baa429e5dc4b856d9cb4987447a9be101a",
+        "return_value": "28",
+        "result_xdr": {
+          "fee_charged": "391283",
+          "result": {
+            "tx_success": [
+              {
+                "op_inner": {
+                  "invoke_host_function": {
+                    "success": "a7a7bdb10a33047ba5c306c6b82b354b5cb18440c5605c55def3da1882d3da6d"
+                  }
+                }
+              }
+            ]
+          },
+          "ext": "v0"
+        },
+        "quote_hash": "b8e7d363e5d2a70efa1458d190c2b445b886a7899649efd365aac7803b588ba8",
+        "net_amount_stroops": 20000000,
+        "fee_stroops": 250000,
+        "deadline": 1798179181,
+        "payment_id": "28",
+        "horizon_verification": {
+          "url": "https://horizon-testnet.stellar.org/transactions/7adf9ee6f99970a7d5ea1de8959240baa429e5dc4b856d9cb4987447a9be101a",
+          "successful": true,
+          "ledger": 6430385,
+          "operation_count": 1,
+          "fee_charged": "391283",
+          "result_xdr": "AAAAAAAF+HMAAAAAAAAAAQAAAAAAAAAYAAAAAKenvbEKMwR7pcMGxrgrNUtcsYRAxWBcVd7z2hiC09ptAAAAAA=="
+        }
+      },
+      "read_before_claim": {
+        "amount": "20000000",
+        "claimed": false,
+        "deadline": "1798179181",
+        "dest": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "dest_muxed_id": null,
+        "fee": "250000",
+        "id": "28",
+        "legs": [
+          {
+            "bps": 9500,
+            "to": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E"
+          },
+          {
+            "bps": 500,
+            "to": "GBQQ3SWQ4SJQKE2FLO6D7P3T23XMVSTF6YW6RQL42O2MVWFYL7AVDHDI"
+          }
+        ],
+        "net_amount": "20000000",
+        "quote_hash": {
+          "0": 184,
+          "1": 231,
+          "2": 211,
+          "3": 99,
+          "4": 229,
+          "5": 210,
+          "6": 167,
+          "7": 14,
+          "8": 250,
+          "9": 20,
+          "10": 88,
+          "11": 209,
+          "12": 144,
+          "13": 194,
+          "14": 180,
+          "15": 69,
+          "16": 184,
+          "17": 134,
+          "18": 167,
+          "19": 137,
+          "20": 150,
+          "21": 73,
+          "22": 239,
+          "23": 211,
+          "24": 101,
+          "25": 170,
+          "26": 199,
+          "27": 128,
+          "28": 59,
+          "29": 88,
+          "30": 139,
+          "31": 168
+        },
+        "recipient": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "reclaimed": false,
+        "route": "bank",
+        "sender": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "settled_at": "0",
+        "token": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3"
+      },
+      "claim": {
+        "step": "recipient claims 95/5 split",
+        "function": "claim",
+        "result": "SUCCESS",
+        "tx_hash": "4f4b4ecd046ff34bd5e6dac7e325086d0844257df32ff58ef35001cbd7c23847",
+        "ledger": 6430386,
+        "explorer": "https://stellar.expert/explorer/testnet/tx/4f4b4ecd046ff34bd5e6dac7e325086d0844257df32ff58ef35001cbd7c23847",
+        "return_value": null,
+        "result_xdr": {
+          "fee_charged": "14661",
+          "result": {
+            "tx_success": [
+              {
+                "op_inner": {
+                  "invoke_host_function": {
+                    "success": "a4104caecd46fb8bcb6bbdd233191dd502dc0e945e2ab18e7e7c11f7ee7408a3"
+                  }
+                }
+              }
+            ]
+          },
+          "ext": "v0"
+        },
+        "horizon_verification": {
+          "url": "https://horizon-testnet.stellar.org/transactions/4f4b4ecd046ff34bd5e6dac7e325086d0844257df32ff58ef35001cbd7c23847",
+          "successful": true,
+          "ledger": 6430386,
+          "operation_count": 1,
+          "fee_charged": "14661",
+          "result_xdr": "AAAAAAAAOUUAAAAAAAAAAQAAAAAAAAAYAAAAAKQQTK7NRvuLy2u90jMZHdUC3A6UXiqxjn58EffudAijAAAAAA=="
+        }
+      },
+      "balance_before": {
+        "sender": 4.48125,
+        "split_recipient": 0
+      },
+      "balance_after": {
+        "sender": 4.35625,
+        "split_recipient": 0.1
+      },
+      "read_after_claim": {
+        "amount": "20000000",
+        "claimed": true,
+        "deadline": "1798179181",
+        "dest": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "dest_muxed_id": null,
+        "fee": "250000",
+        "id": "28",
+        "legs": [
+          {
+            "bps": 9500,
+            "to": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E"
+          },
+          {
+            "bps": 500,
+            "to": "GBQQ3SWQ4SJQKE2FLO6D7P3T23XMVSTF6YW6RQL42O2MVWFYL7AVDHDI"
+          }
+        ],
+        "net_amount": "20000000",
+        "quote_hash": {
+          "0": 184,
+          "1": 231,
+          "2": 211,
+          "3": 99,
+          "4": 229,
+          "5": 210,
+          "6": 167,
+          "7": 14,
+          "8": 250,
+          "9": 20,
+          "10": 88,
+          "11": 209,
+          "12": 144,
+          "13": 194,
+          "14": 180,
+          "15": 69,
+          "16": 184,
+          "17": 134,
+          "18": 167,
+          "19": 137,
+          "20": 150,
+          "21": 73,
+          "22": 239,
+          "23": 211,
+          "24": 101,
+          "25": 170,
+          "26": 199,
+          "27": 128,
+          "28": 59,
+          "29": 88,
+          "30": 139,
+          "31": 168
+        },
+        "recipient": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "reclaimed": false,
+        "route": "bank",
+        "sender": "GA2KT3QP77IH7H3KANSL4VOYL475BIPQXRLR7FWJOADRQ5BGV7EWK67E",
+        "settled_at": "1798175589",
+        "token": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3"
+      }
+    }
+  ],
+  "wait_until": 1798175571,
+  "wait_ledger": {
+    "sequence": 6430383,
+    "closed_at": "2026-12-25T05:12:54Z"
+  },
+  "recorded_at": "2026-12-25T05:13:10.839Z",
+  "canonical_deployment": {
+    "wasm_sha256": "08c27a59bb55cc53bdaf3bf83f0015070317e533747f995d2cba09ecc02606c8",
+    "wasm_bytes": 15039,
+    "rebuilt_matches_deployed": true,
+    "repo_evidence": "evidence/escrow-channel-fee.json",
+    "live_contract_explorer": "https://lab.stellar.org/r/testnet/contract/CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA"
+  },
+  "horizon_verification_summary": {
+    "transactions_checked": 12,
+    "successful": 11,
+    "failed_expected": 1,
+    "source": "https://horizon-testnet.stellar.org"
+  }
+}
