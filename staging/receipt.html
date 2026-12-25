@@ -46,8 +46,8 @@
 
   <h1>Check a payout receipt yourself</h1>
   <p class="lede">Paste a receipt and this page proves it on its own. It recomputes the receipt's
-  signature in your browser, then reads the escrow contract and the claim transaction from the public
-  Stellar network. No PayoutFirst server is involved in the answer.</p>
+  signature in your browser, then reads the escrow contract v2 and the claim transaction from the public
+  Stellar network. It checks the payout legs too, because the settlement pays each leg separately. No PayoutFirst server is involved in the answer.</p>
 
   <textarea id="box" spellcheck="false" placeholder="Paste the receipt JSON here"></textarea>
   <div class="row">
@@ -74,21 +74,27 @@ const VALID_RECEIPT = {
   "payload": {
     "kind": "payoutfirst.receipt.v1",
     "network": "testnet",
-    "escrow": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
-    "account": "CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667",
-    "payment_id": 9,
-    "quote_hash": "b30e4b1882d5877fe478e9d9bbab663155b0fd7644698d29079c734611a381ef",
-    "net": "100000000",
-    "fee": "1250000",
-    "payout_address": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
-    "payout_id": 2001,
+    "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+    "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "payment_id": 8,
+    "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
+    "net": "30000000",
+    "fee": "375000",
+    "payout_address": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+    "payout_id": null,
+    "legs": [
+      {
+        "to": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+        "bps": 10000
+      }
+    ],
     "channel": "bank",
-    "claim_tx": "039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10",
-    "claim_ledger": 6429231,
-    "claim_closed_at": "2026-12-25T03:36:54Z"
+    "claim_tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+    "claim_ledger": 6431727,
+    "claim_closed_at": "2026-12-25T07:04:54Z"
   },
-  "signature": "b5b622184e2f5aaf88fae02ff2a88f0048eea74df43590965cfe136fe0d210256ed89fe64f5fe8b20a4281ea5830818196df69935ead771405215f92acf96419",
-  "signer_public_key": "044a9f4415d89cadd6135b5ac5963e84335cb87bde845c4207d9994a5affd58cc06448f2c83a69fc7fba4ff939442f68c91cb879a11aae3988a4fd23e403c1b25d",
+  "signature": "b7bca1b173c6bc007d318a425efc03a04d4c2cad27ff389a926fefe0549d8e7c41e445be65f26a15f46636e26217a23844abdb7e0b53c12c2fe8b3c73e766a00",
+  "signer_public_key": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87",
   "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
   "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
 };
@@ -96,28 +102,34 @@ const TAMPERED_RECEIPT = {
   "payload": {
     "kind": "payoutfirst.receipt.v1",
     "network": "testnet",
-    "escrow": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
-    "account": "CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667",
-    "payment_id": 9,
-    "quote_hash": "b30e4b1882d5877fe478e9d9bbab663155b0fd7644698d29079c734611a381ef",
-    "net": "100000001",
-    "fee": "1250000",
-    "payout_address": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
-    "payout_id": 2001,
+    "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+    "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "payment_id": 8,
+    "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
+    "net": "30000001",
+    "fee": "375000",
+    "payout_address": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+    "payout_id": null,
+    "legs": [
+      {
+        "to": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+        "bps": 10000
+      }
+    ],
     "channel": "bank",
-    "claim_tx": "039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10",
-    "claim_ledger": 6429231,
-    "claim_closed_at": "2026-12-25T03:36:54Z"
+    "claim_tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+    "claim_ledger": 6431727,
+    "claim_closed_at": "2026-12-25T07:04:54Z"
   },
-  "signature": "b5b622184e2f5aaf88fae02ff2a88f0048eea74df43590965cfe136fe0d210256ed89fe64f5fe8b20a4281ea5830818196df69935ead771405215f92acf96419",
-  "signer_public_key": "044a9f4415d89cadd6135b5ac5963e84335cb87bde845c4207d9994a5affd58cc06448f2c83a69fc7fba4ff939442f68c91cb879a11aae3988a4fd23e403c1b25d",
+  "signature": "b7bca1b173c6bc007d318a425efc03a04d4c2cad27ff389a926fefe0549d8e7c41e445be65f26a15f46636e26217a23844abdb7e0b53c12c2fe8b3c73e766a00",
+  "signer_public_key": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87",
   "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
   "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
 };
 
 const RPC = "https://soroban-testnet.stellar.org";
 const HORIZON = "https://horizon-testnet.stellar.org";
-const KNOWN_ESCROW = "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA";
+const KNOWN_ESCROW = "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3";
 
 const $ = (id) => document.getElementById(id);
 const hexToBytes = (h) => Uint8Array.from(h.match(/.{1,2}/g).map((b) => parseInt(b, 16)));
@@ -157,7 +169,7 @@ async function verifySignature(receipt) {
   return { ok, digest: bytesToHex(new Uint8Array(digest)) };
 }
 
-// read-only contract call: simulate payment_view, take the contract's own answer
+// read-only contract call: simulate the method, take the contract's own answer
 async function readPayment(escrow, id) {
   const S = window.StellarSdk;                       // loaded by the script tag above
   if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
@@ -169,6 +181,20 @@ async function readPayment(escrow, id) {
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
   return scValToNative(sim.result.retval);
+}
+
+// the signer the account contract itself records: the key a receipt must have been signed with
+async function readSigner(account) {
+  const S = window.StellarSdk;
+  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the account cannot be read");
+  const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, rpc } = S;
+  const server = new rpc.Server(RPC);
+  const c = new Contract(account);
+  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+    .addOperation(c.call("signer")).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return S.scValToNative(sim.result.retval);
 }
 
 function line(state, label, detail) {
@@ -216,7 +242,22 @@ async function run() {
     $("verify").disabled = false;
     return;
   }
-  line("pass", "Signer key", receipt.signer_public_key.slice(0, 24) + "… (the key carried in the receipt)");
+  // 1b. the key that signed must be the key the account contract records, not just a key the
+  // receipt carries: a receipt cannot vouch for its own signer.
+  let chainSigner = null;
+  try {
+    chainSigner = await readSigner(p.account);
+    const same = bytesToHex(chainSigner) === String(receipt.signer_public_key).toLowerCase();
+    line(same ? "pass" : "fail", "Signer recorded by the account contract",
+      `account ${String(p.account).slice(0, 12)}… says ${bytesToHex(chainSigner).slice(0, 24)}… · receipt carries ${String(receipt.signer_public_key).slice(0, 24)}…`);
+    if (!same) {
+      verdict(false, "INVALID", "The signature is genuine, but it was not made by the key the account contract records. A receipt cannot name its own signer.");
+      $("verify").disabled = false;
+      return;
+    }
+  } catch (e) {
+    line("info", "Account signer could not be read", String((e && e.message) || e).slice(0, 200));
+  }
 
   // 2. the contract's own record
   let view = null;
@@ -241,6 +282,8 @@ async function run() {
     matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
     matches = compare("Payout address", p.payout_address, view.dest) && matches;
     matches = compare("Payout id (muxed id)", p.payout_id, view.dest_muxed_id) && matches;
+    const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
+    matches = compare("Payout legs (bps @ address)", legsKey(p.legs), legsKey(view.legs)) && matches;
     matches = compare("Recipient account", p.account, view.recipient) && matches;
     matches = compare("Status", "CLAIMED", view.status) && matches;
     if (p.escrow !== KNOWN_ESCROW) line("info", "Different escrow contract", p.escrow);
