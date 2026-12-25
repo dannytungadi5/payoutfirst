@@ -327,7 +327,7 @@ async function lock() {
     state.payment = { id };
     // the id is the only way back to this payment, so it is written down before anything else can
     // fail: a reload with no parameters must still find the money
-    try { localStorage.setItem(LS_PAYMENT, JSON.stringify({ id, at: Date.now() })); } catch (e) { /* the page still works */ }
+    try { localStorage.setItem(LS_PAYMENT, JSON.stringify({ id, at: Date.now(), lockTx: res.hash })); } catch (e) { /* the page still works */ }
     $("pay-kv").hidden = false;
     $("p-id").textContent = "#" + id;
     $("p-net").textContent = PF.pft(state.answer.terms.net) + " " + PF.CFG.tokenCode;
@@ -351,6 +351,27 @@ async function lock() {
 
 /* ---------------------------------------------------------------- the payment */
 
+function storedPayment() {
+  try { return JSON.parse(localStorage.getItem(LS_PAYMENT) || "{}") || {}; } catch (e) { return {}; }
+}
+
+/* The transaction hashes are the proof a reader can check, so they live with the payment id rather
+ * than only in the log line of the moment: a reload must still show the lock, and after a reclaim
+ * the reclaim transaction replaces it. */
+function showStoredTx(id) {
+  const stored = storedPayment();
+  if (String(stored.id) !== String(id)) return;
+  if (stored.reclaimTx) {
+    $("l-tx").href = PF.txLink(stored.reclaimTx);
+    $("l-tx").textContent = "Reclaim transaction";
+    $("l-tx").hidden = false;
+  } else if (stored.lockTx) {
+    $("l-tx").href = PF.txLink(stored.lockTx);
+    $("l-tx").textContent = "Lock transaction";
+    $("l-tx").hidden = false;
+  }
+}
+
 async function refreshPayment() {
   if (!state.payment || !state.payment.id) return;
   try {
@@ -366,6 +387,7 @@ async function refreshPayment() {
     $("p-claim").textContent = location.origin + "/receive.html#claim=" + p.id;
     $("pay-links").hidden = false;
     $("l-track").href = "./track.html?id=" + p.id;
+    showStoredTx(p.id);
     $("reclaim").hidden = false;
     // the contract reports EXPIRED once the deadline has passed and LOCKED before it, and the
     // sender can take the money back in both of those states
@@ -395,7 +417,9 @@ async function reclaim() {
     const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
     const res = await PF.reclaimPayment({ id: state.payment.id, keypair: kp });
     say($("pay-log"), "reclaimed - tx " + res.hash, "good");
-    // the reclaim is a transaction too: give it the same link the lock gets, or the hash is lost
+    // the reclaim is a transaction too: it is written with the payment so a reload still shows it
+    const stored = storedPayment();
+    try { localStorage.setItem(LS_PAYMENT, JSON.stringify({ ...stored, id: state.payment.id, reclaimTx: res.hash })); } catch (e) { /* the page still works */ }
     $("pay-links").hidden = false;
     $("l-tx").href = PF.txLink(res.hash);
     $("l-tx").textContent = "Reclaim transaction";

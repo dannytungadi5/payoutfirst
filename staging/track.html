@@ -188,6 +188,9 @@ async function look(id) {
   const links = [];
   if (lockEv) links.push(`<a href="${txLink(lockEv.txHash)}" target="_blank" rel="noreferrer">lock transaction ${String(lockEv.txHash).slice(0, 10)}…</a>`);
   if (settleEv) links.push(`<a href="${txLink(settleEv.txHash)}" target="_blank" rel="noreferrer">${back ? "reclaim transaction" : "settlement transaction"} ${String(settleEv.txHash).slice(0, 10)}…</a>`);
+  // a payment always records its sender, and the sender page is where that side of the flow lives:
+  // without this link the reader of a Track page has no way back into it
+  if (view && view.sender) links.push(`<a href="/send.html#payment=${id}">open this payment on the sender page</a>`);
   links.push(`<a href="/receipt.html">check a receipt for this payment</a>`);
   $("links").innerHTML = links.join("");
   $("links").className = "links";

@@ -212,7 +212,11 @@ export async function balanceOf(publicKey) {
     const line = acct.balances.find((b) => b.asset_code === CFG.tokenCode && b.asset_issuer === CFG.tokenIssuer);
     return { xlm: native ? Number(native.balance) : 0, pft: line ? Number(line.balance) : 0, trustline: !!line };
   } catch (e) {
-    return { xlm: 0, pft: 0, trustline: false, missing: true };
+    // Horizon says 404 for an account that does not exist yet, and anything else is a reading
+    // problem: an outage is not an empty wallet, and the page must not say it is
+    const status = (e && e.response && e.response.status) || (e && e.status);
+    if (status === 404) return { xlm: 0, pft: 0, trustline: false, missing: true };
+    throw new Error("the balance could not be read from Horizon" + (status ? " (HTTP " + status + ")" : "") + ", so this is a reading problem and not an empty wallet");
   }
 }
 
