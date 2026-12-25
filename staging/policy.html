@@ -18,7 +18,8 @@
   .doc table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 14px; }
   .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
   .doc th { font: 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .doc td.mono { font: 12px/1.5 ui-monospace, monospace; word-break: break-all; }
+  .doc td.mono, .doc .mono { font: 12px/1.5 ui-monospace, monospace; word-break: break-all; }
+  .doc th, .doc td { overflow-wrap: anywhere; }
   .doc .box { border: 1px solid var(--ink); border-radius: 12px; padding: 14px 16px; margin: 18px 0; background: var(--card); }
   .doc code { font: 13px/1.5 ui-monospace, monospace; }
   .doc pre { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); white-space: pre-wrap; word-break: break-all; }
