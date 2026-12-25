@@ -134,6 +134,8 @@ export function createView(root) {
     const lockBtn = $('[data-action="lock"]');
     const reclaimBtn = $('[data-action="reclaim"]');
     const claimBtn = $('[data-action="claim"]');
+    const fundBtn = $('[data-action="fund"]');
+    const lockHint = $('[data-lock-hint]');
 
     const wallets = !!state.walletsReady;
     startBtn.hidden = wallets;
@@ -143,6 +145,24 @@ export function createView(root) {
     lockBtn.hidden = !wallets;
     lockBtn.textContent = "Lock " + fmt(net) + " PFT" + (state.quote ? " + " + fmt(fee) + " fee" : "");
     lockBtn.disabled = state.busy || !state.canLock;
+
+    // a dead button with no reason is the worst state on this screen: say which condition
+    // failed, and offer the only honest way out when the faucet has not funded the sender
+    const senderPft = state.sender && typeof state.sender.pft === "number" ? state.sender.pft : null;
+    fundBtn.hidden = !(wallets && senderPft !== null && senderPft <= 0);
+    fundBtn.disabled = !!state.busy;
+    fundBtn.textContent = state.busy === "funding" ? "Asking the faucet..." : "Retry funding";
+    let lockWhy = "";
+    if (wallets && !state.busy) {
+      if (senderPft !== null && senderPft <= 0) lockWhy = "the sender wallet holds no PFT yet, so there is nothing to lock";
+      else if (!state.quote) lockWhy = "reading the route fee from the contract";
+      else if (state.quote.blocked) lockWhy = "this route is above your fee cap";
+      else if (senderPft !== null && state.quote.total > senderPft + 1e-9) {
+        lockWhy = "the sender holds " + fmt(senderPft) + " PFT and this route needs " + fmt(state.quote.total) + " PFT";
+      }
+    }
+    lockHint.hidden = !lockWhy;
+    set("[data-lock-hint]", lockWhy);
 
     reclaimBtn.hidden = !(state.phase === "expired" || state.phase === "locked" || state.phase === "reclaiming");
     reclaimBtn.disabled = state.busy || state.phase !== "expired";
