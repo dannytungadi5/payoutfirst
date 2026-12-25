@@ -11,47 +11,52 @@
   var qr = document.querySelector(".qr-block");
   if (qr && qr.getAttribute("data-url") !== TRY_URL) { qr.hidden = true; console.warn("QR hidden: it encodes a different URL than TRY_URL"); }
 
-  /* ---------------------------------------------------------------- tabs */
-  var bar = document.querySelector(".tabbar");
-  var tabs = bar ? Array.prototype.slice.call(bar.querySelectorAll('[role="tab"]')) : [];
-  var wrap = document.querySelector(".tabbar-wrap");
-  var IDS = tabs.map(function (t) { return t.getAttribute("aria-controls"); });
+  /* --------------------------------------------------------------- page map */
+  var track = document.querySelector(".sm-track");
+  var stops = track ? Array.prototype.slice.call(track.querySelectorAll('[role="tab"]')) : [];
+  var fillEl = document.querySelector(".sm-fill");
+  var capEl = document.querySelector(".sm-cap");
+  var countEl = document.querySelector(".sm-i");
+  var IDS = stops.map(function (t) { return t.getAttribute("aria-controls"); });
+  var CAPS = {
+    demo: "A recorded testnet run, replayed step by step.",
+    why: "What the cost does to the person receiving the money.",
+    how: "The four moves from quote to proof.",
+    proof: "Every number on this page, with the source beside it.",
+    faq: "The questions a judge asks first."
+  };
 
-  function panelOf(id) { return document.getElementById(id); }
-
-  /* start the tab strip on a whole tab instead of mid-word */
-  function alignStrip(tab) {
-    if (!tab || !bar || bar.scrollWidth <= bar.clientWidth) return;
-    var br = bar.getBoundingClientRect();
-    var ar = tab.getBoundingClientRect();
-    if (ar.left < br.left || ar.right > br.right) bar.scrollLeft += (ar.left - br.left) - 12;
+  function paint(i) {
+    if (fillEl) fillEl.style.transform = "scaleX(" + (stops.length > 1 ? i / (stops.length - 1) : 1) + ")";
+    if (countEl) countEl.textContent = ("0" + (i + 1)).slice(-2);
+    if (capEl) {
+      var next = CAPS[IDS[i]] || "";
+      if (capEl.textContent !== next) {
+        capEl.textContent = next;
+        capEl.classList.remove("swap");
+        void capEl.offsetWidth;
+        capEl.classList.add("swap");
+      }
+    }
   }
 
-  /* the header and the tab bar are sticky, so a panel that starts at the
-     viewport top has its heading hidden behind them. Put the panel top just
-     below the pair, and only when the bar is already stuck. */
-  function alignToPanel(id) {
+  /* the map is not sticky, so a section is read by putting its top under the
+     header, never behind a bar */
+  function scrollToPanels() {
     var head = document.querySelector(".topbar");
-    var bar = document.querySelector(".tabbar-wrap");
-    var panel = document.getElementById(id);
-    if (!head || !bar || !panel) return;
-    if (bar.getBoundingClientRect().top > head.offsetHeight + 1) return;
-    var stick = head.offsetHeight + bar.offsetHeight;
-    var max = document.documentElement.scrollHeight - window.innerHeight;
-    var top = panel.getBoundingClientRect().top + window.scrollY - stick - 6;
-    var target = Math.max(0, Math.min(Math.round(top), max));
-    if (Math.abs(window.scrollY - target) > 2) {
-      window.scrollTo({ top: target, behavior: reduce ? "auto" : "smooth" });
-    }
+    var box = document.querySelector(".panels");
+    if (!head || !box) return;
+    var top = Math.max(0, Math.round(box.getBoundingClientRect().top + window.scrollY - head.offsetHeight - 12));
+    if (Math.abs(window.scrollY - top) > 2) window.scrollTo({ top: top, behavior: reduce ? "auto" : "smooth" });
   }
 
   function activate(id, moveFocus, updateHash) {
     if (IDS.indexOf(id) < 0) return false;
-    tabs.forEach(function (t) {
+    stops.forEach(function (t) {
       var on = t.getAttribute("aria-controls") === id;
       t.setAttribute("aria-selected", on ? "true" : "false");
       t.setAttribute("tabindex", on ? "0" : "-1");
-      var p = panelOf(t.getAttribute("aria-controls"));
+      var p = document.getElementById(t.getAttribute("aria-controls"));
       if (!p) return;
       if (on) {
         p.hidden = false;
@@ -66,41 +71,34 @@
       }
     });
     if (moveFocus) {
-      var active = tabs[IDS.indexOf(id)];
+      var active = stops[IDS.indexOf(id)];
       if (active) active.focus({ preventScroll: true });
     }
     if (updateHash !== false && history.replaceState) history.replaceState(null, "", "#" + id);
+    paint(IDS.indexOf(id));
     /* a panel that was hidden has no width while hidden, so anything that
        sizes itself to its box has to be measured again once it is shown */
     window.dispatchEvent(new Event("resize"));
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () {
-        window.dispatchEvent(new Event("resize"));
-        alignStrip(tabs[IDS.indexOf(id)]);
-      });
-    }
-    var activeTab = tabs[IDS.indexOf(id)];
-    alignStrip(activeTab);
     return true;
   }
 
-  if (tabs.length) {
-    tabs.forEach(function (t, i) {
+  if (stops.length) {
+    stops.forEach(function (t, i) {
       t.addEventListener("click", function (e) {
         e.preventDefault();
         activate(t.getAttribute("aria-controls"), false);
-        alignToPanel(t.getAttribute("aria-controls"));
+        scrollToPanels();
       });
       t.addEventListener("keydown", function (e) {
         var k = e.key, next = null;
-        if (k === "ArrowRight" || k === "ArrowDown") next = (i + 1) % tabs.length;
-        else if (k === "ArrowLeft" || k === "ArrowUp") next = (i - 1 + tabs.length) % tabs.length;
+        if (k === "ArrowRight" || k === "ArrowDown") next = (i + 1) % stops.length;
+        else if (k === "ArrowLeft" || k === "ArrowUp") next = (i - 1 + stops.length) % stops.length;
         else if (k === "Home") next = 0;
-        else if (k === "End") next = tabs.length - 1;
+        else if (k === "End") next = stops.length - 1;
         else if (k === " " || k === "Spacebar" || k === "Enter") { e.preventDefault(); activate(t.getAttribute("aria-controls"), true); return; }
         if (next === null) return;
         e.preventDefault();
-        activate(tabs[next].getAttribute("aria-controls"), true);
+        activate(stops[next].getAttribute("aria-controls"), true);
       });
     });
 
@@ -108,10 +106,33 @@
     activate(IDS.indexOf(initial) >= 0 ? initial : IDS[0], false, false);
     window.addEventListener("hashchange", function () {
       var id = (location.hash || "").replace("#", "");
-      if (IDS.indexOf(id) >= 0) { activate(id, false, false); alignToPanel(id); }
+      if (IDS.indexOf(id) >= 0) activate(id, false, false);
     });
   }
 
+  /* --------------------------------------------------- reveal on the way in
+     transform and opacity only: no layout work, so narrow widths stay smooth */
+  if (!reduce) {
+    var targets = document.querySelectorAll(
+      ".secmap, .panel > .sec-kick, .panel > .sec-h, .panel > .sec-sub, .num, .feat, " +
+      ".how-steps li, .faq, .recorded, .panel-split > *, .rules > *, .payments > *, .proof-cta, .beat"
+    );
+    Array.prototype.forEach.call(targets, function (el) {
+      el.setAttribute("data-rev", "");
+      var host = el.parentNode;
+      host.__revN = (host.__revN || 0) + 1;
+      el.style.setProperty("--rd", Math.min((host.__revN - 1) * 0.06, 0.36).toFixed(2) + "s");
+    });
+    if ("IntersectionObserver" in window) {
+      var ro = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { e.target.classList.add("rev"); ro.unobserve(e.target); }
+        });
+      }, { rootMargin: "0px 0px -6% 0px", threshold: 0.06 });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-rev]"), function (el) { ro.observe(el); });
+      window.__revWired = true;
+    }
+  }
 
   /* ------------------- the four routes, compared from the live demo state */
   function buildCompare() {
