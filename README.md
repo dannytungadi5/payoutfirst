@@ -187,4 +187,6 @@ The testnet regression scripts (`scripts/escrow_cases.py`, `escrow_demo_round.py
 
 **Open, and stated rather than hidden.** The paid-quote endpoint keeps used transactions in Workers KV, which has no compare-and-set, so two requests carrying the same payment at the same instant can both pass the replay check; sequential reuse is refused. The demo's session wallet holds its secret in the browser's localStorage, which is what makes it a demo wallet and not a custody product. The reconciliation page reads a public RPC endpoint and says on the page when it could not finish a ledger.
 
+The paid-quote endpoint is not enabled in this deployment: the page that described it is not served, and the key that signs a quote is not set, so nothing here offers it.
+
 **Not claimed.** There has been no external security audit and no fuzzing of these contracts. The testing in this repository is unit tests plus recorded testnet transactions. Nothing here is a promise of safety for real funds, and no real funds are involved: the asset is a self-issued test token on testnet.
