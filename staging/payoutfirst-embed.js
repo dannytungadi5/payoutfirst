@@ -291,6 +291,20 @@
     const totalFor = async (stroops, channel) => Number(await callRead("total_for", feeArgs(stroops, channel)));
     const channelBps = async (channel) => Number(await callRead("channel_bps", [S.nativeToScVal(channel, { type: "symbol" })]));
 
+    // where the fee goes, read from the contract itself rather than hardcoded in the page
+    let treasuryAddr = null;
+    async function loadTreasury() {
+      if (!state.wallet) return null;
+      if (treasuryAddr) { set("[data-treasury]", treasuryAddr); return treasuryAddr; }
+      try {
+        treasuryAddr = String(await callRead("treasury", []));
+        set("[data-treasury]", treasuryAddr);
+      } catch (e) {
+        set("[data-treasury]", "the contract did not answer: " + readableError(e));
+      }
+      return treasuryAddr;
+    }
+
     const readPayment = async (id) => {
       const server = new S.rpc.Server(cfg.rpcUrl);
       const account = await server.getAccount(state.wallet.publicKey);
@@ -470,6 +484,7 @@
       // Show exactly what payment_view recorded. Never derive an address the contract did not return.
       set("[data-waddr]", p.dest || "the contract returned no dest for this payment");
       set("[data-muxedid]", p.destMuxedId === null ? "none: the contract recorded a plain destination" : p.destMuxedId);
+      await loadTreasury();
       startClock(); sync();
       return p;
     }
