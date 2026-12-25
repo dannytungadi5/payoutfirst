@@ -19,13 +19,19 @@ def simulate_error(pid, to_addr, ref, passkey, account_id):
     """What the call returns in simulation: the contract error code, without submitting."""
     view = m.payment_view(pid)
     args = [m.U64(pid), m.muxed_scval(to_addr, ref), m.BYTES(bytes.fromhex(view["quote_hash"])),
-            m.I128(int(view["net_amount"])), m.I128(int(view["fee"])), m.U64(int(view["expiry"]))]
-    entry = m.auth_entry_for(account_id, ESCROW, "claim_to", args, passkey,
-                             m.server.get_latest_ledger().sequence + 100)
+            m.I128(int(view["net_amount"])), m.I128(int(view["fee"])), m.U64(int(view["expiry"])),
+            m.legs_scval(view.get("legs") or [])]
+    op = m.contract_op(ESCROW, "claim_to", args)
     acct = m.server.load_account(m.SOURCE["public"])
-    tx = (TransactionBuilder(acct, base_fee=1000, network_passphrase=m.NPASS)
-          .append_operation(m.contract_op(ESCROW, "claim_to", args)).set_timeout(60).build())
-    tx.transaction.operations[0].auth = [entry]
+    tx = (m.TransactionBuilder(acct, base_fee=1000, network_passphrase=m.NPASS)
+          .append_operation(op).set_timeout(60).build())
+    sim = m.server.simulate_transaction(tx)
+    entries = []
+    for result in sim.results or []:
+        entries.extend(getattr(result, "auth", None) or [])
+    op.auth = m.sign_account_entries(entries, passkey, account_id)
+    tx = (m.TransactionBuilder(m.server.load_account(m.SOURCE["public"]), base_fee=1000,
+                               network_passphrase=m.NPASS).append_operation(op).set_timeout(60).build())
     sim = m.server.simulate_transaction(tx)
     return {"simulation_error": str(sim.error)[:200] if getattr(sim, "error", None) else None,
             **m.contract_error_from_events(getattr(sim, "events", None))}
@@ -51,7 +57,7 @@ def main():
         ("period_limit", 15_0000000, 2003, keys["dest_allowed"].public_key),
         ("zero_xlm", 3_0000000, 2004, keys["dest_allowed"].public_key),
     ):
-        pid, out = m.lock_payment(keys, state, state["token"], net, name, ref)
+        pid, out = m.lock_payment(keys, state, state["token"], net, name, dest, ref)
         locks[name] = {"payment_id": pid, "tx": out.get("tx_hash"),
                        "destination": dest, "payout_id": ref, "net": net,
                        "error": out.get("simulation_error")}
@@ -62,7 +68,8 @@ def main():
         "escrow_contract": ESCROW, "token_contract": m.TOKEN,
         "origin": m.ORIGIN, "rp_id": m.RP_ID,
         "account_contract": account_id,
-        "deploy_tx": state.get("deploy_tx"), "init_tx": state.get("init_tx"),
+        "deploy_tx": state.get("deploy_tx"),
+        "setup": "the account's constructor runs inside the deploy transaction, so there is no separate init call",
         "passkey": {"credential_id": passkey.credential_id,
                     "public_key_uncompressed": passkey.public_key_uncompressed().hex(),
                     "curve": "secp256r1 (P-256)",
