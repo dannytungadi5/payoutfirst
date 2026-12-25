@@ -447,12 +447,17 @@ def verify(receipt):
                 failures.append("the receipt names token contract %s but the escrow recorded %s"
                                 % (payload.get("token"), token))
             else:
-                code = str(payload.get("asset") or "").split(":")[0]
+                asset = str(payload.get("asset") or "")
                 try:
-                    on_chain = str(sc.to_native(sim_read(token, "name", [])))
-                    if code != on_chain:
+                    # sim_read already returns the native value; a token contract may name itself
+                    # with the bare code or with code:issuer, so compare the parts, not the string
+                    on_chain = str(sim_read(token, "name", []))
+                    a_code, _, a_issuer = asset.partition(":")
+                    b_code, _, b_issuer = on_chain.partition(":")
+                    same = a_code == b_code and (not a_issuer or not b_issuer or a_issuer == b_issuer)
+                    if not same:
                         failures.append("the receipt calls the asset %r but token contract %s calls "
-                                        "itself %r" % (code, token, on_chain))
+                                        "itself %r" % (asset, token, on_chain))
                 except Exception as exc:
                     print("note: the token contract did not answer name() (%s), so only its address "
                           "was checked" % short(exc), file=sys.stderr)
