@@ -17,7 +17,8 @@
   .doc .lede { max-width: 68ch; }
   .doc .fine { color: var(--muted); font-size: 13px; }
   .doc table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 14px; }
-  .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; overflow-wrap: anywhere; }
+  .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; overflow-wrap: normal; }
+  .doc .scroll { overflow-x: auto; }
   .doc th { font: 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .doc td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .doc td.mono, .doc .mono { font: 12px/1.5 ui-monospace, monospace; word-break: break-all; }
@@ -50,7 +51,7 @@
   <p class="lede">A cross-border payout can run four ways. What separates them is not the fee table, it is what the person receiving the money knows before it moves and what the person paying holds afterwards. Each claim below names the function, event or verifier check in this repository that makes it true, so a reader can check it instead of believing it.</p>
 
   <h2>1. Four ways to move the same money</h2>
-  <table>
+  <div class="scroll"><table>
     <thead>
       <tr><th>How the payout runs</th><th>What the recipient knows before money moves</th><th>What the payer holds afterwards</th><th>What enforces it in this build</th></tr>
     </thead>
@@ -85,7 +86,7 @@
         </td>
       </tr>
     </tbody>
-  </table>
+  </table></div>
   <p class="fine">The first three rows describe the alternatives as they are, not as this build implements them. Where the answer is "nothing here", it says so, because a comparison that claims to replace a bank is not a comparison a buyer can use.</p>
 
   <h2>2. What the difference is worth to a buyer</h2>
@@ -94,20 +95,20 @@
 
   <h3>Who pays, and why not a spreadsheet and a bank transfer</h3>
   <p>Three parties pay for something in this flow, and each one pays a different part:</p>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>Who</th><th>Pays what</th><th>Where that number comes from</th></tr></thead>
     <tbody>
       <tr><td>The sender</td><td>The net, plus the channel fee on top. On the second policy account's settled payment that was 0.003 PFT net with a 0.0000375 PFT fee, the bank channel's 125 bps.</td><td><code>fee_for</code> and <code>total_for</code> on the escrow; the fee is charged on the net, never taken out of it.</td></tr>
       <tr><td>The recipient</td><td>Nothing. The net is what arrives.</td><td>The same two functions: the net is an input, not a result.</td></tr>
       <tr><td>The operator</td><td>The Stellar network fee for the claim, and the local payout. In this build a relayer pays the claim fee, so an account holding no XLM can still be paid.</td><td>Payment 97 was claimed by a relayer for an account with a zero XLM balance; the transaction is on <a href="../policy.html">the policy page</a>.</td></tr>
     </tbody>
-  </table>
+  </table></div>
   <p><strong>Why not a spreadsheet and a bank transfer.</strong> A spreadsheet is cheaper than any software, so the honest answer is not that this costs less. It is that a spreadsheet cannot hold the thing this build is about: the quote both sides signed. With a spreadsheet, the payer decides the fee and the route, keys the transfer by hand, and the recipient learns the net when the money lands. Nothing in that flow can refuse a payment whose terms changed after the recipient agreed, because there is no agreed record to compare against. Here the refusal is a transaction: the escrow's own refusals are five paired cases in the <a href="../judge.html">judge walkthrough</a>, and the account policy's are three on <a href="../policy.html">the policy page</a>.</p>
   <p>What a bank transfer costs on this corridor is measurable and this build is not a replacement for it: the World Bank puts the average total cost of a US$200 transfer on the US to Indonesia corridor at 5.71%, fees plus the exchange-rate margin it reports separately, as the <a href="../pilot.html">pilot page</a> notes. The contract's fee is one component of a total cost and this page will not set it beside that 5.71% as if the rest were free. No market size, volume or adoption number is claimed anywhere on this page, because none of it is sourced.</p>
 
   <h3>The boundary an operator integrates against</h3>
   <p class="fine">Proposed shapes, labelled as proposed: nothing in this build calls an operator's API yet, so these are the interface a pilot would agree on, not an integration that exists.</p>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>Direction</th><th>Shape</th></tr></thead>
     <tbody>
       <tr><td>Operator sends</td><td class="mono">{ recipient, net_amount, route, legs: [{ to, bps }], destination, deadline }</td></tr>
@@ -115,7 +116,7 @@
       <tr><td>Operator reads back</td><td class="mono">the lock and settlement transaction hashes, and the receipt, which names the asset and the settlement kind</td></tr>
       <tr><td>Operator does after settlement</td><td>credits the recipient's bank or wallet in local currency, outside this build</td></tr>
     </tbody>
-  </table>
+  </table></div>
 
   <h3>What the operator needs before a pilot</h3>
   <ul>
@@ -136,10 +137,10 @@
 
   <h3>Return on the fee at three amounts</h3>
   <p>The escrow charges the sender a fee in basis points of the net, per channel. This table is computed in the browser from <code>cost-model.json</code>, which is written from <code>channel_bps</code> on the deployed contract, so no number here is typed by hand.</p>
-  <table>
+  <div class="scroll"><table>
     <thead><tr><th>Channel</th><th>Contract bps</th><th>Fee on 200</th><th>Fee on 2,000</th><th>Fee on 20,000</th></tr></thead>
     <tbody id="roi-rows"><tr><td colspan="5">Reading the contract's price file...</td></tr></tbody>
-  </table>
+  </table></div>
   <p class="fine" id="roi-note"></p>
   <div class="box">
     <p><strong>The fee is not a total cost of production, and this page will not present it as one.</strong> The contract fee carries no FX conversion and no anchor or payout-partner cost. It is the part of the price this contract sets. Anything a buyer compares against a remittance price has to add the conversion, the partner's payout cost and the operator's own cost, and none of those are in this build. The repository says the same thing in the README, and the pilot page says it next to its own table.</p>
