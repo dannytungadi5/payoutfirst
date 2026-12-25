@@ -1,10 +1,14 @@
 {
   "original": {
     "file": "evidence/receipt-9.json",
-    "result": "VALID: signature, escrow record and ledger all agree"
+    "result": "VALID: signature, escrow record and settlement transaction all agree"
   },
   "tampered_net_plus_one": {
     "file": "evidence/receipt-9-tampered.json",
-    "result": "INVALID: signature does not verify against the passkey public key in the receipt"
+    "result": "INVALID: signature does not verify against the signer recorded in account contract CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667; receipt net (100000001) does not match the escrow record (100000000)"
+  },
+  "forged_key_and_lock_tx": {
+    "file": "evidence/receipt-9-forged-anytx.json",
+    "result": "INVALID: signature does not verify against the signer recorded in account contract CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667; the receipt says the claim closed at 2026-12-25T06:00:00Z but transaction 24ada49299e33db8e5cc3e2f73f142d82867a44481b8fe52c4fdc46b3e0be39c closed at 2026-12-25T05:12:09Z; transaction 24ada49299e33db8e5cc3e2f73f142d82867a44481b8fe52c4fdc46b3e0be39c does not call claim or claim_to on escrow CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA for payment 9 with the arguments that were locked, so it is not this payment's settlement"
   }
 }
