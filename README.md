@@ -4,7 +4,7 @@ PayoutFirst is an escrow payout rail on Stellar. The recipient picks the payout 
 
 **Testnet only.** The amounts below are test tokens issued on testnet. Nothing here is real money, and there is no anchor integration.
 
-- [Live testnet demo](https://feat-settlement-v2.payoutfirst-staging.pages.dev/)
+- [Live testnet demo](https://main.payoutfirst-staging.pages.dev/)
 - [Landing page](https://landing.payoutfirst.pages.dev/)
 - [Source repository](https://github.com/dannytungadi5/payoutfirst)
 - [MIT License](LICENSE)
