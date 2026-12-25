@@ -589,6 +589,7 @@ async function claim() {
     ], [S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     addTx("claim", res.hash);
     state.claimLog = "claimed " + units(p.net) + " " + cfg.tokenCode + " - tx " + res.hash.slice(0, 10) + "...";
+    state.log = "the recipient claimed payment #" + p.id + " - tx " + res.hash.slice(0, 10) + "...";
     await refreshPayment();
     await refreshBalances();
   } catch (e) {
