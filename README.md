@@ -25,7 +25,7 @@ The hosted demo pages may run an older build than the contracts described below.
 2. `lock` takes the sender's signature and the recipient's.
 3. Before the deadline, the recipient calls `claim_to` with the same quote: destination, payout id, quote hash, net, fee, expiry and legs. Anything that does not match the stored record is refused.
 4. After the deadline, the sender calls `reclaim` and gets the net plus the fee back.
-5. Anyone can read the payment. `payment_view(id)` returns the status, quote hash, net, fee, expiry, destination, payout id and legs. `read_payment(id)` returns the whole record. `payment_view(id)` is the only status the contract guarantees: `status(id)` returns `LOCKED`, `CLAIMED` or `RECLAIMED` and does not report `EXPIRED`, so read `payment_view` whenever the deadline matters.
+5. Anyone can read the payment. `read_payment(id)` returns the whole record, and `payment_view(id)` returns the status, quote hash, net, fee, expiry, destination, payout id and legs. `payment_view(id)` is the only status the contract guarantees: `status(id)` returns `LOCKED`, `CLAIMED` or `RECLAIMED` and does not report `EXPIRED`, so read `payment_view` whenever the deadline matters.
 
 ## The recipient account
 
