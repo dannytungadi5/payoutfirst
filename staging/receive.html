@@ -88,7 +88,7 @@
 
   <section class="card" id="c-answer" data-state="off">
     <h2><span class="num">04</span> Your answer, back to the sender</h2>
-    <p class="sub">Signing writes your signature over exactly these terms: this sender, this amount, this channel, this split, this deadline. It is a signature, not a key: it can authorise this one lock and nothing else, and it expires.</p>
+    <p class="sub">Signing writes your signature over exactly these terms: this sender, this amount, this channel, this split, this deadline, and the fee and total the contract charges for this channel. It is a signature, not a key: it can authorise this one lock and nothing else, and it expires.</p>
     <div class="btn-line"><button class="btn" type="button" id="sign" disabled>Sign this lock</button></div>
     <div class="code-box" id="answer-code" hidden></div>
     <div class="field" id="answer-link-wrap" hidden>
@@ -308,10 +308,31 @@ async function signLock() {
   if (state.busy || !state.wallet || !state.request) return;
   state.busy = true;
   $("sign").disabled = true;
-  say($("answer-log"), "signing the lock for these terms...");
+  say($("answer-log"), "reading the contract's fee for this channel, so the number you sign is the number it charges...");
   try {
     const S = PF.sdkSync();
     const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
+    const net = Number(state.request.net);
+    const route = state.route;
+    // the fee is part of what the recipient agrees to, so it is read before signing and never
+    // guessed: a page that cannot read it has no number to put in front of them
+    let fee = null;
+    let total = null;
+    let feeError = null;
+    try {
+      fee = await PF.feeFor(net, route);
+      total = await PF.totalFor(net, route);
+    } catch (e) {
+      feeError = e;
+    }
+    if (feeError || fee === null || fee === undefined || total === null || total === undefined) {
+      throw new Error("the contract's fee for " + (PF.CFG.routeNames[route] || route) + " could not be read just now, so there is no number to sign against. This is a read failure on the escrow contract, not something you did. Nothing was signed and nothing was sent; try again in a moment.");
+    }
+    fee = Number(fee);
+    total = Number(total);
+    if (total !== net + fee) {
+      throw new Error("the contract answered with a fee and a total that do not add up for " + (PF.CFG.routeNames[route] || route) + ". Nothing was signed and nothing was sent; try again in a moment, and if it keeps happening the contract's channel table is what needs a look.");
+    }
     const args = PF.lockArgs({
       sender: state.request.sender,
       recipient: state.wallet.publicKey,
@@ -323,15 +344,17 @@ async function signLock() {
       dest: state.wallet.publicKey,
     });
     const { entry, expiresAtLedger } = await PF.signLockEntry({ keypair: kp, args });
-    const code = PF.entryToCode(entry);
-    const terms = PF.describeLock(entry);
-    state.signed = { entry, code, terms, expiresAtLedger };
+    const lock = PF.describeLock(entry);
+    const terms = PF.termsFromLock(lock, fee, total);
+    const sig = PF.signTerms({ keypair: kp, terms });
+    const code = PF.entryToCode(entry, terms, sig);
+    state.signed = { entry, code, terms, lock, expiresAtLedger };
     $("answer-code").hidden = false;
     $("answer-code").textContent = code;
     $("answer-link-wrap").hidden = false;
     const link = location.origin + location.pathname + "#choice=" + code;
     $("answer-link").value = link;
-    say($("answer-log"), "signed. Send the link above to the sender. The signature is valid until ledger " + expiresAtLedger + " (about an hour).", "good");
+    say($("answer-log"), "signed. You agreed to " + PF.pft(net) + " " + PF.CFG.tokenCode + " to you, a " + PF.pft(fee) + " " + PF.CFG.tokenCode + " channel fee, and " + PF.pft(total) + " " + PF.CFG.tokenCode + " paid by the sender. Your signature covers those numbers: if the contract's fee for this channel changes before the sender locks, their page refuses the lock and asks you to sign again. Send the link above to the sender. The signature is valid until ledger " + expiresAtLedger + " (about an hour).", "good");
     card("c-answer", "done");
     renderChoice();
     waitForLock();

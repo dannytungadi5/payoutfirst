@@ -471,9 +471,97 @@ export function describeLock(entry) {
   };
 }
 
-export function entryToCode(entry) {
-  const b64 = entry.toXDR("base64");
-  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+/* ------------------------------------------------------------- the signed terms
+ *
+ * The entry's signature covers the lock, and the lock has no fee argument: the contract works the
+ * fee out from the channel when the lock lands. So the fee and the total the recipient is shown are
+ * signed here as well, over exactly the terms below, with the same key that signs the entry. The
+ * sender's page checks that signature, then checks that the contract's fee for that channel is
+ * still the number the recipient signed. If it is not, the lock is refused before it is built.
+ *
+ * Both signatures are made by the wallet in each browser. Nothing here holds a key. */
+
+const TERMS_DOMAIN = "payoutfirst.terms.v1";
+
+/* The terms a recipient signs, taken from the lock they are signing plus the two numbers the
+ * contract gave them for it. */
+export function termsFromLock(lock, fee, total) {
+  return {
+    escrow: lock.contractId,
+    sender: lock.sender,
+    recipient: lock.recipient,
+    token: lock.token,
+    net: Number(lock.net),
+    route: lock.route,
+    fee: Number(fee),
+    total: Number(total),
+    quoteHash: lock.quoteHash,
+    deadline: Number(lock.deadline),
+    legs: (lock.legs || []).map((l) => ({ to: String(l.to), bps: Number(l.bps) })),
+    dest: lock.dest,
+  };
+}
+
+/* One fixed order and no whitespace, so both browsers sign the same bytes whatever their JSON
+ * would have done with key order. */
+export function termsText(t) {
+  return TERMS_DOMAIN + "\n" + JSON.stringify([
+    String(t.escrow), String(t.sender), String(t.recipient), String(t.token),
+    String(t.net), String(t.route), String(t.fee), String(t.total),
+    String(t.quoteHash), String(t.deadline),
+    (t.legs || []).map((l) => [String(l.to), Number(l.bps)]),
+    String(t.dest),
+  ]);
+}
+
+const termsBytes = (t) => new TextEncoder().encode(termsText(t));
+
+export function signTerms({ keypair, terms }) {
+  return hex(keypair.sign(termsBytes(terms)));
+}
+
+export function verifyTerms({ terms, sigHex, publicKey }) {
+  try {
+    const S = sdkSync();
+    const kp = S.Keypair.fromPublicKey(String(publicKey || ""));
+    return kp.verify(termsBytes(terms), bytesFromHex(sigHex));
+  } catch (e) { return false; }
+}
+
+/* The signed terms against the lock they came with. Anything the two disagree about is named, so
+ * the page can say which field is wrong instead of just "invalid". */
+export function termsAgainstLock(t, lock) {
+  const bad = [];
+  const eq = (name, a, b) => { if (String(a) !== String(b)) bad.push(name); };
+  eq("escrow", t.escrow, lock.contractId);
+  eq("sender", t.sender, lock.sender);
+  eq("recipient", t.recipient, lock.recipient);
+  eq("token", t.token, lock.token);
+  eq("amount", Number(t.net), Number(lock.net));
+  eq("channel", t.route, lock.route);
+  eq("quote hash", t.quoteHash, lock.quoteHash);
+  eq("deadline", Number(t.deadline), Number(lock.deadline));
+  eq("destination", t.dest, lock.dest);
+  const a = (t.legs || []).map((l) => String(l.to) + ":" + Number(l.bps)).join(",");
+  const b = (lock.legs || []).map((l) => String(l.to) + ":" + Number(l.bps)).join(",");
+  if (a !== b) bad.push("split");
+  if (Number(t.total) !== Number(t.net) + Number(t.fee)) bad.push("total");
+  return bad;
+}
+
+/* The answer the recipient sends back: their signed entry, the terms they signed, and that
+ * signature. The entry alone still decodes, so an answer made before the fee was signed can be
+ * recognised and refused with a reason instead of an error. */
+const b64url = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = (s) => {
+  const b64 = String(s).replace(/-/g, "+").replace(/_/g, "/");
+  return decodeURIComponent(escape(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4))));
+};
+
+export function entryToCode(entry, terms, sig) {
+  const b64 = entry.toXDR("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  if (!terms || !sig) return b64;
+  return "pf2." + b64url(JSON.stringify({ v: 2, e: b64, t: terms, s: sig }));
 }
 
 export function codeToEntry(code) {
@@ -482,6 +570,19 @@ export function codeToEntry(code) {
   const b64 = clean.replace(/-/g, "+").replace(/_/g, "/");
   const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
   return S.xdr.SorobanAuthorizationEntry.fromXDR(padded, "base64");
+}
+
+export function codeToAnswer(code) {
+  const clean = String(code || "").trim().replace(/\s+/g, "");
+  if (clean.startsWith("pf2.")) {
+    let body;
+    try { body = JSON.parse(unb64url(clean.slice(4))); } catch (e) { body = null; }
+    if (!body || body.v !== 2 || !body.e || !body.t || !body.s) {
+      throw new Error("that answer code is not complete; ask the recipient to copy the whole link again");
+    }
+    return { entry: codeToEntry(body.e), terms: body.t, sig: body.s, legacy: false };
+  }
+  return { entry: codeToEntry(clean), terms: null, sig: null, legacy: true };
 }
 
 /* A signature from one side over the lock, with no simulation and no other party's help: the

@@ -93,8 +93,9 @@
       <div><dt>recipient</dt><dd id="a-recipient">—</dd></div>
       <div><dt>amount</dt><dd id="a-net" class="strong">—</dd></div>
       <div><dt>channel</dt><dd id="a-route">—</dd></div>
-      <div><dt>channel fee</dt><dd id="a-fee">—</dd></div>
-      <div><dt>you pay</dt><dd id="a-total">—</dd></div>
+      <div><dt>channel fee, as signed</dt><dd id="a-fee">—</dd></div>
+      <div><dt>you pay, as signed</dt><dd id="a-total">—</dd></div>
+      <div><dt>contract fee now</dt><dd id="a-fee-now">—</dd></div>
       <div><dt>split</dt><dd id="a-legs">—</dd></div>
       <div><dt>deadline</dt><dd id="a-deadline">—</dd></div>
       <div><dt>quote hash</dt><dd id="a-hash">—</dd></div>
@@ -259,24 +260,38 @@ async function readAnswer() {
   const raw = PF.codeFromPasted($("ans-paste").value, "choice");
   if (!raw) { say($("ans-log"), "paste the answer you were sent first", "bad"); return; }
   try {
-    let entry;
+    let answer;
     try {
-      entry = PF.codeToEntry(raw);
+      answer = PF.codeToAnswer(raw);
     } catch (e) {
       throw new Error("that answer is not a complete signature. A link or code that was cut off when it was copied cannot be read; ask the recipient to send the whole link again");
     }
+    if (answer.legacy) {
+      throw new Error("this answer was made before the channel fee became part of the terms, so the fee it agreed to cannot be checked here. Nothing was sent. Ask the recipient to sign again from their page.");
+    }
+    const entry = answer.entry;
     const terms = PF.describeLock(entry);
     if (terms.contractId !== PF.CFG.escrow) throw new Error("this answer is signed for a different escrow contract");
     if (terms.method !== "lock") throw new Error("this answer does not authorise a lock");
-    state.answer = { entry, terms };
+    if (!PF.verifyTerms({ terms: answer.terms, sigHex: answer.sig, publicKey: terms.signer })) {
+      throw new Error("the fee terms in this answer are not signed by the address that signed the lock, so this page cannot tell what the recipient agreed to pay. Nothing was sent. Ask them to send the answer again from their page.");
+    }
+    const drifted = PF.termsAgainstLock(answer.terms, terms);
+    if (drifted.length) {
+      throw new Error("the signed terms do not describe the lock they came with (" + drifted.join(", ") + " differ), so this page will not treat them as one agreement. Nothing was sent. Ask the recipient to send the answer again.");
+    }
+    const signed = answer.terms;
+    const bps = await PF.channelBps(terms.route).catch(() => null);
+    const feeNow = await PF.feeFor(terms.net, terms.route).catch(() => null);
+    const totalNow = await PF.totalFor(terms.net, terms.route).catch(() => null);
+    state.answer = { entry, terms, signed, feeNow, totalNow };
     $("ans-kv").hidden = false;
     $("a-recipient").textContent = PF.short(terms.recipient);
     $("a-net").textContent = PF.pft(terms.net) + " " + PF.CFG.tokenCode;
     $("a-route").textContent = PF.CFG.routeNames[terms.route] || terms.route;
-    const bps = await PF.channelBps(terms.route).catch(() => null);
-    const fee = await PF.feeFor(terms.net, terms.route).catch(() => null);
-    $("a-fee").textContent = fee === null ? "—" : PF.pft(fee) + " " + PF.CFG.tokenCode + (bps === null ? "" : " (" + (bps / 100).toFixed(2) + "%)");
-    $("a-total").textContent = fee === null ? "—" : PF.pft(terms.net + fee) + " " + PF.CFG.tokenCode;
+    $("a-fee").textContent = PF.pft(signed.fee) + " " + PF.CFG.tokenCode + (bps === null ? "" : " (" + (bps / 100).toFixed(2) + "%)");
+    $("a-total").textContent = PF.pft(signed.total) + " " + PF.CFG.tokenCode;
+    $("a-fee-now").textContent = feeNow === null ? "could not be read" : PF.pft(feeNow) + " " + PF.CFG.tokenCode + " fee, " + PF.pft(totalNow === null ? Number(terms.net) + Number(feeNow) : totalNow) + " " + PF.CFG.tokenCode + " in total";
     $("a-legs").textContent = terms.legs.map((l) => (l.bps / 100) + "% to " + PF.short(l.to)).join(", ");
     $("a-deadline").textContent = fmtTime(terms.deadline) + " (" + countdown(terms.deadline) + ")";
     $("a-hash").textContent = terms.quoteHash.slice(0, 16) + "…";
@@ -293,19 +308,31 @@ async function readAnswer() {
       problems.push("no request is open in this browser, so this page cannot check the answer against one; read the terms above before locking");
     }
     if (terms.deadline <= Date.now() / 1000) problems.push("the deadline in this answer has already passed");
+
+    // the fee the recipient signed against the fee the contract charges now: a mismatch is not a
+    // warning to click past, it is the reason the lock is not sent
+    let feeStops = null;
+    if (feeNow === null || totalNow === null) {
+      feeStops = "the contract's fee for this channel could not be read just now, so there is nothing to compare the signed fee against. This is a read failure on the contract, not a mismatch. Read the answer again in a moment.";
+    } else if (Number(feeNow) !== Number(signed.fee) || Number(totalNow) !== Number(signed.total)) {
+      feeStops = "the channel fee is not the one the recipient signed: they signed a " + PF.pft(signed.fee) + " " + PF.CFG.tokenCode + " fee and " + PF.pft(signed.total) + " " + PF.CFG.tokenCode + " in total, and the contract charges a " + PF.pft(feeNow) + " " + PF.CFG.tokenCode + " fee and " + PF.pft(totalNow) + " " + PF.CFG.tokenCode + " in total now. The lock is refused, because the recipient agreed to the earlier number. Ask them to sign again with the fee as it is now.";
+    }
+
     $("ans-paste-wrap").hidden = true;
     $("ans-read").hidden = true;
     $("lock").hidden = false;
     // a request that is open in this browser is the check that matters; without one the terms are
     // shown and the sender decides, because nothing here can prove what they asked for
-    $("lock").disabled = !state.wallet || (!!state.request && problems.length > 0);
+    $("lock").disabled = !state.wallet || !!feeStops || (!!state.request && problems.length > 0);
     card("c-answer", "done");
     if (!state.wallet) {
       say($("ans-log"), "create a wallet first: the lock is signed by it. The terms above are what the recipient signed.", "bad");
+    } else if (feeStops) {
+      say($("ans-log"), feeStops, "bad");
     } else if (problems.length) {
       say($("ans-log"), "check this before locking: " + problems.join("; "), "bad");
     } else {
-      say($("ans-log"), "the answer matches the request you made: same sender, amount, quote hash and deadline. Locking moves " + PF.pft(terms.net) + " + fee out of your wallet.", "good");
+      say($("ans-log"), "the answer matches the request you made: same sender, amount, quote hash, deadline and channel fee. Locking moves " + PF.pft(signed.total) + " " + PF.CFG.tokenCode + " out of your wallet: " + PF.pft(terms.net) + " to them and " + PF.pft(signed.fee) + " fee.", "good");
     }
   } catch (e) {
     say($("ans-log"), PF.readableError(e), "bad");
@@ -318,10 +345,19 @@ async function lock() {
   if (state.busy || !state.answer || !state.wallet) return;
   state.busy = true;
   $("lock").disabled = true;
-  say($("ans-log"), "signing your half of the lock and sending it...");
+  say($("ans-log"), "checking the signed fee against the contract, then signing your half of the lock...");
   try {
     const S = PF.sdkSync();
     const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
+    // the check is made again here, not only when the answer was read: the fee can move in between
+    const feeNow = await PF.feeFor(state.answer.terms.net, state.answer.terms.route).catch(() => null);
+    const totalNow = await PF.totalFor(state.answer.terms.net, state.answer.terms.route).catch(() => null);
+    if (feeNow === null || totalNow === null) {
+      throw new Error("the contract's fee could not be read just now, so the lock was not sent and nothing was spent. Try again in a moment.");
+    }
+    if (Number(feeNow) !== Number(state.answer.signed.fee) || Number(totalNow) !== Number(state.answer.signed.total)) {
+      throw new Error("the channel fee changed after the recipient signed: " + PF.pft(state.answer.signed.fee) + " " + PF.CFG.tokenCode + " then, " + PF.pft(feeNow) + " " + PF.CFG.tokenCode + " now. The lock was not sent and nothing was spent. Ask them to sign again with the fee as it is now.");
+    }
     const res = await PF.submitLock({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
     const id = String(res.returned);
     state.payment = { id };
