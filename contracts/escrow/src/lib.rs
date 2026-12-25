@@ -15,10 +15,24 @@ use soroban_sdk::{
 /// Basis points in one whole. Payout legs are expressed in bps of the locked amount.
 pub const BPS_DENOM: u32 = 10_000;
 
-/// Smallest fee the platform takes, in the asset's smallest unit: 0.01 of a unit for a 7 decimal asset.
-pub const MIN_FEE: i128 = 100_000;
-/// Largest fee the platform takes, in the same unit: 1 whole unit.
-pub const MAX_FEE: i128 = 10_000_000;
+/// The highest fee any channel may charge. A channel that asks for more is refused.
+pub const MAX_CHANNEL_BPS: u32 = 250;
+
+/// Fee per payout channel, in basis points of the amount the recipient receives.
+/// These are the same numbers the page shows, so the screen and the chain cannot disagree.
+pub fn default_channel_bps(channel: &Symbol) -> Option<u32> {
+    if *channel == symbol_short!("bank") {
+        Some(125)
+    } else if *channel == symbol_short!("ewallet") {
+        Some(90)
+    } else if *channel == symbol_short!("cash") {
+        Some(225)
+    } else if *channel == symbol_short!("usdc") {
+        Some(25)
+    } else {
+        None
+    }
+}
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -48,6 +62,14 @@ pub enum Error {
     NetAboveAmount = 11,
     /// The fee in basis points is above the 10% ceiling this contract allows.
     FeeTooHigh = 12,
+    /// The claim asked to pay somewhere other than the destination locked at lock time.
+    DestinationMismatch = 13,
+    /// The claim's quote hash, net, fee or expiry does not match what was locked.
+    QuoteMismatch = 14,
+    /// An amount calculation would have overflowed.
+    Overflow = 15,
+    /// The payout channel is not one this contract knows, so it has no agreed fee.
+    UnknownChannel = 16,
 }
 
 /// One payout path: where the money goes and what share of the locked amount it carries.
@@ -71,6 +93,9 @@ pub struct Escrow {
     pub route: Symbol,
     pub deadline: u64,
     pub quote_hash: BytesN<32>,
+    /// Where the money must go. Fixed at lock time: a claim cannot redirect the payout.
+    pub dest: Address,
+    pub dest_muxed_id: Option<u64>,
     /// Platform fee fixed at lock time, so the quote the recipient agreed to cannot move.
     pub fee: i128,
     pub legs: Vec<Leg>,
@@ -79,12 +104,30 @@ pub struct Escrow {
     pub settled_at: u64,
 }
 
+/// Everything a client needs to render a payment, in one call.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PaymentView {
+    pub id: u64,
+    pub status: Symbol,
+    pub sender: Address,
+    pub recipient: Address,
+    pub amount: i128,
+    pub net_amount: i128,
+    pub fee: i128,
+    pub route: Symbol,
+    pub quote_hash: BytesN<32>,
+    pub expiry: u64,
+    pub dest: Address,
+    pub dest_muxed_id: Option<u64>,
+}
+
 #[contracttype]
 #[derive(Clone)]
 pub enum DataKey {
     Escrow(u64),
     NextId,
-    FeeBps,
+    ChannelBps(Symbol),
     Treasury,
 }
 
@@ -94,17 +137,40 @@ pub struct PayoutFirstEscrow;
 #[contractimpl]
 impl PayoutFirstEscrow {
     /// Fee and treasury are deploy-time parameters, not constants buried in the claim logic.
-    pub fn __constructor(env: Env, fee_bps: u32, treasury: Address) {
-        if fee_bps > 1_000 {
-            soroban_sdk::panic_with_error!(&env, Error::FeeTooHigh);
-        }
-        env.storage().instance().set(&DataKey::FeeBps, &fee_bps);
+    pub fn __constructor(env: Env, treasury: Address) {
         env.storage().instance().set(&DataKey::Treasury, &treasury);
+        for channel in [
+            symbol_short!("bank"),
+            symbol_short!("ewallet"),
+            symbol_short!("cash"),
+            symbol_short!("usdc"),
+        ]
+        .iter()
+        {
+            let bps = default_channel_bps(channel).unwrap();
+            env.storage()
+                .instance()
+                .set(&DataKey::ChannelBps(channel.clone()), &bps);
+        }
     }
 
-    /// The platform fee in basis points.
-    pub fn fee_bps(env: Env) -> u32 {
-        env.storage().instance().get(&DataKey::FeeBps).unwrap_or(0)
+    /// The fee a channel charges, in basis points. An unknown channel is refused.
+    pub fn channel_bps(env: Env, channel: Symbol) -> u32 {
+        match env.storage().instance().get(&DataKey::ChannelBps(channel.clone())) {
+            Some(bps) => bps,
+            None => soroban_sdk::panic_with_error!(&env, Error::UnknownChannel),
+        }
+    }
+
+    /// Set a channel's fee. Only the treasury may do it, and never above the 250 bps ceiling.
+    pub fn set_channel_bps(env: Env, channel: Symbol, bps: u32) {
+        Self::treasury(env.clone()).require_auth();
+        if bps > MAX_CHANNEL_BPS {
+            soroban_sdk::panic_with_error!(&env, Error::FeeTooHigh);
+        }
+        env.storage()
+            .instance()
+            .set(&DataKey::ChannelBps(channel), &bps);
     }
 
     /// Where the fee is paid.
@@ -115,23 +181,22 @@ impl PayoutFirstEscrow {
             .expect("treasury not set")
     }
 
-    /// The fee this contract would take on an amount: floored to the smallest unit, then held
-    /// between MIN_FEE and MAX_FEE so tiny and large payments stay sensible.
-    pub fn fee_for(env: Env, amount: i128) -> i128 {
-        let fee = amount * (Self::fee_bps(env.clone()) as i128) / (BPS_DENOM as i128);
-        if fee < MIN_FEE {
-            MIN_FEE
-        } else if fee > MAX_FEE {
-            MAX_FEE
-        } else {
-            fee
+    /// The fee this contract takes on an amount for a channel: the channel's bps, floored to the
+    /// smallest unit. This is the only place a fee is calculated, on chain or off.
+    pub fn fee_for(env: Env, amount: i128, channel: Symbol) -> i128 {
+        let bps = Self::channel_bps(env.clone(), channel) as i128;
+        match amount.checked_mul(bps) {
+            Some(product) => product / (BPS_DENOM as i128),
+            None => soroban_sdk::panic_with_error!(&env, Error::Overflow),
         }
     }
 
-    /// What the recipient receives on an amount. The fee is paid by the sender on top, so this is
-    /// the amount itself; it exists so a client never has to guess.
-    pub fn net_for(_env: Env, amount: i128) -> i128 {
-        amount
+    /// What the sender pays in total for an amount on a channel: the amount plus its fee.
+    pub fn total_for(env: Env, amount: i128, channel: Symbol) -> i128 {
+        match amount.checked_add(Self::fee_for(env.clone(), amount, channel)) {
+            Some(total) => total,
+            None => soroban_sdk::panic_with_error!(&env, Error::Overflow),
+        }
     }
     /// Lock funds behind an agreed quote.
     ///
@@ -142,20 +207,17 @@ impl PayoutFirstEscrow {
         sender: Address,
         recipient: Address,
         token: Address,
-        amount: i128,
         net_amount: i128,
         route: Symbol,
         quote_hash: BytesN<32>,
         deadline: u64,
         legs: Vec<Leg>,
+        dest: MuxedAddress,
     ) -> u64 {
         sender.require_auth();
 
-        if amount <= 0 || net_amount <= 0 {
+        if net_amount <= 0 {
             soroban_sdk::panic_with_error!(&env, Error::AmountNotPositive);
-        }
-        if net_amount > amount {
-            soroban_sdk::panic_with_error!(&env, Error::NetAboveAmount);
         }
         if deadline <= env.ledger().timestamp() {
             soroban_sdk::panic_with_error!(&env, Error::DeadlineNotInFuture);
@@ -173,11 +235,17 @@ impl PayoutFirstEscrow {
 
         // The sender pays the amount plus the platform fee. The recipient is never charged, so
         // what the quote shows is exactly what lands.
-        let fee = Self::fee_for(env.clone(), amount);
+        // The route is the channel, and the channel decides the fee. An unknown one is refused.
+        let fee = Self::fee_for(env.clone(), net_amount, route.clone());
+        // Checked: a caller cannot pick numbers that overflow into a different total.
+        let total = match net_amount.checked_add(fee) {
+            Some(total) => total,
+            None => soroban_sdk::panic_with_error!(&env, Error::Overflow),
+        };
         token::Client::new(&env, &token).transfer(
             &sender,
             &env.current_contract_address(),
-            &(amount + fee),
+            &total,
         );
 
         let id: u64 = env
@@ -192,24 +260,33 @@ impl PayoutFirstEscrow {
             sender: sender.clone(),
             recipient: recipient.clone(),
             token: token.clone(),
-            amount,
+            // One model: the recipient is paid the net that was locked, and nothing else.
+            amount: net_amount,
             net_amount,
             route: route.clone(),
             deadline,
             quote_hash: quote_hash.clone(),
+            dest: dest.address(),
+            dest_muxed_id: dest.id(),
             fee,
             legs: legs.clone(),
             claimed: false,
             reclaimed: false,
             settled_at: 0,
         };
+        let key = DataKey::Escrow(id);
+        env.storage().persistent().set(&key, &escrow);
+        // Keep the payment readable well past its deadline, so a reclaim or an audit after the
+        // fact does not find an archived entry. Ledgers close about every 5 seconds.
+        let grace_seconds: u64 = 30 * 24 * 60 * 60;
+        let extend_to = ((deadline - env.ledger().timestamp() + grace_seconds) / 5) as u32;
         env.storage()
             .persistent()
-            .set(&DataKey::Escrow(id), &escrow);
+            .extend_ttl(&key, extend_to, extend_to);
 
         env.events().publish(
             (symbol_short!("lock"), id),
-            (sender, recipient, token, amount, net_amount, route, deadline, quote_hash, fee),
+            (sender, recipient, token, net_amount, fee, route, deadline, quote_hash),
         );
         id
     }
@@ -237,7 +314,7 @@ impl PayoutFirstEscrow {
         let me = env.current_contract_address();
         let legs = escrow.legs.clone();
         let last = legs.len() - 1;
-        let payout = escrow.amount;
+        let payout = escrow.net_amount;
         let mut distributed: i128 = 0;
         for (index, leg) in legs.iter().enumerate() {
             // Every leg but the last takes its bps share; the last takes the remainder so the
@@ -281,15 +358,19 @@ impl PayoutFirstEscrow {
             .persistent()
             .set(&DataKey::Escrow(id), &escrow);
 
+        let total = match escrow.net_amount.checked_add(escrow.fee) {
+            Some(total) => total,
+            None => soroban_sdk::panic_with_error!(&env, Error::Overflow),
+        };
         token::Client::new(&env, &escrow.token).transfer(
             &env.current_contract_address(),
             &escrow.sender,
-            &(escrow.amount + escrow.fee),
+            &total,
         );
 
         env.events().publish(
             (symbol_short!("reclaim"), id),
-            (escrow.sender, escrow.amount + escrow.fee, escrow.settled_at),
+            (escrow.sender, escrow.net_amount, escrow.fee, escrow.settled_at),
         );
     }
 
@@ -297,7 +378,15 @@ impl PayoutFirstEscrow {
     /// strkey added by CAP-84 in protocol 30. One payout account can then stand for many
     /// payouts, one id each, and the asset contract's transfer event carries `to_muxed_id`, so
     /// the money can be reconciled from the ledger alone.
-    pub fn claim_to(env: Env, id: u64, to: MuxedAddress) {
+    pub fn claim_to(
+        env: Env,
+        id: u64,
+        to: MuxedAddress,
+        quote_hash: BytesN<32>,
+        net: i128,
+        fee: i128,
+        expiry: u64,
+    ) {
         let mut escrow: Escrow = Self::load(&env, id);
         if escrow.claimed || escrow.reclaimed {
             soroban_sdk::panic_with_error!(&env, Error::AlreadySettled);
@@ -306,6 +395,19 @@ impl PayoutFirstEscrow {
             soroban_sdk::panic_with_error!(&env, Error::DeadlinePassed);
         }
         escrow.recipient.require_auth();
+
+        // The payout destination was fixed at lock time. Anything else is refused.
+        if to.address() != escrow.dest || to.id() != escrow.dest_muxed_id {
+            soroban_sdk::panic_with_error!(&env, Error::DestinationMismatch);
+        }
+        // The authorisation is bound to the quote itself, not just to the payment id.
+        if quote_hash != escrow.quote_hash
+            || net != escrow.net_amount
+            || fee != escrow.fee
+            || expiry != escrow.deadline
+        {
+            soroban_sdk::panic_with_error!(&env, Error::QuoteMismatch);
+        }
 
         escrow.claimed = true;
         escrow.settled_at = env.ledger().timestamp();
@@ -330,6 +432,35 @@ impl PayoutFirstEscrow {
     /// Read a payment back. This is what the page renders: state read from the contract.
     pub fn read_payment(env: Env, id: u64) -> Escrow {
         Self::load(&env, id)
+    }
+
+    /// One view for the page and for anyone reading the payment: what was locked, where it must
+    /// go, the quote it is bound to, and where it stands now.
+    pub fn payment_view(env: Env, id: u64) -> PaymentView {
+        let escrow = Self::load(&env, id);
+        let status = if escrow.claimed {
+            symbol_short!("CLAIMED")
+        } else if escrow.reclaimed {
+            symbol_short!("RECLAIMED")
+        } else if env.ledger().timestamp() >= escrow.deadline {
+            symbol_short!("EXPIRED")
+        } else {
+            symbol_short!("LOCKED")
+        };
+        PaymentView {
+            id: escrow.id,
+            status,
+            sender: escrow.sender,
+            recipient: escrow.recipient,
+            amount: escrow.amount,
+            net_amount: escrow.net_amount,
+            fee: escrow.fee,
+            route: escrow.route,
+            quote_hash: escrow.quote_hash,
+            expiry: escrow.deadline,
+            dest: escrow.dest,
+            dest_muxed_id: escrow.dest_muxed_id,
+        }
     }
 
     /// The status word the page shows: LOCKED, CLAIMED or RECLAIMED.
