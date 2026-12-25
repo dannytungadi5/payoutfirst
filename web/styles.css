@@ -1661,6 +1661,142 @@ html.anim .beat.rev .beat-viz path, html.anim .beat.rev .beat-viz rect, html.ani
 }
 
 @media (max-width: 380px) {
-  .sm-t2 { font-size: 11px; }
+  .sm-t2 { font-size: 10.5px; }
   .sm-n { font-size: 9.5px; }
+  .terminal .t-net { font-size: 13px; }
+  .t-rows b { font-size: 10.5px; }
+}
+
+/* ================================================================= v4
+   Corrected fee arithmetic, one interactive card set, sticky map, proof. */
+
+/* the route cards are the only place the four routes are compared */
+.terminals {
+  position: static; width: 100%; display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  justify-content: stretch;
+}
+.lines { display: none; }
+.flow-col { min-height: 0; }
+.terminal {
+  border: 1px solid var(--grid); border-left: 1px solid var(--grid);
+  background: var(--ink); padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.terminal .t-name { font-size: 12.5px; letter-spacing: 0.16em; }
+.terminal .t-net { margin: 0; font-size: 17px; color: var(--paper); font-variant-numeric: tabular-nums; }
+.t-rows { display: grid; gap: 4px; margin-top: 2px; padding-top: 8px; border-top: 1px solid var(--grid); }
+.t-rows > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.t-rows i { font-style: normal; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--label); }
+.t-rows b { font-weight: 400; font-size: 12px; color: var(--body); font-variant-numeric: tabular-nums; text-align: right; }
+.terminal .t-tag { display: block; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--label); }
+.terminal[aria-checked="true"] { border-color: var(--acid); background: rgba(204, 255, 0, 0.06); padding-left: 14px; }
+.terminal[aria-checked="true"] .t-name { color: var(--acid); }
+.terminal[aria-checked="true"] .t-net { color: var(--paper); font-size: 17px; }
+.terminal[aria-checked="true"] .t-tag { color: var(--acid); }
+.terminal[data-blocked="true"] { border-color: rgba(255, 91, 58, 0.55); }
+.terminal[data-blocked="true"] .t-tag { color: var(--coral); }
+
+/* two columns on desktop: controls left, the quote that would be agreed right */
+@media (min-width: 901px) {
+  .hero-body { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 32px; align-items: start; }
+}
+@media (max-width: 900px) {
+  .hero-body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .terminals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 901px) {
+  .hero-body #panel { position: sticky; top: 96px; }
+}
+@media (max-width: 900px) {
+  .terminals { gap: 8px; }
+  .terminal { padding: 11px; gap: 6px; }
+  .terminal .t-net { font-size: 14px; }
+  .t-rows b { font-size: 11px; }
+}
+
+/* hero: visible on the first paint, a short entrance, reduced motion honoured */
+[data-hero] { animation: heroIn 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--rd, 0s) * 0.35); }
+@keyframes heroIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { [data-hero] { animation: none; } }
+
+/* the page map sticks, and every stop is a 44px target */
+@media (min-width: 901px) {
+  .secmap { position: sticky; top: 72px; z-index: 40; background: #0d0d0f; }
+  .secmap.is-stuck .sm-pillars, .secmap.is-stuck .sm-cap { display: none; }
+  .secmap.is-stuck { box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45); }
+  main > section[id], main > div.panel[id], .panels > section { scroll-margin-top: 236px; }
+}
+.sm-stop { min-height: 44px; align-content: start; padding: 4px 6px 2px; }
+.sm-n { color: var(--label); }
+.sm-t { color: var(--body); }
+.sm-stop:hover .sm-n { color: var(--paper); }
+
+/* the three beats: no fixed height, tighter padding, icon and label on one line */
+.beat { padding: 14px 16px 16px; }
+@media (max-width: 900px) {
+  .beat {
+    grid-template-columns: auto auto; grid-template-areas: "viz k" "t t";
+    justify-content: center; justify-items: start; align-items: center;
+    text-align: center; column-gap: 10px; row-gap: 8px; padding: 14px 16px 16px;
+  }
+  .beat-viz { grid-area: viz; margin: 0; }
+  .beat-k { grid-area: k; margin: 0; }
+  .beat-t { grid-area: t; max-width: 32ch; margin: 0 auto; text-align: center; }
+}
+
+/* the endings: one card per row, full width */
+.pay-grid { grid-template-columns: 1fr; }
+
+/* prose measures */
+.sec-sub { max-width: 62ch; line-height: 1.7; }
+.num-p, .fail-b, .feat p, .how-steps p, .ts-p, .diff { max-width: 62ch; line-height: 1.7; }
+.faq p, .faq ul { max-width: 58ch; }
+.faq ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.faq li { font-size: 15px; line-height: 1.6; color: var(--body); }
+.panel-split { padding-bottom: 0; }
+
+/* the recorded runs on the proof screen */
+.proof-h { margin: 0 0 14px; font-family: var(--display); font-size: 22px; font-weight: 400; text-transform: uppercase; color: var(--paper); }
+.proof-runs { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 1px; background: var(--grid); }
+.proof-runs li { background: var(--ink); padding: 12px 14px; display: grid; gap: 6px; }
+.pr-k { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acid); }
+.pr-v { font-family: var(--mono); font-size: 12.5px; color: var(--body); text-decoration: none; border-bottom: 1px solid rgba(216, 216, 222, 0.3); justify-self: start; }
+.pr-v em { font-style: normal; color: var(--label); }
+.pr-v:hover { color: var(--acid); border-bottom-color: var(--acid); }
+.pr-miss { color: var(--coral); border-bottom: 0; }
+.mech-line { margin: 14px 0 0; max-width: 62ch; font-size: 15px; line-height: 1.65; color: var(--body); border-left: 2px solid var(--acid); padding-left: 14px; }
+
+/* what the sender pays, on the hero rail */
+.ha-pay { display: block; font-style: normal; font-size: 12px; color: var(--label); margin-top: 2px; }
+.ha-list li.blk .ha-pay { color: var(--coral); }
+
+/* the split, when the chosen route is blocked by the demo cap */
+.leg.is-blocked .leg-amount, .leg.is-blocked .leg-note { color: var(--coral); }
+
+/* the replay intro: one line of copy and a disclosure chip */
+.disc-chip {
+  margin: 0 0 18px; display: inline-block; padding: 7px 12px;
+  border: 1px solid var(--grid); background: #0d0d0f;
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--label);
+}
+.agree-block { margin: 26px 0 0; }
+.agree-dl { margin: 10px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--grid); border: 1px solid var(--grid); }
+.agree-dl > div { background: var(--ink); padding: 12px 14px; }
+.agree-dl dt { font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--label); }
+.agree-dl dd { margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: var(--paper); font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .agree-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.proof-facts { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 1px; background: var(--grid); }
+.proof-facts li { background: var(--ink); padding: 12px 14px; font-size: 15px; line-height: 1.6; color: var(--body); }
+.proof-facts b { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--acid); font-weight: 400; margin-bottom: 4px; }
+.proof-facts a { color: var(--paper); border-bottom: 1px solid rgba(216, 216, 222, 0.4); text-decoration: none; }
+.proof-facts a:hover { color: var(--acid); border-bottom-color: var(--acid); }
+
+@media (max-width: 380px) {
+  .terminal .t-net { font-size: 12.5px; }
+  .t-rows b { font-size: 10.5px; }
+  .sm-t2 { font-size: 10.5px; }
+}
+
+@media (max-width: 380px) {
+  .terminal .t-net, .terminal[aria-checked="true"] .t-net { font-size: 12.5px; }
 }

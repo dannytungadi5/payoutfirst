@@ -23,8 +23,8 @@ const REAL_QUOTE = {
   fee_usdc: "2.50",
   gross_usdc: "200.00",
   label: "sandbox quote: rate and fee are simulated, not an anchor integration",
-  net_idr: "3183798.75",
-  net_usdc: "197.50",
+  net_idr: "3224100.00",
+  net_usdc: "200.00",
   quote_ttl_hours: 6,
   rate_idr_per_usdc: "16120.50",
   recipient: "GAJPTLOERWRFWCQVM2KG4I2V5BTR2OUGA644TXOJWXDFJZHRENKMSRS2",
@@ -36,10 +36,17 @@ const REAL_QUOTE = {
 const REAL_HASH = "a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e";
 const BALANCE_ID = "00000000a8cf0f6da4b94e096bee1e5ab1346ed6773c5b6a6ad5178cc6a186cc1c346814";
 
-const TXS = [
-  { title: "Lock 197.50 USDC with the quote hash", hash: "50fbc3a092bdd911d93713a56927988f9eb2e5c826c4c17f4ec06b7d46bad306" },
-  { title: "Recipient claims inside the window", hash: "4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e" },
-  { title: "Sender reclaims after the deadline", hash: "dc7d5fdfcb9c02f00d92412cdd3e2d22b705895d1dc0270953efc85a0f99af30" },
+/* every entry below is an invoke_host_function transaction on the deployed
+   contract; the ledger number is the one the transaction was closed in */
+const RUNS = [
+  { label: "Builder run", lock: "1347a83067871d38f1e6d1ce86a2d60292038468a89322c6434b248fe81e8d19", lockLedger: "6429197",
+    claim: "9e0daa156b4a4f8b2ac541e5930f8d761ee9431670184e1fec22a7f8af049732", claimLedger: "6429198" },
+  { label: "Builder run · payment 8", lock: "cb66c06842540ef7536bd2b4a8914fa5bf72c277398c36d2b337d3127dd42ca7", lockLedger: "6429218",
+    claim: null, claimLedger: null },
+  { label: "Builder run · payment 14", lock: "ebf93dbe8f8a993a73cba8ce0c8564c96e5f41427271477b7628e75d032d2228", lockLedger: "6429247",
+    claim: "846425e41c1518867cbf4451b4411012c9e8164dd78ea4cc763d54d9b870f314", claimLedger: "6429248" },
+  { label: "Owner run · payment 15", lock: "ac39c252b45c65a80c4871a39571cc7b37a730bb0aa69e740f6b20fd29916edb", lockLedger: "6429365",
+    claim: "c830a902c0beb4889584a222b23dea6675028eb33edf02a9f2e59764b74843f4", claimLedger: "6429366" },
 ];
 
 /* ------------------------------------------------------------- sha256 */
@@ -110,12 +117,17 @@ function canonical(value) {
 const fmt = (n, digits = 2) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/* the amount that arrives is the quoted amount; the channel fee is added on
+   top of it and paid by the sender, so it is never taken out of the net */
+const SEND_AMOUNT = 200;
+
 function quoteFor(ch) {
-  const netUsdc = 200 - ch.fee;
+  const netUsdc = SEND_AMOUNT;
   const netIdr = ch.ccy === "IDR" ? netUsdc * ch.rate : netUsdc;
+  const total = netUsdc + ch.fee;
   const feeOk = ch.fee <= SENDER_MAX_FEE;
   const netOk = ch.ccy === "IDR" ? netIdr >= RECIPIENT_MIN_IDR : netUsdc >= RECIPIENT_MIN_USDC;
-  return { ch, netUsdc, netIdr, feeOk, netOk, allowed: feeOk && netOk };
+  return { ch, netUsdc, netIdr, total, feeOk, netOk, allowed: feeOk && netOk };
 }
 
 const $ = (sel) => document.querySelector(sel);
@@ -123,7 +135,7 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 /* ---------------------------------------------------------------- state */
 
-const state = { screen: "decide", channel: "bank_transfer", split: 60, splitOn: false, shownNet: 200 - 2.5 };
+const state = { screen: "decide", channel: "bank_transfer", split: 60, splitOn: false, shownNet: SEND_AMOUNT };
 let flowPaths = [];
 
 /* ------------------------------------------------------------ flow lines */
@@ -282,13 +294,19 @@ function renderChannels() {
     btn.dataset.blocked = String(!q.allowed);
     btn.dataset.id = ch.id;
     const net = ch.ccy === "IDR" ? fmt(q.netIdr, 2) + " IDR" : fmt(q.netUsdc) + " USDC";
+    const rate = ch.ccy === "IDR" ? fmt(ch.rate) : "no conversion";
     btn.innerHTML = `
       <span class="t-name">${ch.name}</span>
-      <span class="t-sub">${q.allowed
-        ? `${ch.note} · fee ${fmt(ch.fee)}`
-        : `fee ${fmt(ch.fee)} &gt; sender cap ${fmt(SENDER_MAX_FEE)} · blocked`}</span>
       <span class="t-net">${net}</span>
-      <span class="t-tag">${q.allowed ? "Selected by recipient" : "Blocked · fee over cap"}</span>
+      <span class="t-rows">
+        <span><i>Fee</i><b>${fmt(ch.fee)} USDC</b></span>
+        <span><i>Sender pays</i><b>${fmt(q.total)} USDC</b></span>
+        <span><i>Rate</i><b>${rate}</b></span>
+        <span><i>Time</i><b>${ch.note}</b></span>
+      </span>
+      <span class="t-tag">${q.allowed
+        ? (ch.id === state.channel ? "Selected" : "Available")
+        : `Blocked by this demo's ${fmt(SENDER_MAX_FEE)} fee cap`}</span>
     `;
     btn.addEventListener("click", () => {
       state.channel = ch.id;
@@ -310,8 +328,8 @@ function renderNet(animated) {
   else setNetText(target);
   state.shownNet = target;
 
-  $("#netUsdc").textContent = `${fmt(q.netUsdc)} USDC after fee ${fmt(q.ch.fee)}`;
-  $("#netRate").textContent = q.ch.ccy === "IDR" ? `rate ${fmt(q.ch.rate)}` : "no conversion";
+  $("#netUsdc").textContent = `${fmt(q.netUsdc)} USDC arrives · fee ${fmt(q.ch.fee)} on top`;
+  $("#netRate").textContent = `sender pays ${fmt(q.total)} USDC`;
 
   const limits = $("#limits");
   limits.innerHTML = `
@@ -341,60 +359,69 @@ function renderSplit(q) {
   const on = state.splitOn;
   $("#splitBody").hidden = !on;
   if (!on) return;
-  const a = q.netUsdc * (state.split / 100);
-  const b = q.netUsdc - a;
+  const keep = CHANNELS.find((c) => c.id === "keep_usdc");
+  const first = q.ch.id === "keep_usdc" ? quoteFor(CHANNELS.find((c) => c.id === "bank_transfer")) : q;
+  const blocked = !first.allowed;
+  $("#legACh").textContent = first.ch.name;
+  $("#legBCh").textContent = keep ? keep.name : "Keep as USDC";
+  $("#legAWrap").classList.toggle("is-blocked", blocked);
+  if (blocked) {
+    $("#legA").textContent = "\u2014";
+    $("#legANote").textContent = `blocked by the ${fmt(SENDER_MAX_FEE)} fee cap`;
+    $("#legB").textContent = `${fmt(first.netUsdc)} USDC`;
+    $("#legBNote").textContent = "all of it, as USDC";
+    return;
+  }
+  const a = first.netUsdc * (state.split / 100);
+  const b = first.netUsdc - a;
   $("#legA").textContent = `${fmt(a)} USDC`;
   $("#legB").textContent = `${fmt(b)} USDC`;
-  $("#legANote").textContent = `${state.split}% of ${fmt(q.netUsdc)}`;
-  $("#legBNote").textContent = `${100 - state.split}% of ${fmt(q.netUsdc)}`;
+  $("#legANote").textContent = `${state.split}% of ${fmt(first.netUsdc)}`;
+  $("#legBNote").textContent = `${100 - state.split}% of ${fmt(first.netUsdc)}`;
 }
 
 function renderLockFacts() {
   const route = $("#lockRoute");
   if (route) route.textContent = `Route · ${REAL_QUOTE.channel_label.toLowerCase()}`;
   $("#lockFacts").innerHTML = `
-    <div><dt>Amount</dt><dd>197.50 USDC</dd></div>
+    <div><dt>Amount</dt><dd>200.00 USDC</dd></div>
     <div><dt>Channel</dt><dd>bank transfer</dd></div>
-    <div><dt>Quote hash</dt><dd>${REAL_HASH}</dd></div>
-    <div><dt>Balance id</dt><dd>${BALANCE_ID}</dd></div>
+    <div><dt>Fee</dt><dd>2.50 USDC, paid by the sender on top</dd></div>
     <div><dt>Expires</dt><dd>${REAL_QUOTE.expires_at}</dd></div>
   `;
 }
 
 function renderClaimFacts() {
   $("#claimFacts").innerHTML = `
-    <div><dt>Received</dt><dd>197.50 USDC</dd></div>
+    <div><dt>Received</dt><dd>200.00 USDC</dd></div>
     <div><dt>Fee you paid</dt><dd>0.00 (sponsored)</dd></div>
-    <div><dt>Claim tx</dt><dd>${TXS[1].hash}</dd></div>
+    <div><dt>Claim tx</dt><dd>4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e</dd></div>
   `;
 }
 
 function renderProof() {
-  const text = canonical(REAL_QUOTE);
-  const local = sha256Hex(text);
-  $("#quoteJson").textContent = JSON.stringify(REAL_QUOTE, null, 2);
-  $("#hashLocal").textContent = local;
-
-  const verdict = $("#hashVerdict");
-  const note = $("#verdictNote");
-  const ok = local === REAL_HASH;
-  verdict.textContent = ok ? "Match" : "No match";
-  verdict.className = "verdict" + (ok ? "" : " bad");
-  note.textContent = ok
-    ? "The hash of the quote on this page equals the memo of the transaction that locked the money. Change one character in the quote and the comparison breaks."
-    : "The quote on this page does not hash to the memo on chain. Do not trust this page.";
-
-  $("#proofFacts").innerHTML = `
-    <div><dt>Balance id</dt><dd>${BALANCE_ID}</dd></div>
-    <div><dt>Net</dt><dd>197.50 USDC at 16,120.50 IDR/USDC</dd></div>
-    <div><dt>Window</dt><dd>recipient until ${REAL_QUOTE.expires_at}, sender after</dd></div>
-    <div><dt>Canonical form</dt><dd>${text.length} characters, keys sorted, no spaces</dd></div>
-  `;
-
-  $("#proofLinks").innerHTML = TXS.map((t) => `
-    <a href="https://stellar.expert/explorer/testnet/tx/${t.hash}" target="_blank" rel="noreferrer">
-      <span>${t.title}</span><span class="arrow">open</span>
-    </a>`).join("");
+  const box = $("#proofRuns");
+  if (box) {
+    box.innerHTML = RUNS.map((r) => `
+      <li>
+        <span class="pr-k">${r.label}</span>
+        <a class="pr-v" href="https://stellar.expert/explorer/testnet/tx/${r.lock}" target="_blank" rel="noreferrer">
+          lock ${r.lock.slice(0, 12)}… <em>ledger ${r.lockLedger}</em>
+        </a>
+        ${r.claim
+          ? `<a class="pr-v" href="https://stellar.expert/explorer/testnet/tx/${r.claim}" target="_blank" rel="noreferrer">
+               claim ${r.claim.slice(0, 12)}… <em>ledger ${r.claimLedger}</em>
+             </a>`
+          : `<span class="pr-v pr-miss">claim hash not captured</span>`}
+      </li>`).join("");
+  }
+  const links = $("#proofLinks");
+  if (links) {
+    links.innerHTML = `
+      <a href="https://github.com/dannytungadi5/payoutfirst" target="_blank" rel="noopener noreferrer">
+        <span>Repository, source and evidence files</span><span class="arrow">open</span>
+      </a>`;
+  }
 }
 
 /* --------------------------------------------------- payment evidence */

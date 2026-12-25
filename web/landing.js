@@ -46,7 +46,9 @@
     var head = document.querySelector(".topbar");
     var box = document.querySelector(".panels");
     if (!head || !box) return;
-    var top = Math.max(0, Math.round(box.getBoundingClientRect().top + window.scrollY - head.offsetHeight - 12));
+    var map = document.querySelector(".secmap");
+    var mapH = map && getComputedStyle(map).position === "sticky" ? map.getBoundingClientRect().height : 0;
+    var top = Math.max(0, Math.round(box.getBoundingClientRect().top + window.scrollY - head.offsetHeight - mapH - 12));
     if (Math.abs(window.scrollY - top) > 2) window.scrollTo({ top: top, behavior: reduce ? "auto" : "smooth" });
   }
 
@@ -110,6 +112,19 @@
     });
   }
 
+  /* the map sticks, and folds to its head and route line so it never sits on
+     top of a section heading */
+  var mapEl = document.querySelector(".secmap");
+  if (mapEl && "IntersectionObserver" in window) {
+    var sentinel = document.createElement("div");
+    sentinel.setAttribute("aria-hidden", "true");
+    sentinel.style.cssText = "position:relative;height:1px;margin-bottom:-1px;";
+    mapEl.parentNode.insertBefore(sentinel, mapEl);
+    new IntersectionObserver(function (entries) {
+      mapEl.classList.toggle("is-stuck", !entries[0].isIntersecting);
+    }, { threshold: 0 }).observe(sentinel);
+  }
+
   /* the brand goes home: first panel, top of the page, address bar clean */
   var brand = document.querySelector("a.brand");
   if (brand) {
@@ -144,69 +159,6 @@
       Array.prototype.forEach.call(document.querySelectorAll("[data-rev]"), function (el) { ro.observe(el); });
       window.__revWired = true;
     }
-  }
-
-  /* ------------------- the four routes, compared from the live demo state */
-  function buildCompare() {
-    var wrap = document.getElementById("cmpWrap");
-    var box = document.getElementById("channels");
-    if (!wrap || !box) return;
-    /* the rate each route actually uses: its net divided by the amount left
-       after that route's own channel fee, taken from the engine's own numbers */
-    var amount = 0;
-    var usdcEl = document.getElementById("netUsdc");
-    if (usdcEl) {
-      var am = usdcEl.textContent.match(/([\d.,]+)\s*USDC\s*after fee\s*([\d.,]+)/i);
-      if (am) amount = parseFloat(am[1].replace(/,/g, "")) + parseFloat(am[2].replace(/,/g, ""));
-    }
-    function rateFor(netText, fee) {
-      if (!amount || !fee || !/IDR/.test(netText)) return "\u2014";
-      var net = parseFloat(netText.replace(/,/g, "").replace(/[^\d.]/g, ""));
-      if (!isFinite(net)) return "\u2014";
-      var r = net / (amount - fee);
-      if (!isFinite(r) || r <= 0) return "\u2014";
-      return r.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-    var rows = Array.prototype.slice.call(box.querySelectorAll(".terminal")).map(function (t) {
-      var name = t.querySelector(".t-name").textContent.trim();
-      var net = t.querySelector(".t-net").textContent.trim();
-      var sub = t.querySelector(".t-sub").textContent.trim();
-      var feeM = sub.match(/fee\s*([\d.,]+)/);
-      var time = sub.split("\u00b7")[0].trim();
-      if (/^fee/i.test(time)) time = "\u2014";
-      var feeNum = feeM ? parseFloat(feeM[1].replace(/,/g, "")) : 0;
-      return {
-        name: name, net: net, fee: feeM ? feeM[1] : "\u2014",
-        rate: rateFor(net, feeNum), time: time,
-        blocked: t.dataset.blocked === "true",
-        sel: t.getAttribute("aria-checked") === "true"
-      };
-    });
-    var caps = Array.prototype.slice.call(document.querySelectorAll(".limit")).map(function (l) {
-      return l.textContent.replace(/\s+/g, " ").trim();
-    });
-    var html = '<div class="cmp-grid">';
-    rows.forEach(function (r) {
-      var status = r.blocked ? '<span class="cmp-flag cmp-no">Over fee cap</span>'
-        : (r.sel ? '<span class="cmp-flag cmp-ok">Selected</span>' : '<span class="cmp-flag cmp-yes">Available</span>');
-      html += '<article class="cmp-card' + (r.sel ? ' is-on' : '') + (r.blocked ? ' is-no' : '') + '">'
-        + '<div class="cmp-h"><h3 class="cmp-name">' + r.name + '</h3>' + status + '</div>'
-        + '<p class="cmp-net"><span class="cmp-k">Net you receive</span><b>' + r.net + '</b></p>'
-        + '<dl class="cmp-rows">'
-        + '<div class="cmp-row"><dt>Fee</dt><dd>' + r.fee + '</dd></div>'
-        + '<div class="cmp-row"><dt>Rate</dt><dd>' + r.rate + '</dd></div>'
-        + '<div class="cmp-row"><dt>Time</dt><dd>' + r.time + '</dd></div>'
-        + '</dl></article>';
-    });
-    html += '</div>';
-    if (caps.length) html += '<ul class="cmp-foot">' + caps.map(function (c) { return "<li>" + c + "</li>"; }).join("") + "</ul>";
-    wrap.innerHTML = html;
-  }
-  buildCompare();
-  setTimeout(buildCompare, 60);
-  var chan = document.getElementById("channels");
-  if (chan && "MutationObserver" in window) {
-    new MutationObserver(buildCompare).observe(chan, { attributes: true, subtree: true, attributeFilter: ["aria-checked", "data-blocked"], childList: true });
   }
 
   /* ------------------------------------------- numbers count up once, on view */
