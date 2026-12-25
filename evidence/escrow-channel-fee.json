@@ -1,0 +1,187 @@
+{
+  "contract_id": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
+  "network": "testnet",
+  "asset": "USDC:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
+  "asset_contract": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3",
+  "accounts": {
+    "sender": "GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN",
+    "recipient_authorising": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
+    "locked_destination": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+    "treasury": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR"
+  },
+  "fee_model": {
+    "source_of_truth": "fee_for(amount, channel) on the contract; the page must call it and never compute a fee itself",
+    "channels_bps": {
+      "bank": 125,
+      "ewallet": 90,
+      "cash": 225,
+      "usdc": 25
+    },
+    "ceiling": "250 bps, enforced by set_channel_bps",
+    "paid_by": "the sender, on top of the amount, at lock time",
+    "unknown_channel": "refused at lock and at fee_for"
+  },
+  "recorded_at": "2026-12-25T03:34:15Z",
+  "cases": [
+    {
+      "case": "fee",
+      "step": "fee_for(200.00, bank)",
+      "expected": "25000000",
+      "caller": "sender",
+      "function": "fee_for",
+      "actual": "\"25000000\"",
+      "tx_hash": null,
+      "note": "view call",
+      "returned": null
+    },
+    {
+      "case": "fee",
+      "step": "fee_for(200.00, ewallet)",
+      "expected": "18000000",
+      "caller": "sender",
+      "function": "fee_for",
+      "actual": "\"18000000\"",
+      "tx_hash": null,
+      "note": "view call",
+      "returned": null
+    },
+    {
+      "case": "fee",
+      "step": "fee_for(200.00, cash)",
+      "expected": "45000000",
+      "caller": "sender",
+      "function": "fee_for",
+      "actual": "\"45000000\"",
+      "tx_hash": null,
+      "note": "view call",
+      "returned": null
+    },
+    {
+      "case": "fee",
+      "step": "fee_for(200.00, usdc)",
+      "expected": "5000000",
+      "caller": "sender",
+      "function": "fee_for",
+      "actual": "\"5000000\"",
+      "tx_hash": null,
+      "note": "view call",
+      "returned": null
+    },
+    {
+      "case": "claim",
+      "step": "lock 200.00 on the e-wallet channel",
+      "expected": "accepted, 201.80 taken from the sender",
+      "caller": "sender",
+      "function": "lock",
+      "actual": "accepted",
+      "tx_hash": "1347a83067871d38f1e6d1ce86a2d60292038468a89322c6434b248fe81e8d19",
+      "ledger": 6429197,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1347a83067871d38f1e6d1ce86a2d60292038468a89322c6434b248fe81e8d19",
+      "returned": 1
+    },
+    {
+      "case": "claim",
+      "step": "claim: 198.20 net to the recipient, 1.80 to the treasury",
+      "expected": "accepted",
+      "caller": "r1",
+      "function": "claim_to",
+      "actual": "accepted",
+      "tx_hash": "9e0daa156b4a4f8b2ac541e5930f8d761ee9431670184e1fec22a7f8af049732",
+      "ledger": 6429198,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/9e0daa156b4a4f8b2ac541e5930f8d761ee9431670184e1fec22a7f8af049732",
+      "returned": null,
+      "balances_before": {
+        "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW": "14.8750000",
+        "sender": "1232.0000000",
+        "treasury": "2.2900000"
+      },
+      "balances_after": {
+        "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW": "214.8750000",
+        "sender": "1232.0000000",
+        "treasury": "4.0900000"
+      }
+    },
+    {
+      "case": "rejections",
+      "step": "fee_for on an unknown channel",
+      "expected": "rejected, unknown channel",
+      "caller": "sender",
+      "function": "fee_for",
+      "actual": "rejected: contract error #16",
+      "contract_error": "16",
+      "tx_hash": null,
+      "output_tail": [
+        "Error(Contract, #16): [failing with contract error, {\"u32\":16}]",
+        "Error(Contract, #16): escalating error to VM trap from failed host function call: fail_with_error"
+      ],
+      "returned": null
+    },
+    {
+      "case": "rejections",
+      "step": "lock on an unknown channel",
+      "expected": "rejected, unknown channel",
+      "caller": "sender",
+      "function": "lock",
+      "actual": "rejected: contract error #16",
+      "contract_error": "16",
+      "tx_hash": null,
+      "output_tail": [
+        "Error(Contract, #16): [failing with contract error, {\"u32\":16}]",
+        "Error(Contract, #16): escalating error to VM trap from failed host function call: fail_with_error"
+      ],
+      "returned": null
+    },
+    {
+      "case": "rejections",
+      "step": "raise a channel above the 250 bps ceiling",
+      "expected": "rejected, fee too high",
+      "caller": "sender",
+      "function": "set_channel_bps",
+      "actual": "rejected: contract error #12",
+      "contract_error": "12",
+      "tx_hash": null,
+      "output_tail": [
+        "Error(Contract, #12): [failing with contract error, {\"u32\":12}]",
+        "Error(Contract, #12): escalating error to VM trap from failed host function call: fail_with_error"
+      ],
+      "returned": null
+    },
+    {
+      "case": "rejections",
+      "step": "lock 200.00 on the bank channel",
+      "expected": "accepted, 202.50 taken from the sender",
+      "caller": "sender",
+      "function": "lock",
+      "actual": "accepted",
+      "tx_hash": "a08cd3bad5726dcf38f04efc74295669750624e2817057f131f5af36b64d7ff2",
+      "ledger": 6429199,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/a08cd3bad5726dcf38f04efc74295669750624e2817057f131f5af36b64d7ff2",
+      "returned": 2
+    },
+    {
+      "case": "rejections",
+      "step": "claim with the wrong channel fee",
+      "expected": "rejected, quote mismatch",
+      "caller": "r1",
+      "function": "claim_to",
+      "actual": "rejected: contract error #14",
+      "contract_error": "14",
+      "tx_hash": null,
+      "output_tail": [
+        "Error(Contract, #14): [failing with contract error, {\"u32\":14}]",
+        "Error(Contract, #14): escalating error to VM trap from failed host function call: fail_with_error"
+      ],
+      "returned": null
+    }
+  ],
+  "wasm_hash_deployed": "08c27a59bb55cc53bdaf3bf83f0015070317e533747f995d2cba09ecc02606c8",
+  "wasm_hash_rebuilt": "08c27a59bb55cc53bdaf3bf83f0015070317e533747f995d2cba09ecc02606c8",
+  "wasm_size_bytes": 15039,
+  "source_sha256": "eab9348970227d6a298bb1e0ab1721ec161fcfaab89b72305231680042f94084",
+  "build_command": "stellar contract build  (stellar-cli 30.1.0, rustc 1.101.0, target wasm32v1-none, profile release with overflow-checks, lto, opt-level=z)",
+  "how_hashes_were_obtained": {
+    "deployed": "stellar contract fetch --id CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA --network testnet, then sha256 of the fetched bytes; the fetch reads the contract's code entry from testnet, so this is the wasm the network is running",
+    "rebuilt": "stellar contract build in contracts/escrow on this machine, then sha256 of target/wasm32v1-none/release/payoutfirst_escrow.wasm"
+  },
+  "wasm_hash_comparison": "identical: the wasm deployed at CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA and the wasm rebuilt from contracts/escrow/src/lib.rs on this machine are the same bytes, sha256 08c27a59bb55cc53bdaf3bf83f0015070317e533747f995d2cba09ecc02606c8, 15039 bytes, so the evidence for this contract belongs to this source"
+}
