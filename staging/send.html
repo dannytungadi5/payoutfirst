@@ -119,8 +119,16 @@
       <button class="btn ghost" type="button" id="check" hidden>Check the ledger</button>
       <button class="btn ghost" type="button" id="reclaim" hidden disabled>Reclaim after the deadline</button>
       <button class="btn ghost" type="button" id="mkreceipt" hidden>Make the receipt</button>
+      <button class="btn ghost" type="button" id="newround" hidden>Start a new round</button>
     </div>
     <p class="log" id="pay-log">nothing locked yet</p>
+    <div class="field" id="carry" hidden>
+      <p class="log" id="carry-log"></p>
+      <div class="links-inline" id="carry-links" hidden>
+        <a id="l-carry-track" href="./track.html">Track the open payment</a>
+        <a id="l-carry-claim" href="./receive.html">Its claim link</a>
+      </div>
+    </div>
     <div class="field" id="receipt-wrap" hidden>
       <label class="cap" for="receipt-json">The receipt, built from the chain</label>
       <textarea id="receipt-json" readonly spellcheck="false"></textarea>
@@ -491,6 +499,7 @@ async function refreshPayment() {
     $("reclaim").hidden = !mine;
     $("reclaim").disabled = !(mine && held && pastDeadline);
     $("mkreceipt").hidden = !settled;
+    refreshNewRound();
 
     card("c-pay", p.status === "LOCKED" ? "waiting" : "done");
     if (p.status === "CLAIMED") {
@@ -542,6 +551,71 @@ async function reclaim() {
   state.busy = false;
 }
 
+/* Start a new round without losing a payment that is still open.
+ *
+ * A round is the request, the answer and the payment card in front of you. Clearing the round must
+ * not throw away a payment the escrow still holds: if it is still LOCKED or EXPIRED, its id stays in
+ * this browser, the card says so, and the links to track it and to its claim page stay on screen. A
+ * settled payment has nothing left to look after, so its record is cleared. */
+function startNewRound() {
+  const open = state.payment && (state.payment.status === "LOCKED" || state.payment.status === "EXPIRED");
+  const openId = open ? state.payment.id : null;
+  if (!open) {
+    try { localStorage.removeItem(LS_PAYMENT); } catch (e) { /* the page still works */ }
+  }
+  try { localStorage.removeItem(LS_REQUEST); } catch (e) { /* the page still works */ }
+  if (state.poll) { clearInterval(state.poll); state.poll = null; }
+  state.request = null;
+  state.answer = null;
+  state.payment = null;
+
+  // back to the start of the flow, with the wallet untouched
+  $("req-out-wrap").hidden = true;
+  $("req-out").value = "";
+  $("amount").value = "1";
+  $("window").value = "1800";
+  $("ans-paste").value = "";
+  $("ans-kv").hidden = true;
+  $("ans-read").hidden = false;
+  $("lock").hidden = true;
+  $("lock").disabled = true;
+  $("pay-kv").hidden = true;
+  $("pay-links").hidden = true;
+  $("receipt-wrap").hidden = true;
+  $("receipt-log").textContent = "";
+  $("mkreceipt").hidden = true;
+  $("reclaim").hidden = true;
+  $("check").hidden = true;
+  $("l-tx").hidden = true;
+  say($("ans-log"), "no answer open");
+  card("c-answer", "off");
+  card("c-request", state.wallet ? "waiting" : "off");
+  say($("req-log"), state.wallet ? "ready for a new request" : "waiting for a wallet");
+  $("make").disabled = !state.wallet;
+  card("c-pay", open ? "waiting" : "off");
+
+  if (open) {
+    say($("pay-log"), "payment #" + openId + " is still open: this round is cleared, but the payment is not. It stays on the chain and in this browser, so reloading brings it back into this card.");
+    $("carry").hidden = false;
+    $("carry-log").textContent = "Payment #" + openId + " is still held by the escrow. Track it, or send its claim link to the recipient again.";
+    $("l-carry-track").href = "./track.html?id=" + openId;
+    $("l-carry-claim").href = location.origin + "/receive.html#claim=" + openId;
+    $("carry-links").hidden = false;
+  } else {
+    say($("pay-log"), "nothing locked yet");
+    $("carry").hidden = true;
+    $("carry-links").hidden = true;
+  }
+  // the address bar no longer names the old payment, so a reload does not reopen it
+  try { history.replaceState(null, "", location.pathname); } catch (e) { /* the page still works */ }
+  refreshNewRound();
+}
+
+/* The button only makes sense when there is a round to start over from. */
+function refreshNewRound() {
+  $("newround").hidden = !(state.request || state.payment || !$("carry").hidden);
+}
+
 function unlockFlow() {
   const hasWallet = !!state.wallet;
   card("c-wallet", hasWallet ? "done" : "waiting");
@@ -550,12 +624,14 @@ function unlockFlow() {
   card("c-pay", "off");
   $("make").disabled = !hasWallet;
   $("create").hidden = hasWallet;
+  refreshNewRound();
 }
 
 async function boot() {
   $("create").addEventListener("click", createWallet);
   $("fund").addEventListener("click", createWallet);
   $("make").addEventListener("click", makeRequest);
+  $("newround").addEventListener("click", startNewRound);
   $("ans-read").addEventListener("click", readAnswer);
   $("lock").addEventListener("click", lock);
   $("check").addEventListener("click", refreshPayment);
