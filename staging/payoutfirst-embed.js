@@ -256,6 +256,7 @@
       <div class="pf-step">
         <h3>3. Payment, read from the contract</h3>
         <div class="pf-kv"><span>payment id</span><span data-pid>—</span></div>
+        <p class="pf-note" data-track hidden><a data-tracklink href="./track.html">Track this payment</a>: the sender can open it with no wallet, and the link carries this payment's id.</p>
         <div class="pf-kv"><span>route</span><span data-proute>—</span></div>
         <div class="pf-kv"><span>status</span><span data-pstatus>—</span></div>
         <div class="pf-kv"><span>legs, from payment_view</span><span data-plegs>—</span></div>
@@ -629,6 +630,11 @@
         say("[data-locklog]", "payment " + p.id + " is " + p.status + ": this round is finished, press Start over to lock a new payment");
       }
       set("[data-pid]", p.id);
+      // the sender's next question is whether it arrived: hand them the link that answers it
+      const track = $("[data-tracklink]");
+      if (track) { track.href = "./track.html?id=" + encodeURIComponent(p.id); }
+      const trackNote = $("[data-track]");
+      if (trackNote) trackNote.hidden = false;
       set("[data-proute]", p.route);
       set("[data-pstatus]", p.status);
       const amounts = legAmounts(Number(p.netAmount), p.legs);
