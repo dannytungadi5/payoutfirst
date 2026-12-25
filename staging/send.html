@@ -118,8 +118,14 @@
     <div class="btn-line">
       <button class="btn ghost" type="button" id="check" hidden>Check the ledger</button>
       <button class="btn ghost" type="button" id="reclaim" hidden disabled>Reclaim after the deadline</button>
+      <button class="btn ghost" type="button" id="mkreceipt" hidden>Make the receipt</button>
     </div>
     <p class="log" id="pay-log">nothing locked yet</p>
+    <div class="field" id="receipt-wrap" hidden>
+      <label class="cap" for="receipt-json">The receipt, built from the chain</label>
+      <textarea id="receipt-json" readonly spellcheck="false"></textarea>
+    </div>
+    <p class="log" id="receipt-log"></p>
     <div class="links-inline" id="pay-links" hidden>
       <a id="l-track" href="./track.html">Track this payment</a>
       <a id="l-receipt" href="./receipt.html">Check the receipt</a>
@@ -408,6 +414,55 @@ function showStoredTx(id) {
   }
 }
 
+/* --------------------------------------------------------------- the receipt */
+
+/* A receipt for this payment, built from the contract and the two transactions, not from anything
+ * this page remembers. It carries no signature: the check page reads every value again from the
+ * chain, which is what makes it worth something. */
+async function makeReceipt() {
+  if (!state.payment || !state.payment.id) return;
+  $("mkreceipt").disabled = true;
+  say($("receipt-log"), "reading the contract, the lock transaction and the settlement transaction...");
+  try {
+    const p = await PF.readPayment(state.payment.id);
+    const txs = await PF.findPaymentTxs(p);
+    if (!txs.lock) throw new Error("the lock transaction was not found in either party's history, so this receipt cannot be built from the chain");
+    if (!txs.settlement) throw new Error("this payment has not settled yet, so there is no claim or reclaim transaction for the receipt to name");
+    const receipt = {
+      kind: "payoutfirst.receipt.chain.v1",
+      network: "testnet",
+      escrow: PF.CFG.escrow,
+      payment_id: Number(p.id),
+      quote_hash: p.quoteHash,
+      sender: p.sender,
+      recipient: p.recipient,
+      account: p.recipient,
+      net: String(p.net),
+      fee: String(p.fee),
+      deadline: String(p.expiry),
+      payout_address: p.dest,
+      legs: p.legs.map((l) => ({ to: l.to, bps: l.bps })),
+      channel: p.route,
+      asset: PF.CFG.tokenCode + ":" + PF.CFG.tokenIssuer,
+      token: PF.CFG.token,
+      settlement_kind: p.status === "RECLAIMED" ? "reclaim" : "claim",
+      settlement_tx: txs.settlement.hash,
+      settlement_ledger: txs.settlement.ledger,
+      claim_closed_at: txs.settlement.created_at,
+      lock_tx: txs.lock.hash,
+      lock_ledger: txs.lock.ledger,
+    };
+    $("receipt-wrap").hidden = false;
+    $("receipt-json").value = JSON.stringify(receipt, null, 2);
+    $("l-receipt").href = location.origin + "/receipt#r=" + encodeURIComponent(JSON.stringify(receipt));
+    $("l-receipt").textContent = "Open this receipt on the check page";
+    say($("receipt-log"), "receipt for payment #" + p.id + ": lock " + txs.lock.hash.slice(0, 10) + "… in ledger " + txs.lock.ledger + ", " + txs.settlement.fn + " " + txs.settlement.hash.slice(0, 10) + "… in ledger " + txs.settlement.ledger + ". The link above opens it on the page that checks it against the chain.", "good");
+  } catch (e) {
+    say($("receipt-log"), PF.readableError(e), "bad");
+  }
+  $("mkreceipt").disabled = false;
+}
+
 async function refreshPayment() {
   if (!state.payment || !state.payment.id) return;
   try {
@@ -435,6 +490,7 @@ async function refreshPayment() {
     const pastDeadline = p.expiry <= ledgerNow;
     $("reclaim").hidden = !mine;
     $("reclaim").disabled = !(mine && held && pastDeadline);
+    $("mkreceipt").hidden = !settled;
 
     card("c-pay", p.status === "LOCKED" ? "waiting" : "done");
     if (p.status === "CLAIMED") {
@@ -503,6 +559,7 @@ async function boot() {
   $("ans-read").addEventListener("click", readAnswer);
   $("lock").addEventListener("click", lock);
   $("check").addEventListener("click", refreshPayment);
+  $("mkreceipt").addEventListener("click", makeReceipt);
   $("reclaim").addEventListener("click", reclaim);
 
   state.wallet = PF.loadWallet("sender");

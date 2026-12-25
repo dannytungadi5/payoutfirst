@@ -637,6 +637,17 @@ $("verify").addEventListener("click", run);
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
 $("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); run(); });
 $("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
+
+// a receipt can arrive inside the link, so a shared receipt opens on its own answer instead of on
+// the sample
+const incoming = (location.hash || "").replace(/^#/, "");
+if (incoming.startsWith("r=")) {
+  try {
+    const receipt = JSON.parse(decodeURIComponent(incoming.slice(2)));
+    $("box").value = JSON.stringify(receipt, null, 2);
+    run();
+  } catch (e) { /* a cut-off link leaves the sample in place, and the box says why nothing ran */ }
+}
 </script>
 </body>
 </html>

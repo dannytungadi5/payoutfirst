@@ -318,6 +318,47 @@ export async function contractNow() {
 /* The newest payments that carry this quote hash. The quote hash is the request's own random id,
  * so a match is proof that this payment is the one the two sides agreed on, without either side
  * having to trust the other's message. */
+/* The two transactions that made a payment real: the one that locked it and the one that settled
+ * it. The contract records the payment but not their hashes, so they are read out of the two
+ * parties' own operation history. The lock carries no payment id, so it is found by the quote hash
+ * it locked; a settlement is found by the payment id it settled. */
+export async function findPaymentTxs(payment, { lookback = 200 } = {}) {
+  const S = sdkSync();
+  const server = horizon();
+  const out = { lock: null, settlement: null };
+  const want = String(payment.id);
+  const quote = String(payment.quoteHash || "");
+  const hexOf = (v) => (v instanceof Uint8Array ? hex(v) : String(v));
+  // an operation row does not carry the transaction's ledger number, so the transaction itself is
+  // read once for it: the receipt names the ledger, and the check page compares it
+  const txInfo = async (hash) => {
+    const res = await fetch(`${CFG.horizon}/transactions/${hash}`);
+    if (!res.ok) throw new Error("Horizon answered " + res.status + " for transaction " + hash);
+    const t = await res.json();
+    return { hash, ledger: Number(t.ledger), created_at: t.created_at, successful: t.successful === true };
+  };
+  for (const who of [payment.sender, payment.recipient]) {
+    if (!who || (out.lock && out.settlement)) continue;
+    let page;
+    try { page = await server.operations().forAccount(who).order("desc").limit(lookback).call(); }
+    catch (e) { continue; }
+    for (const op of page.records || []) {
+      if (op.type !== "invoke_host_function" || !Array.isArray(op.parameters)) continue;
+      let vals;
+      try {
+        vals = op.parameters.map((q) => S.scValToNative(S.xdr.ScVal.fromXDR(q.value, "base64")));
+      } catch (e) { continue; }
+      if (String(vals[0]) !== CFG.escrow) continue;
+      const fn = String(vals[1] || "");
+      if (fn === "lock" && !out.lock && quote && hexOf(vals[7]) === quote) out.lock = await txInfo(op.transaction_hash);
+      if ((fn === "claim_to" || fn === "claim" || fn === "reclaim") && !out.settlement && String(vals[2]) === want) {
+        out.settlement = { ...(await txInfo(op.transaction_hash)), fn };
+      }
+    }
+  }
+  return out;
+}
+
 export async function findPaymentByQuote(quoteHex, { sender = null, lookback = 12 } = {}) {
   const count = await paymentCount();
   if (!count) return null;
