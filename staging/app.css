@@ -169,6 +169,8 @@ h1 .marker {
 }
 
 .phone {
+  display: flex;
+  flex-direction: column;
   position: relative;
   z-index: 2;
   border: 2px solid var(--ink);
