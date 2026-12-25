@@ -530,17 +530,22 @@
       $("[data-lock]").disabled = terminal || !state.wallet || !fresh || !feeKnown || overCap || f.problems.length > 0 || state.busy;
       $("[data-start]").disabled = state.busy;
       $("[data-copy]").disabled = !state.wallet || state.busy;
-      const now = Math.floor(Date.now() / 1000);
-      const live = state.status === "LOCKED" && state.deadline;
-      $("[data-claim]").disabled = !(live && now < state.deadline) || state.busy;
-      $("[data-reclaim]").disabled = !(live && now >= state.deadline) || state.busy;
+      // The contract decides: a payment it still holds is LOCKED before the deadline and EXPIRED
+      // after it, and reclaim is open to the sender from the deadline on. Both keep the action
+      // available, including after a reload that lands past the deadline. The clock is the ledger's,
+      // not this browser's, when the ledger time could be read.
+      const now = state.ledgerNow || Math.floor(Date.now() / 1000);
+      const held = state.status !== null && state.status !== "CLAIMED" && state.status !== "RECLAIMED";
+      $("[data-claim]").disabled = !(held && state.deadline && now < state.deadline) || state.busy;
+      $("[data-reclaim]").disabled = !(held && state.deadline && now >= state.deadline) || state.busy;
     }
 
     function startClock() {
       if (state.timer) clearInterval(state.timer);
       state.timer = setInterval(() => {
-        if (!state.deadline || state.status !== "LOCKED") { set("[data-clock]", "—"); return; }
-        const left = state.deadline - Math.floor(Date.now() / 1000);
+        const held = state.status !== null && state.status !== "CLAIMED" && state.status !== "RECLAIMED";
+        if (!state.deadline || !held) { set("[data-clock]", "—"); return; }
+        const left = state.deadline - (state.ledgerNow || Math.floor(Date.now() / 1000));
         set("[data-clock]", left > 0 ? `${left}s left` : "expired");
         sync();
       }, 1000);
@@ -549,6 +554,11 @@
     async function refresh() {
       if (!state.wallet || state.paymentId === null) return null;
       const p = await readPayment(Number(state.paymentId));
+      try {
+        const head = await new S.rpc.Server(cfg.rpcUrl).getLatestLedger();
+        const t = Number(head && (head.closeTime || head.close_time));
+        if (t > 0) state.ledgerNow = t;
+      } catch (e) { /* the browser clock is the fallback; the contract still has the last word */ }
       const was = state.status;
       state.status = p.status; state.deadline = Number(p.deadline);
       if (was !== p.status && (p.status === "CLAIMED" || p.status === "RECLAIMED")) {
