@@ -15,10 +15,12 @@ import urllib.request
 
 from stellar_sdk import (
     Asset, BeginSponsoringFutureReserves, ChangeTrust, CreateAccount, EndSponsoringFutureReserves,
-    InvokeHostFunction, Keypair, Network, SorobanServer, TransactionBuilder, scval,
+    InvokeHostFunction, Keypair, Network, SorobanServer, StrKey, TransactionBuilder, scval,
 )
 from stellar_sdk.auth import authorize_entry
-from stellar_sdk.xdr import HostFunction, HostFunctionType, InvokeContractArgs, SCSymbol
+from stellar_sdk.xdr import (
+    HostFunction, HostFunctionType, InvokeContractArgs, SCAddressType, SCSymbol,
+)
 
 HORIZON = "https://horizon-testnet.stellar.org"
 RPC = "https://soroban-testnet.stellar.org"
@@ -77,6 +79,31 @@ def token_balance(public_key):
     return "0.0000000"
 
 
+def entry_owner(entry):
+    """The G address a Soroban auth entry belongs to, or None when it is a contract."""
+    address = entry.credentials.address.address
+    if getattr(address, "type", None) == SCAddressType.SC_ADDRESS_TYPE_ACCOUNT:
+        return StrKey.encode_ed25519_public_key(bytes(address.account_id.account_id.ed25519.uint256))
+    return None
+
+
+def sign_entries(entries, keypairs, valid_until):
+    """Sign every auth entry with the keypair that owns it.
+
+    The lock asks both sides to sign now, so one entry belongs to the sender and one to the
+    recipient, and each has to be authorised by its own key.
+    """
+    by_public = {keypair.public_key: keypair for keypair in keypairs}
+    signed = []
+    for entry in entries:
+        owner = entry_owner(entry)
+        keypair = by_public.get(owner)
+        if keypair is None:
+            raise SystemExit("no keypair for the auth entry owned by %s" % owner)
+        signed.append(authorize_entry(entry, keypair, valid_until, PASSPHRASE))
+    return signed
+
+
 def main():
     if state.get("relayer_recipient"):
         r4 = Keypair.from_secret(state["relayer_recipient"]["secret"])
@@ -112,18 +139,32 @@ def main():
     # Lock a payment whose recipient is the zero-XLM account.
     deadline = int(time.time()) + 3600
     from stellar_sdk import Address
+    net = 50000000
+    # The USDC channel charges 25 bps of the net, floored, which is what the contract will store.
+    fee = net * 25 // 10000
+    quote = "b1f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e"
+    legs = scval.to_vec([scval.to_map({
+        scval.to_symbol("to"): scval.to_address(r4.public_key),
+        scval.to_symbol("bps"): scval.to_uint32(10000)})])
     lock_args = [
         scval.to_address(sender.public_key), scval.to_address(r4.public_key), scval.to_address(state["sac"]),
-        scval.to_int128(50000000), scval.to_int128(50000000), scval.to_symbol("usdc"),
-        scval.to_bytes(bytes.fromhex("b1f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e")),
+        scval.to_int128(net), scval.to_symbol("usdc"),
+        scval.to_bytes(bytes.fromhex(quote)),
         scval.to_uint64(deadline),
-        scval.to_vec([scval.to_map({scval.to_symbol("to"): scval.to_address(r4.public_key), scval.to_symbol("bps"): scval.to_uint32(10000)})]),
+        legs,
+        scval.to_address(r4.public_key),
     ]
     op = InvokeHostFunction(host_function=HostFunction(
         type=HostFunctionType.HOST_FUNCTION_TYPE_INVOKE_CONTRACT,
         invoke_contract=InvokeContractArgs(
             contract_address=Address(contract_id).to_xdr_sc_address(),
             function_name=SCSymbol(b"lock"), args=lock_args)))
+    tx = TransactionBuilder(source_account=load(sender.public_key), network_passphrase=PASSPHRASE, base_fee=BASE_FEE).set_timeout(120).append_operation(op).build()
+    tx = server.prepare_transaction(tx)
+    # The recipient co-signs the lock, so both auth entries have to be authorised.
+    entries = list(tx.transaction.operations[0].auth or [])
+    print("lock auth entries from simulation:", len(entries))
+    op.auth = sign_entries(entries, [sender, r4], server.get_latest_ledger().sequence + 100)
     tx = TransactionBuilder(source_account=load(sender.public_key), network_passphrase=PASSPHRASE, base_fee=BASE_FEE).set_timeout(120).append_operation(op).build()
     tx = server.prepare_transaction(tx)
     tx.sign(sender)
@@ -144,7 +185,12 @@ def main():
     print("payment id", payment_id)
 
     # The claim: built and paid for by the relayer, authorised by the recipient.
-    claim_args = [scval.to_uint64(payment_id), scval.to_address(r4.public_key)]
+    claim_args = [
+        scval.to_uint64(payment_id), scval.to_address(r4.public_key),
+        scval.to_bytes(bytes.fromhex(quote)),
+        scval.to_int128(net), scval.to_int128(fee), scval.to_uint64(deadline),
+        legs,
+    ]
     claim_op = InvokeHostFunction(host_function=HostFunction(
         type=HostFunctionType.HOST_FUNCTION_TYPE_INVOKE_CONTRACT,
         invoke_contract=InvokeContractArgs(
