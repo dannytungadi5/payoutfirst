@@ -92,6 +92,19 @@
   <p><strong>Who this is for.</strong> A payout aggregator or platform that already holds its recipients' bank or e-wallet details and pays out in local currency. It keeps the payout rail and the licence. PayoutFirst sits above it and answers one question that the aggregator's own flow answers late: what exactly will the recipient get, and who agreed to it.</p>
   <p><strong>The workflow it replaces.</strong> A quote sent by email or chat, fee arithmetic done by hand or in a spreadsheet, and a payout booked with no shared record of what both sides agreed. Here the quote is a hash both sides sign, and the settlement is one transaction whose arguments carry the whole quote.</p>
 
+  <h3>Who pays, and why not a spreadsheet and a bank transfer</h3>
+  <p>Three parties pay for something in this flow, and each one pays a different part:</p>
+  <table>
+    <thead><tr><th>Who</th><th>Pays what</th><th>Where that number comes from</th></tr></thead>
+    <tbody>
+      <tr><td>The sender</td><td>The net, plus the channel fee on top. On the second policy account's settled payment that was 0.003 PFT net with a 0.0000375 PFT fee, the bank channel's 125 bps.</td><td><code>fee_for</code> and <code>total_for</code> on the escrow; the fee is charged on the net, never taken out of it.</td></tr>
+      <tr><td>The recipient</td><td>Nothing. The net is what arrives.</td><td>The same two functions: the net is an input, not a result.</td></tr>
+      <tr><td>The operator</td><td>The Stellar network fee for the claim, and the local payout. In this build a relayer pays the claim fee, so an account holding no XLM can still be paid.</td><td>Payment 97 was claimed by a relayer for an account with a zero XLM balance; the transaction is on <a href="../policy.html">the policy page</a>.</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Why not a spreadsheet and a bank transfer.</strong> A spreadsheet is cheaper than any software, so the honest answer is not that this costs less. It is that a spreadsheet cannot hold the thing this build is about: the quote both sides signed. With a spreadsheet, the payer decides the fee and the route, keys the transfer by hand, and the recipient learns the net when the money lands. Nothing in that flow can refuse a payment whose terms changed after the recipient agreed, because there is no agreed record to compare against. Here the refusal is a transaction: the escrow's own refusals are five paired cases in the <a href="../judge.html">judge walkthrough</a>, and the account policy's are three on <a href="../policy.html">the policy page</a>.</p>
+  <p>What a bank transfer costs on this corridor is measurable and this build is not a replacement for it: the World Bank puts the average total cost of a US$200 transfer on the US to Indonesia corridor at 5.71%, fees plus the exchange-rate margin it reports separately, as the <a href="../pilot.html">pilot page</a> notes. The contract's fee is one component of a total cost and this page will not set it beside that 5.71% as if the rest were free. No market size, volume or adoption number is claimed anywhere on this page, because none of it is sourced.</p>
+
   <h3>The boundary an operator integrates against</h3>
   <p class="fine">Proposed shapes, labelled as proposed: nothing in this build calls an operator's API yet, so these are the interface a pilot would agree on, not an integration that exists.</p>
   <table>
