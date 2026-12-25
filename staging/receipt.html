@@ -52,8 +52,8 @@
   <textarea id="box" spellcheck="false" placeholder="Paste the receipt JSON here"></textarea>
   <div class="row">
     <button class="primary" id="verify">Verify</button>
-    <button id="sample-ok">Try the old v1 sample</button>
-    <button id="sample-bad">Try the tampered v1 sample</button>
+    <button id="sample-ok">Try a valid receipt</button>
+    <button id="sample-bad">Try a tampered one</button>
   </div>
 
   <section class="verdict" id="verdict" hidden>
@@ -257,10 +257,18 @@ async function run() {
     return;
   }
   const p = receipt.payload;
-  if (String(p.kind) !== "payoutfirst.receipt.v2") {
+  const kind = String(p.kind || "");
+  // v2 binds the asset and the settlement kind; v1 does not, so a v1 receipt is read as a payment
+  // proof with those two checks named as missing, never as a full v2 and never as a refusal.
+  const legacy = kind === "payoutfirst.receipt.v1";
+  if (!legacy && kind !== "payoutfirst.receipt.v2") {
     verdict(false, "INVALID",
-      "This receipt says " + (p.kind ? "\"" + p.kind + "\"" : "nothing about its version") + ". This page reads payoutfirst.receipt.v2, which names the asset it paid and the settlement that closed the payment. A v1 receipt carries neither, so it cannot be tied to the escrow's token or to the transaction that settled it. Ask for a v2 receipt.");
+      "This receipt says " + (kind ? "\"" + kind + "\"" : "nothing about its version") + ", and this page reads payoutfirst.receipt.v1 and payoutfirst.receipt.v2. Ask for a receipt in one of those two versions.");
     return;
+  }
+  if (legacy) {
+    line("info", "This is a v1 receipt",
+      "v1 proves the payment, the signer and the claim transaction, but it does not name the asset it paid or the kind of settlement that closed it, so those two checks are not run here. A v2 receipt binds both.");
   }
   $("verify").disabled = true;
 
@@ -327,14 +335,18 @@ async function run() {
     const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
     matches = compare("Payout legs (bps @ address)", legsKey(p.legs), legsKey(view.legs)) && matches;
     matches = compare("Recipient account", p.account, view.recipient) && matches;
-    // the settlement kind the receipt claims has to be the state the contract records
-    const kindState = p.settlement_kind === "claim" ? "CLAIMED" : p.settlement_kind === "reclaim" ? "RECLAIMED" : "unknown";
-    matches = compare("Status", kindState, view.status) && matches;
+    if (legacy) {
+      matches = compare("Status", "CLAIMED", view.status) && matches;
+    } else {
+      // the settlement kind the receipt claims has to be the state the contract records
+      const kindState = p.settlement_kind === "claim" ? "CLAIMED" : p.settlement_kind === "reclaim" ? "RECLAIMED" : "unknown";
+      matches = compare("Status", kindState, view.status) && matches;
+    }
     if (p.escrow !== KNOWN_ESCROW) line("info", "Different escrow contract", p.escrow);
 
     // the asset: the token contract the escrow recorded is the chain fact, and the code the
     // receipt names has to be the name that token contract answers with
-    try {
+    if (!legacy) try {
       const record = await readEscrowRecord(p.escrow, p.payment_id);
       const token = record && record.token ? String(record.token) : null;
       if (!token) {
@@ -360,14 +372,17 @@ async function run() {
   }
 
   // 3. the settlement transaction on Horizon: the one that closed this payment, claim or reclaim
+  // (a v1 receipt names it claim_tx and has no settlement kind)
+  const txHash = legacy ? p.claim_tx : p.settlement_tx;
+  const txLedger = legacy ? p.claim_ledger : p.settlement_ledger;
   let txOk = false;
   try {
-    const res = await fetch(`${HORIZON}/transactions/${p.settlement_tx}`);
+    const res = await fetch(`${HORIZON}/transactions/${txHash}`);
     if (!res.ok) throw new Error("Horizon answered " + res.status);
     const tx = await res.json();
-    txOk = tx.successful === true && Number(tx.ledger) === Number(p.settlement_ledger);
-    line(txOk ? "pass" : "fail", "Settlement transaction (" + String(p.settlement_kind || "unknown") + ")",
-      `tx ${String(p.settlement_tx).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${p.settlement_ledger}`);
+    txOk = tx.successful === true && Number(tx.ledger) === Number(txLedger);
+    line(txOk ? "pass" : "fail", legacy ? "Claim transaction" : "Settlement transaction (" + String(p.settlement_kind || "unknown") + ")",
+      `tx ${String(txHash).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${txLedger}`);
   } catch (e) {
     line("fail", "Settlement transaction could not be read", String(e.message || e).slice(0, 200));
   }
@@ -378,7 +393,10 @@ async function run() {
     $("verify").disabled = false;
     return;
   }
-  if (matches && txOk) {
+  if (matches && txOk && legacy) {
+    verdict(true, "VALID (v1 receipt)",
+      `This receipt is real for the payment it names: payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} in token units to ${String(p.payout_address).slice(0, 8)}…, the contract records it as CLAIMED, and claim transaction ${String(txHash).slice(0, 10)}… succeeded in ledger ${txLedger}. It is a v1 receipt, so it does not name the asset it paid or the kind of settlement that closed it; a v2 receipt binds both.`);
+  } else if (matches && txOk) {
     verdict(true, "VALID",
       `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} ${String(p.asset || "").split(":")[0]} to ${String(p.payout_address).slice(0, 8)}…, the contract records it as ${p.settlement_kind === "reclaim" ? "RECLAIMED" : "CLAIMED"}, and the ${p.settlement_kind} transaction ${String(p.settlement_tx).slice(0, 10)}… succeeded in ledger ${p.settlement_ledger}.`);
   } else {
@@ -388,6 +406,9 @@ async function run() {
   $("verify").disabled = false;
 }
 
+// the box starts with a real signed receipt, so the first click on Verify shows a result that
+// holds, not a refusal: the v1 and tampered samples stay as separate buttons
+$("box").value = JSON.stringify(VALID_RECEIPT, null, 2);
 $("verify").addEventListener("click", run);
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
 $("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
