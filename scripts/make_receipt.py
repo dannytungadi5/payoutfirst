@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Build a signed payout receipt for a claim that already settled.
+
+The recipient's passkey signs a canonical payload. Everything the receipt claims can be checked
+by anyone against the escrow's own state and the ledger, with scripts/verify_receipt.py.
+"""
+import hashlib
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import p3_account as m
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import utils as ecutils
+from stellar_sdk import Keypair
+
+ESCROW = "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA"
+PAYMENT_ID = int(sys.argv[1]) if len(sys.argv) > 1 else 9
+CLAIM_TX = sys.argv[2] if len(sys.argv) > 2 else "039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10"
+
+
+def canonical(payload):
+    return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+
+
+def main():
+    m.ESCROW = ESCROW
+    state = m.load_json(m.KEYS_PATH, {})
+    keys = {n: Keypair.from_secret(state[n]["secret"]) for n in ("relayer",)}
+    m.SOURCE["public"] = keys["relayer"].public_key
+    passkey = m.Passkey.from_pem(state["passkey"]["pem"], state["passkey"]["credential_id"])
+
+    view = m.payment_view(PAYMENT_ID)
+    tx = m.http_json("%s/transactions/%s" % (m.HORIZON, CLAIM_TX))
+    payload = {
+        "kind": "payoutfirst.receipt.v1",
+        "network": "testnet",
+        "escrow": ESCROW,
+        "account": state["account_contract"],
+        "payment_id": PAYMENT_ID,
+        "quote_hash": view["quote_hash"],
+        "net": str(view["net_amount"]),
+        "fee": str(view["fee"]),
+        "payout_address": view["dest"] if isinstance(view["dest"], str) else str(view["dest"]),
+        "payout_id": view["dest_muxed_id"],
+        "channel": view["route"],
+        "claim_tx": CLAIM_TX,
+        "ledger_time": int(tx["created_at"].replace("-", "").replace(":", "").replace("T", "").replace("Z", "")[:14])
+        if False else 0,
+        "claim_ledger": int(tx["ledger"]),
+        "claim_closed_at": tx["created_at"],
+    }
+    payload.pop("ledger_time")
+    digest = hashlib.sha256(canonical(payload)).digest()
+    der = passkey.private_key.sign(digest, ec.ECDSA(ecutils.Prehashed(hashes.SHA256())))
+    r, s = ecutils.decode_dss_signature(der)
+    half = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551 // 2
+    if s > half:
+        s = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551 - s
+    receipt = {
+        "payload": payload,
+        "signature": (r.to_bytes(32, "big") + s.to_bytes(32, "big")).hex(),
+        "signer_public_key": passkey.public_key_uncompressed().hex(),
+        "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
+        "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))",
+    }
+    path = os.path.join(m.ROOT, "evidence", "receipt-%d.json" % PAYMENT_ID)
+    m.save_json(path, receipt)
+    print(json.dumps(payload, indent=2))
+    print("wrote", path)
+
+
+if __name__ == "__main__":
+    main()
