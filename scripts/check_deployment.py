@@ -50,17 +50,19 @@ def main():
     print()
 
     failures = 0
-    print("what".ljust(44), "ledger".ljust(9), "result")
-    for item in manifest.get("transactions", []):
+    items = manifest.get("transactions", [])
+    width = max([len("what")] + [len(item["what"]) for item in items]) + 2
+    print("what".ljust(width), "ledger".ljust(9), "result")
+    for item in items:
         tx = item["tx"]
         try:
             record = get(HORIZON + "/transactions/" + tx)
         except urllib.error.HTTPError as error:
-            print(item["what"][:43].ljust(44), str(item.get("ledger")).ljust(9), "NOT FOUND (HTTP %s)" % error.code)
+            print(item["what"].ljust(width), str(item.get("ledger")).ljust(9), "NOT FOUND (HTTP %s)" % error.code)
             failures += 1
             continue
         except Exception as error:
-            print(item["what"][:43].ljust(44), str(item.get("ledger")).ljust(9), "could not be read: %s" % error)
+            print(item["what"].ljust(width), str(item.get("ledger")).ljust(9), "could not be read: %s" % error)
             failures += 1
             continue
         succeeded = bool(record.get("successful"))
@@ -76,13 +78,13 @@ def main():
             verdict += " · ledger is %s, the manifest says %s" % (ledger, item["ledger"])
         if not ok:
             failures += 1
-        print(item["what"][:43].ljust(44), str(ledger).ljust(9), verdict)
+        print(item["what"].ljust(width), str(ledger).ljust(9), verdict)
 
     print()
     if failures:
-        print("%d of %d transactions did not behave as the evidence says." % (failures, len(manifest.get("transactions", []))))
+        print("%d of %d transactions did not behave as the evidence says." % (failures, len(items)))
         return 1
-    print("All %d transactions were found on testnet and behaved as the evidence says." % len(manifest.get("transactions", [])))
+    print("All %d transactions were found on testnet and behaved as the evidence says." % len(items))
     return 0
 
 
