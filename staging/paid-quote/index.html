@@ -23,7 +23,7 @@
 <body>
 <main>
   <h1>Paid quotes</h1>
-  <p class="note">Testnet only. A quote costs 0.01 test USDC and the payment settles on Stellar testnet. Nothing here is a claim about an anchor or a licence.</p>
+  <p class="note">Testnet only. A quote costs 0.01 PFT, a self-issued test asset, and the payment settles on Stellar testnet. Nothing here is a claim about an anchor or a licence.</p>
 
   <h2>What this is</h2>
   <p>The free quote in the demo stays free. This is a second, optional service: pay per quote and get the quote back signed, so you can prove later which quote you were given, when, and at what rate. Useful when a quote has to be shown to a third party.</p>
@@ -41,9 +41,9 @@ content-type: application/json
   "accepts": [{
     "scheme": "exact",
     "network": "stellar:testnet",
-    "asset": "USDC:GBSW2SWUGNVNT3OLCBQC4NPHCPT2R55D5FMTZMQ2PNKKSN2QCE5IX433",
+    "asset": "PFT:GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
     "amount": "0.0100000",
-    "payTo": "GA5REJ4SXOKJW6PY7WSJJK7MIFCLTCRFJPE7TMXB3SX63PANVLP2FVSW",
+    "payTo": "GCTVOHYHKIMZPFFS3R7MGWB5ZEBXSJTV7RFQUOLB3INPA347TMIKLX77",
     "resource": "https://payoutfirst-staging.pages.dev/api/quote"
   }]
 }</pre>
@@ -58,7 +58,7 @@ content-type: application/json
              "amount": 100, "fee": 5, "netAmount": 95,
              "issuedAt": "...", "expiresAt": "...",
              "payment": { "tx": "...", "ledger": 6427024,
-                          "amount": "0.0100000", "asset": "USDC:..." } },
+                          "amount": "0.0100000", "asset": "PFT:..." } },
   "hash": "ed25519 signature over the canonical quote",
   "signatureScheme": "ed25519",
   "publicKey": "the key you verify with"
