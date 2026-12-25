@@ -1834,3 +1834,7 @@ html.anim .beat.rev .beat-viz path, html.anim .beat.rev .beat-viz rect, html.ani
   line-height: 1.65;
 }
 .num-s { font-size: 13px; }
+
+/* the claimed facts strip: flex so no empty grid cell shows */
+.screen-claimed .col-side .facts { display: flex; flex-wrap: wrap; gap: 1px; background: var(--grid); border: 1px solid var(--grid); }
+.screen-claimed .col-side .facts > div { flex: 1 1 240px; background: var(--ink); padding: 12px 14px; }
