@@ -44,7 +44,6 @@ The contract accepts exactly `bank`, `ewallet`, `cash`, and `usdc`; any other ch
 - A second claim on a settled payment was rejected during simulation with contract error 6. The rejected attempt did not reach the ledger; see the [canonical regression record](evidence/escrow-canonical-regression.json).
 - A `claim_to` submitted by an account other than the recorded recipient failed on ledger 6430377: [transaction 97c2ad8](https://stellar.expert/explorer/testnet/tx/97c2ad834ce18b11ec318ca2e2d1308c626b0a498cba84edaaffa7e8e8a96b0e). The test used the other account to authorize the call; the recipient had not authorized it.
 - The sender reclaimed after the deadline in [transaction 7a634a1](https://stellar.expert/explorer/testnet/tx/7a634a1e04d7a8d91c634d86f32e6047864029f9fda2e720b2811e5eb34f6661). A second reclaim was rejected during simulation with contract error 6; see the [canonical regression record](evidence/escrow-canonical-regression.json).
-- A lock from a wallet without the token was rejected during simulation with contract error 13; it did not reach the ledger. See [`evidence/escrow-channel-fee.json`](evidence/escrow-channel-fee.json).
 - The deployed escrow WASM hash is `08c27a59bb55cc53bdaf3bf83f0015070317e533747f995d2cba09ecc02606c8`, 15,039 bytes, matching the rebuild. It is visible in the [live testnet contract explorer](https://lab.stellar.org/r/testnet/contract/CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA) and recorded in [`evidence/escrow-channel-fee.json`](evidence/escrow-channel-fee.json).
 
 ## Innovation
@@ -53,14 +52,14 @@ The passkey-account path lets a recipient authorize a claim with a passkey rathe
 
 ## Market fit
 
-The World Bank's *Remittance Prices Worldwide, Issue 54* (Q3 2025) reports an average total cost of 5.13% to send USD 200 to Indonesia ([report](https://remittanceprices.worldbank.org/sites/default/files/2026-04/RPW_main_report_and_annex_Q325.pdf)). PayoutFirst's figures above are the contract fee only; they are not a production total-cost quote. The sender pays the fee on top of the amount received. In a production model, a provider or anchor would operate the payout; this build runs on testnet and has no live anchor. No pilot user is named here.
+The World Bank's *Remittance Prices Worldwide* Q3 2025 edition reports an average total cost of 5.13% to send USD 200 to Indonesia ([report](https://remittanceprices.worldbank.org/sites/default/files/2026-04/RPW_main_report_and_annex_Q325.pdf)). PayoutFirst's figures above are the contract fee only; they are not a production total-cost quote. The sender pays the fee on top of the amount received. In a production model, a provider or anchor would operate the payout; this build runs on testnet and has no live anchor. No pilot user is named here.
 
 ## Comparison
 
 | Alternative | Fee | Settlement time | Who holds the funds | Fraud protection | On-chain proof |
 | --- | --- | --- | --- | --- | --- |
 | PayoutFirst, testnet | On a 200.00 test-token quote: bank fee 2.50 and sender pays 202.50; e-wallet 1.80 and 201.80; cash pickup 4.50 and 204.50; USDC 0.50 and 200.50. Recipient receives 200.00 in each case. | Lock followed by claim on testnet; no production-time benchmark is claimed. | The escrow contract while locked; the sender can reclaim after the deadline if unclaimed. | Recipient-account authorization, single settlement, and a stored public quote hash. The contract does not verify quote contents. | Public transaction hashes for lock, claim, and reclaim. See the evidence table. |
-| Conventional remittance to Indonesia | 5.13% average total cost for a USD 200 send, World Bank RPW Issue 54, Q3 2025. | Not stated by the cited corridor cost figure. | Varies by provider; the cited figure is a corridor average, not one provider. | Not specified by the cited corridor average. | Not specified by the cited corridor cost figure. |
+| Conventional remittance to Indonesia | 5.13% average total cost for a USD 200 send, World Bank RPW Q3 2025 edition. | Not stated by the cited corridor cost figure. | Varies by provider; the cited figure is a corridor average, not one provider. | Not specified by the cited corridor average. | Not specified by the cited corridor cost figure. |
 
 The World Bank figure is a corridor-wide total-cost average, not a single provider's transfer fee. PayoutFirst's row is a testnet contract-fee example, not a production quote, so these figures are not a like-for-like service price.
 
