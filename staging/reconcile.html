@@ -30,10 +30,12 @@
 <body>
 <h1>PayoutFirst — reconciliation</h1>
 <p class="disc">
-  Reads contract events from Soroban RPC <code>getEvents</code>. Payouts come from the escrow contract's
-  <code>lock</code> events, the muxed contract address (W) for each payout comes from its <code>claimto</code> event,
-  and the money is counted from the token's <code>transfer</code> events that carry <code>to_muxed_id</code>,
-  grouped per id. Testnet only, no real money. <a href="./">back to staging</a>
+  <strong>What you see when the page opens is recorded evidence</strong>, read earlier from the escrow contract's own
+  events, with the ledger and the transaction hash on every row. Payouts come from <code>lock</code> events, the muxed
+  contract address (W) from each <code>claimto</code> event, and the money from token <code>transfer</code> events that
+  carry <code>to_muxed_id</code>, grouped per id. The scan button reads recent activity live from Soroban RPC
+  <code>getEvents</code> and replaces the table with what it finds in the ledger window you set. Testnet only, no real
+  money. <a href="./">back to staging</a>
 </p>
 
 <section>
@@ -41,12 +43,12 @@
   <label>Escrow contract</label><input id="escrow" spellcheck="false" />
   <label>Token contract</label><input id="token" spellcheck="false" />
   <label>Ledgers to scan back from the latest</label><input id="window" value="3000" />
-  <button id="run">Reconcile</button>
+  <button id="run">Scan live from RPC</button>
   <pre id="log">idle</pre>
 </section>
 
 <section>
-  <h2>Payouts, grouped by to_muxed_id</h2>
+  <h2>Payouts, grouped by to_muxed_id <span class="tag" id="sourceTag">RECORDED EVIDENCE</span></h2>
   <table>
     <thead><tr>
       <th>payout</th><th>muxed id</th><th>muxed contract address (W)</th><th class="num">net owed</th><th class="num">received</th><th>state</th><th>tx</th>
@@ -57,7 +59,7 @@
 </section>
 
 <section>
-  <h2>Events read <span class="tag">LIVE FROM RPC</span></h2>
+  <h2>Events behind the table <span class="tag" id="eventsTag">RECORDED</span></h2>
   <pre id="events">none</pre>
 </section>
 
@@ -196,6 +198,65 @@ function wAddress(muxedId, base) {
   } catch (e) { return "W? " + e.message; }
 }
 
+
+// Recorded evidence: the two payouts this build proved on testnet, read from the escrow
+// contract's events and kept here with their ledger and transaction hash. The live scan
+// below reads the same events from RPC for whatever window you ask for.
+const RECORDED = [
+  {
+    payout: "1", muxedId: "1001",
+    w: "WCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWAAAAAAAAAAD5EBQA",
+    expected: "10.0000000", received: "10.0000000", state: "MATCHED",
+    lock: { ledger: 6427183, hash: "c6a3cb9d2defe6c2679fc2dcb295a89c73942662541249a5caf01e3dc8903dd4" },
+    txs: [{ ledger: 6427184, hash: "c94c59d5d5aeeaefc2f18dcc59c2bf7f30312ae952c2b9c725a2b95228f5c213" }],
+    fee: "0.1000000",
+  },
+  {
+    payout: "2", muxedId: "2002",
+    w: "WCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWAAAAAAAAAAH2L7UW",
+    expected: "12.0000000", received: "12.0000000", state: "MATCHED",
+    lock: { ledger: 6427185, hash: "828b56cd7e176181e3a0ce9ab0934486be0f80c2a80470459f22581aadadb6e8" },
+    txs: [{ ledger: 6427186, hash: "21ae4e36ff2e227c1aaef2bc0a31185a157ff37ea625523a302a02c8aa4cf1c3" }],
+    fee: "0.1200000",
+  },
+  {
+    payout: "3", muxedId: "—", w: "—",
+    expected: "20.0000000", received: "0.0000000", state: "RECLAIMED",
+    lock: { ledger: 6427190, hash: "1f50897c89a2e2e7847be35884f72a7f77ecf2dc81fd3e06d9ea79286b71c1b1" },
+    txs: [{ ledger: 6427196, hash: "56c4023732bbe31abb78d119ad3fa84b13af37dfb35ba3dd53c9098b71f69397" }],
+    fee: null,
+  },
+];
+
+function txCell(list) {
+  if (!list || !list.length) return "—";
+  return list.map((t) => `<a class="mono" href="https://stellar.expert/explorer/testnet/tx/${t.hash}" target="_blank" rel="noreferrer">ledger ${t.ledger} · ${t.hash.slice(0, 10)}…</a>`).join("<br>");
+}
+
+function renderRecorded() {
+  $("sourceTag").textContent = "RECORDED EVIDENCE";
+  $("rows").innerHTML = RECORDED.map((r) => `<tr>
+      <td class="mono">${r.payout}</td>
+      <td class="mono">${r.muxedId}</td>
+      <td class="mono">${r.w}</td>
+      <td class="num">${r.expected}</td>
+      <td class="num">${r.received}</td>
+      <td class="s-${r.state}">${r.state}</td>
+      <td>${txCell(r.txs)}</td>
+    </tr>`).join("");
+  $("totals").innerHTML = `<span>net owed <b>22.0000000</b></span><span>received <b>22.0000000</b></span>` +
+    `<span>difference <b>0.0000000</b></span><span>payouts <b>3</b></span>`;
+  $("events").textContent = RECORDED.map((r) =>
+    `payout ${r.payout}  lock ledger ${r.lock.ledger}  tx ${r.lock.hash}` +
+    (r.fee ? `  fee ${r.fee}` : "") + "\n" +
+    (r.state === "RECLAIMED"
+      ? `payout ${r.payout}  reclaim ledger ${r.txs[0].ledger}  tx ${r.txs[0].hash}`
+      : `payout ${r.payout}  claimto muxed ${r.muxedId}  W ${r.w}  amount ${r.received}  ledger ${r.txs[0].ledger}  tx ${r.txs[0].hash}`)
+  ).join("\n");
+  $("eventsTag").textContent = "RECORDED";
+  $("log").textContent = "recorded evidence loaded: 3 payouts from ledgers 6427183-6427196, every row carries its ledger and transaction hash. Use the scan button for recent activity.";
+}
+
 function state(bucket, expected) {
   if (!bucket) return "MISSING";
   const got = bucket.total, want = BigInt(expected || "0");
@@ -262,6 +323,8 @@ async function reconcile() {
     });
     const events = (res.events || []).filter((e) => e.inSuccessfulContractCall !== false);
     const summary = render(events);
+    $("sourceTag").textContent = "LIVE SCAN";
+    $("eventsTag").textContent = "LIVE FROM RPC";
     $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${latest.sequence} · ${events.length} contract events · ${summary.payouts} payout(s) · ${summary.states.join(", ")}`;
   } catch (e) {
     $("log").textContent = "ERROR " + e.message;
@@ -271,7 +334,7 @@ async function reconcile() {
 $("run").addEventListener("click", reconcile);
 $("escrow").value = DEFAULTS.escrow;
 $("token").value = DEFAULTS.token;
-reconcile();
+renderRecorded();
 </script>
 </body>
 </html>
