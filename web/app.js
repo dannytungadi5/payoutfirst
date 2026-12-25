@@ -251,18 +251,9 @@ function setNetText(v) {
   $("#netDec").textContent = (v - whole).toFixed(2).slice(1);
 }
 
-function animateNet(from, to) {
-  if (reduceMotion() || from === to) { setNetText(to); return; }
-  const start = performance.now();
-  const duration = 420;
-  const step = (t) => {
-    const p = Math.min(1, (t - start) / duration);
-    const eased = 1 - Math.pow(1 - p, 3);
-    setNetText(from + (to - from) * eased);
-    if (p < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
+/* the net is printed at its value: a counter that runs through other numbers
+   would show figures that are not the quote */
+function animateNet(from, to) { setNetText(to); }
 
 /* -------------------------------------------------------------- screens */
 
@@ -349,8 +340,16 @@ function renderNet(animated) {
     </div>
   `;
 
+  const floor = $("#floorNote");
+  if (floor) {
+    floor.textContent = q.ch.ccy === "IDR"
+      ? `minimum ${fmt(RECIPIENT_MIN_IDR, 0)} IDR`
+      : `minimum ${fmt(RECIPIENT_MIN_USDC)} USDC`;
+  }
+
   const cta = $("#agreeBtn");
   cta.disabled = !q.allowed;
+  cta.setAttribute("aria-disabled", String(!q.allowed));
   cta.textContent = q.allowed ? "Agree to this quote" : "This channel breaks a limit";
   $("#agreeFine").textContent = q.allowed
     ? "Agreeing locks the price. The sender cannot change it afterwards."
@@ -362,11 +361,18 @@ function renderNet(animated) {
 }
 
 function renderSplit(q) {
-  const on = state.splitOn;
+  const keep = CHANNELS.find((c) => c.id === "keep_usdc");
+  const isKeep = q.ch.id === "keep_usdc";
+  const toggle = $("#splitToggle");
+  /* keeping the whole amount as USDC is already one leg: there is nothing to split */
+  if (toggle) {
+    toggle.disabled = isKeep;
+    if (isKeep && state.splitOn) { state.splitOn = false; toggle.checked = false; }
+  }
+  const on = state.splitOn && !isKeep;
   $("#splitBody").hidden = !on;
   if (!on) return;
-  const keep = CHANNELS.find((c) => c.id === "keep_usdc");
-  const first = q.ch.id === "keep_usdc" ? quoteFor(CHANNELS.find((c) => c.id === "bank_transfer")) : q;
+  const first = q;
   const blocked = !first.allowed;
   $("#legACh").textContent = first.ch.name;
   $("#legBCh").textContent = keep ? keep.name : "Keep as USDC";
@@ -412,10 +418,10 @@ function renderProof() {
       <li class="pr-${r.kind.toLowerCase()}">
         <span class="pr-k">${r.kind}</span>
         ${r.hash
-          ? `<a class="pr-v" href="https://stellar.expert/explorer/testnet/tx/${r.hash}" target="_blank" rel="noreferrer">
-               ${r.hash.slice(0, 12)}… <em>ledger ${r.ledger}</em>
-             </a>`
-          : `<span class="pr-v pr-miss">no ledger hash</span>`}
+          ? `<a class="pr-v" href="https://stellar.expert/explorer/testnet/tx/${r.hash}" target="_blank" rel="noreferrer" title="${r.hash}">${r.hash.slice(0, 10)}…${r.hash.slice(-6)}</a>
+             <span class="pr-l">ledger ${r.ledger}</span>`
+          : `<span class="pr-v pr-miss">no ledger hash</span>
+             <span class="pr-l">not on chain</span>`}
         ${r.note ? `<span class="pr-note">${r.note}</span>` : ""}
       </li>`).join("");
   }
@@ -440,6 +446,30 @@ function tick() {
 
 /* ------------------------------------------------------------- wiring */
 
+/* start over: every control back to its first position, address bar clean,
+   page back at the top, first screen showing */
+function resetDemo() {
+  state.screen = "decide";
+  state.channel = "bank_transfer";
+  state.split = 60;
+  state.splitOn = false;
+  state.shownNet = SEND_AMOUNT;
+
+  const toggle = $("#splitToggle");
+  if (toggle) { toggle.checked = false; toggle.disabled = false; }
+  const range = $("#splitRange");
+  if (range) range.value = "60";
+  const body = $("#splitBody");
+  if (body) body.hidden = true;
+
+  renderChannels();
+  renderNet(false);
+  setScreen("decide");
+
+  if (history.replaceState) history.replaceState(null, "", location.pathname);
+  window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+}
+
 function init() {
   renderChannels();
   renderNet(false);
@@ -452,7 +482,7 @@ function init() {
   $("#claimBtn").addEventListener("click", () => setScreen("claimed"));
   $("#toProofBtn").addEventListener("click", () => setScreen("proof"));
   $("#toProofFromLock").addEventListener("click", () => setScreen("proof"));
-  $("#restartBtn").addEventListener("click", () => setScreen("decide"));
+  $("#restartBtn").addEventListener("click", resetDemo);
 
   $("#splitToggle").addEventListener("change", (e) => {
     state.splitOn = e.target.checked;
