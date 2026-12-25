@@ -19,8 +19,11 @@ const CFG = {
   horizon: "https://horizon-testnet.stellar.org",
   rpc: "https://soroban-testnet.stellar.org",
   friendbot: "https://friendbot.stellar.org",
-  rateUrl: "https://open.er-api.com/v6/latest/USD",
-  rateMaxAgeMs: 5 * 60 * 1000,
+  // One fixed, simulated rate per channel, the same table the landing page shows. A demo that
+  // needs a live FX feed is a demo that shows a different number every minute and nothing at all
+  // when the feed is down; a fixed rate can be multiplied out by hand and checked against the
+  // landing. The payout channels are simulated, and the page says so.
+  rates: { bank: 16120.5, ewallet: 15980, cash: 16040, usdc: null },
   sdkUrl: "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js",
   passphrase: "Test SDF Network ; September 2015",
   // the sender's own ceiling for a route fee, in PFT. Above it the lock stays shut; the contract
@@ -125,8 +128,6 @@ const state = {
   clock: null,
   ledgerSkew: 0,
   policy: null,
-  rate: null,
-  rateAt: 0,
   busy: null,         // 'funding' | 'locking' | 'claiming' | 'reclaiming'
   log: "idle",
   claimLog: "idle",
@@ -135,7 +136,7 @@ const state = {
 };
 
 let view = null;
-let timers = { clock: null, rate: null, quote: null };
+let timers = { clock: null, quote: null };
 
 function restoreWallets() {
   for (const role of ["sender", "recipient"]) {
@@ -200,7 +201,7 @@ function paint() {
     payment: state.payment,
     clock: state.clock,
     policy: state.policy,
-    rate: state.rate,
+    rates: cfg.rates,
     log: state.log,
     claimLog: state.claimLog,
     txs: state.txs,
@@ -474,21 +475,6 @@ async function readPolicy() {
   paint();
 }
 
-/* ---------------------------------------------------------------------- rate */
-
-async function fetchRate() {
-  try {
-    const res = await fetch(cfg.rateUrl, { cache: "no-store" });
-    const body = await res.json();
-    if (body.result !== "success" || !body.rates || !body.rates.IDR) throw new Error("bad payload");
-    state.rate = Number(body.rates.IDR);
-    state.rateAt = Date.now();
-  } catch (e) {
-    state.rate = null;
-  }
-  paint();
-}
-
 /* ------------------------------------------------------------------ actions */
 
 async function start() {
@@ -669,8 +655,6 @@ async function boot() {
   }
 
   readPolicy();
-  fetchRate();
-  timers.rate = setInterval(fetchRate, 60000);
 
   if (walletsReady()) {
     await refreshBalances();

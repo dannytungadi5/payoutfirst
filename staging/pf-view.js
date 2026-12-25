@@ -73,9 +73,15 @@ export function createView(root) {
       : "the sender pays the fee on top, so this number does not move");
 
     const idr = $("[data-idr]");
-    if (state.rate && net > 0) {
+    const rate = state.rates ? state.rates[state.route] : null;
+    if (net > 0 && rate) {
       idr.hidden = false;
-      idr.textContent = "≈ " + Math.round(net * state.rate).toLocaleString("en-US") + " IDR at the live USD/IDR rate, on the demo convention that 1 PFT counts as 1 USD";
+      idr.textContent = "≈ " + (net * rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        + " IDR at the simulated " + rate.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        + " IDR per PFT for this channel";
+    } else if (net > 0 && state.rates) {
+      idr.hidden = false;
+      idr.textContent = "kept as PFT on this route: no conversion, no rate";
     } else {
       idr.hidden = true;
     }
@@ -145,7 +151,9 @@ export function createView(root) {
       link.hidden = false;
       link.href = "./track.html?id=" + encodeURIComponent(state.payment.id);
       set("[data-lock-status]", state.payment.status || "—");
-      set("[data-lock-clock]", state.clock === null ? "—" : state.clock > 0 ? state.clock + "s left" : "deadline passed");
+      set("[data-lock-clock]", state.payment.status === "CLAIMED" || state.payment.status === "RECLAIMED"
+        ? state.payment.status.toLowerCase()
+        : state.clock === null ? "—" : state.clock > 0 ? state.clock + "s left" : "deadline passed");
     }
 
     /* --------------------------------------------------------------- receipt */
@@ -153,7 +161,7 @@ export function createView(root) {
     const paid = state.payment && state.payment.status === "CLAIMED";
     receipt.hidden = !paid;
     if (paid) {
-      set("[data-receipt-id]", "payment #" + state.payment.id + " · " + fmt(state.payment.net) + " PFT to " + short(state.payment.dest));
+      set("[data-receipt-id]", "payment #" + state.payment.id + " · " + fmt(Number(state.payment.net) / 1e7) + " PFT to " + short(state.payment.dest));
     }
 
     /* ---------------------------------------------------------------- policy */
