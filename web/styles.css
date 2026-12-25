@@ -1838,3 +1838,25 @@ html.anim .beat.rev .beat-viz path, html.anim .beat.rev .beat-viz rect, html.ani
 /* the claimed facts strip: flex so no empty grid cell shows */
 .screen-claimed .col-side .facts { display: flex; flex-wrap: wrap; gap: 1px; background: var(--grid); border: 1px solid var(--grid); }
 .screen-claimed .col-side .facts > div { flex: 1 1 240px; background: var(--ink); padding: 12px 14px; }
+
+/* --------------------------------------------------------------- market fit */
+.mfit { margin: 46px 0 0; }
+.mfit-lead { max-width: 900px; margin: 16px 0 0; font-size: 16px; line-height: 1.6; color: var(--body); }
+.mfit-list {
+  list-style: none; margin: 26px 0 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px; background: var(--grid); border: 1px solid var(--grid);
+}
+.mf { background: var(--ink); padding: 20px 22px; display: flex; flex-direction: column; min-width: 0; }
+.mf-v { margin: 0; font-family: var(--display); font-size: clamp(26px, 2.6vw, 38px); line-height: 1; color: var(--paper); }
+.mf-t { margin: 10px 0 0; font-size: 14px; line-height: 1.55; color: var(--body); }
+.mf-s { margin: auto 0 0; padding-top: 14px; font-size: 12px; line-height: 1.5; color: var(--label); }
+.mf-s a { color: var(--label); text-decoration: underline; text-underline-offset: 2px; }
+.mf-s a:hover, .mf-s a:focus-visible { color: var(--paper); }
+@media (max-width: 900px) {
+  .mfit { margin-top: 32px; }
+  .mfit-list { grid-template-columns: 1fr; }
+  .mf { padding: 16px; }
+  .mf-v { font-size: 30px; }
+  .mf-t { font-size: 13.5px; }
+}
