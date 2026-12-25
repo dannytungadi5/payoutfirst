@@ -478,7 +478,13 @@ function unlockFlow() {
   $("req-read").disabled = !hasWallet;
   $("sign").disabled = !(hasWallet && hasRequest) || !!state.signed;
   $("create").hidden = hasWallet;
-  if (!hasWallet) say($("req-log"), "create a wallet first: the request is signed by it");
+  // the card has to catch up with what just happened on this page: once the wallet exists the
+  // request is signed by it, and the line that asked for a wallet is no longer true
+  if (hasWallet && hasRequest) {
+    say($("req-log"), "request open: " + PF.pft(state.request.net) + " " + PF.CFG.tokenCode + " from " + PF.short(state.request.sender), "good");
+  } else if (!hasWallet) {
+    say($("req-log"), "create a wallet first: the request is signed by it");
+  }
 }
 
 async function boot() {
