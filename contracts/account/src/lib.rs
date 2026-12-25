@@ -2,25 +2,23 @@
 
 //! PayoutFirst recipient smart account.
 //!
-//! The account is a custom account. Its `__check_auth` does two things: it verifies a
+//! The account is a custom account. Its `__check_auth` does two things at once: it verifies a
 //! WebAuthn/passkey P-256 assertion over the authorization payload, and it applies the payout
-//! policy to the calls the assertion is authorising.
+//! policy to the claim that assertion is authorising.
 //!
 //! Why the policy lives in `__check_auth` rather than in an entry point of the account: Soroban
 //! treats `require_auth` for the contract that is currently executing as already satisfied, so an
 //! entry point on the account itself can never be gated by the account's own passkey. The passkey
-//! can only guard calls the account is not the invoker of. A payout has exactly that shape:
+//! can only guard calls the account is not the invoker of, which is exactly the shape of a claim:
+//! the escrow requires the recipient's authorisation, the recipient is this account, and the
+//! authorisation is a passkey-signed auth entry. That entry is what runs this code.
 //!
-//!   1. `escrow.claim_to(id, payout_address)` — the escrow requires the recipient's
-//!      authorisation, the recipient is this account, so the account's passkey auth entry runs
-//!      this code. Money comes in, so nothing is refused here.
-//!   2. `token.transfer(account, destination, amount)` — the account authorises money going out.
-//!      This is where the policy bites: the destination must be on the allowlist, and the amount
-//!      must fit the account's limit for the current period, counted on ledger time.
-//!
-//! Those are two transactions, not one: Soroban allows a single operation per transaction, so a
-//! payout is submitted as two. Each one carries its own auth entry signed by the same passkey, the
-//! relayer submits both and pays both fees, and the account itself needs no XLM.
+//! A payout is one transaction. The escrow pays the destination that was locked at lock time, and
+//! it refuses the claim unless the destination, quote hash, net, fee and expiry carried by
+//! `claim_to` match what it stored. The account checks the same call before authorising it: the
+//! destination must be on the allowlist, the net must fit the period limit, and the whole quote is
+//! recorded on the account so the payout can be audited afterwards. The relayer submits the
+//! transaction and pays the fee; the account itself needs no XLM.
 
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
@@ -47,12 +45,26 @@ pub enum Error {
     RpIdMismatch = 7,
     /// authenticatorData was too short to carry an rpIdHash.
     BadAuthenticatorData = 8,
-    /// The account authorises nothing but the escrow's claim_to and the token's transfer.
+    /// The account authorises nothing but the escrow's claim_to.
     UnsupportedContext = 9,
     /// The period length must be greater than zero.
     BadPeriod = 10,
-    /// A transfer was not from this account, or the amount could not be read.
-    BadTransferArgs = 11,
+    /// The claim did not carry the arguments a locked payment needs.
+    BadClaimArgs = 11,
+}
+
+/// What the passkey last authorised: the payment, where its money goes, and the quoted net and fee.
+/// Written inside `__check_auth`, so it can only be written by a valid passkey assertion.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Receipt {
+    pub payment_id: u64,
+    pub destination: Address,
+    pub net: i128,
+    pub fee: i128,
+    pub quote_hash: BytesN<32>,
+    pub expiry: u64,
+    pub ledger_time: u64,
 }
 
 #[contracttype]
@@ -78,11 +90,11 @@ pub enum DataKey {
     RpIdHash,
     Origin,
     Escrow,
-    Token,
     Allowlist,
     Limit,
     PeriodLen,
     Period,
+    Receipt,
 }
 
 #[contract]
@@ -97,7 +109,6 @@ impl PayoutAccount {
         rp_id_hash: BytesN<32>,
         origin: Bytes,
         escrow: Address,
-        token: Address,
         allowlist: Vec<Address>,
         limit: i128,
         period_len: u64,
@@ -112,7 +123,6 @@ impl PayoutAccount {
         env.storage().instance().set(&DataKey::RpIdHash, &rp_id_hash);
         env.storage().instance().set(&DataKey::Origin, &origin);
         env.storage().instance().set(&DataKey::Escrow, &escrow);
-        env.storage().instance().set(&DataKey::Token, &token);
         env.storage().instance().set(&DataKey::Allowlist, &allowlist);
         env.storage().instance().set(&DataKey::Limit, &limit);
         env.storage().instance().set(&DataKey::PeriodLen, &period_len);
@@ -147,10 +157,6 @@ impl PayoutAccount {
         env.storage().instance().get(&DataKey::Escrow).unwrap()
     }
 
-    pub fn token(env: Env) -> Address {
-        env.storage().instance().get(&DataKey::Token).unwrap()
-    }
-
     pub fn allowlist(env: Env) -> Vec<Address> {
         env.storage().instance().get(&DataKey::Allowlist).unwrap()
     }
@@ -165,6 +171,10 @@ impl PayoutAccount {
 
     pub fn period(env: Env) -> Period {
         env.storage().instance().get(&DataKey::Period).unwrap()
+    }
+
+    pub fn last_receipt(env: Env) -> Option<Receipt> {
+        env.storage().persistent().get(&DataKey::Receipt)
     }
 }
 
@@ -237,16 +247,11 @@ impl CustomAccountInterface for PayoutAccount {
         env.crypto()
             .secp256r1_verify(&signer, &digest, &signature.signature);
 
-        // 4. The policy, applied to every call this assertion authorises.
+        // 4. The policy, applied to every claim this assertion authorises.
         let escrow: Address = env
             .storage()
             .instance()
             .get(&DataKey::Escrow)
-            .ok_or(Error::NotInitialized)?;
-        let token: Address = env
-            .storage()
-            .instance()
-            .get(&DataKey::Token)
             .ok_or(Error::NotInitialized)?;
         let allowlist: Vec<Address> = env
             .storage()
@@ -263,50 +268,59 @@ impl CustomAccountInterface for PayoutAccount {
             .instance()
             .get(&DataKey::PeriodLen)
             .ok_or(Error::NotInitialized)?;
-        let me = env.current_contract_address();
         let claim_to = Symbol::new(&env, "claim_to");
-        let transfer = Symbol::new(&env, "transfer");
 
         let mut outgoing: i128 = 0;
         let mut authorized = 0u32;
+        let mut receipt: Option<Receipt> = None;
         for context in auth_contexts.iter() {
             match context {
                 Context::Contract(call) => {
-                    if call.contract == escrow && call.fn_name == claim_to {
-                        // Money coming in. Nothing to refuse.
-                        authorized += 1;
-                    } else if call.contract == token && call.fn_name == transfer {
-                        // Money going out. This is the policy.
-                        if call.args.len() < 3 {
-                            return Err(Error::BadTransferArgs);
-                        }
-                        let from = Address::try_from_val(&env, &call.args.get(0).unwrap())
-                            .map_err(|_| Error::BadTransferArgs)?;
-                        if from != me {
-                            return Err(Error::BadTransferArgs);
-                        }
-                        let to = MuxedAddress::try_from_val(&env, &call.args.get(1).unwrap())
-                            .map_err(|_| Error::BadTransferArgs)?;
-                        let destination = to.address();
-                        let mut allowed = false;
-                        for entry in allowlist.iter() {
-                            if entry == destination {
-                                allowed = true;
-                            }
-                        }
-                        if !allowed {
-                            return Err(Error::DestinationNotAllowed);
-                        }
-                        let amount = i128::try_from_val(&env, &call.args.get(2).unwrap())
-                            .map_err(|_| Error::BadTransferArgs)?;
-                        if amount <= 0 {
-                            return Err(Error::BadTransferArgs);
-                        }
-                        outgoing += amount;
-                        authorized += 1;
-                    } else {
+                    if call.contract != escrow || call.fn_name != claim_to {
                         return Err(Error::UnsupportedContext);
                     }
+                    // The escrow pays only if the destination, quote hash, net, fee and expiry all
+                    // match what it stored at lock time (its own DestinationMismatch and
+                    // QuoteMismatch errors). The account checks the same call before authorising it.
+                    if call.args.len() < 6 {
+                        return Err(Error::BadClaimArgs);
+                    }
+                    let id = u64::try_from_val(&env, &call.args.get(0).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    let to = MuxedAddress::try_from_val(&env, &call.args.get(1).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    let quote_hash = BytesN::<32>::try_from_val(&env, &call.args.get(2).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    let net = i128::try_from_val(&env, &call.args.get(3).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    let fee = i128::try_from_val(&env, &call.args.get(4).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    let expiry = u64::try_from_val(&env, &call.args.get(5).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    if net <= 0 || fee < 0 {
+                        return Err(Error::BadClaimArgs);
+                    }
+                    let destination = to.address();
+                    let mut allowed = false;
+                    for entry in allowlist.iter() {
+                        if entry == destination {
+                            allowed = true;
+                        }
+                    }
+                    if !allowed {
+                        return Err(Error::DestinationNotAllowed);
+                    }
+                    outgoing += net;
+                    authorized += 1;
+                    receipt = Some(Receipt {
+                        payment_id: id,
+                        destination,
+                        net,
+                        fee,
+                        quote_hash,
+                        expiry,
+                        ledger_time: env.ledger().timestamp(),
+                    });
                 }
                 _ => return Err(Error::UnsupportedContext),
             }
@@ -316,21 +330,24 @@ impl CustomAccountInterface for PayoutAccount {
         }
 
         // 5. The per-period counter, reset on ledger time.
-        if outgoing > 0 {
-            let now = env.ledger().timestamp();
-            let mut period: Period = env
-                .storage()
-                .instance()
-                .get(&DataKey::Period)
-                .unwrap_or(Period { started_at: now, spent: 0 });
-            if now >= period.started_at + period_len {
-                period = Period { started_at: now, spent: 0 };
-            }
-            if period.spent + outgoing > limit {
-                return Err(Error::PeriodLimitExceeded);
-            }
-            period.spent += outgoing;
-            env.storage().instance().set(&DataKey::Period, &period);
+        let now = env.ledger().timestamp();
+        let mut period: Period = env
+            .storage()
+            .instance()
+            .get(&DataKey::Period)
+            .unwrap_or(Period { started_at: now, spent: 0 });
+        if now >= period.started_at + period_len {
+            period = Period { started_at: now, spent: 0 };
+        }
+        if period.spent + outgoing > limit {
+            return Err(Error::PeriodLimitExceeded);
+        }
+        period.spent += outgoing;
+        env.storage().instance().set(&DataKey::Period, &period);
+
+        // 6. Keep the quote that was authorised, so the payout can be audited from the account.
+        if let Some(receipt) = receipt {
+            env.storage().persistent().set(&DataKey::Receipt, &receipt);
         }
 
         Ok(())
