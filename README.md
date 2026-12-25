@@ -4,12 +4,12 @@ PayoutFirst is an escrow payout rail on Stellar. The recipient picks the payout 
 
 **Testnet only.** The amounts below are test tokens issued on testnet. Nothing here is real money, and there is no anchor integration.
 
-- [Live testnet demo](https://payoutfirst-staging.pages.dev/)
+- [Live testnet demo](https://main.payoutfirst-staging.pages.dev/)
 - [Landing page](https://landing.payoutfirst.pages.dev/)
 - [Source repository](https://github.com/dannytungadi5/payoutfirst)
 - [MIT License](LICENSE)
 
-The hosted demo pages may run an older build than the contracts described below. The transactions in this file are the source of truth for what the contract does.
+The live demo above serves the settlement v2 build in this repository's `staging/` folder, the same build the transactions in this file were made with. The transactions are the source of truth for what the contract does.
 
 ## What the contract enforces
 
@@ -42,7 +42,7 @@ The recipient receives the full quoted amount in every case. The sender pays the
 | Bank | 125 bps | 2.50 | 202.50 | 200.00 |
 | E-wallet | 90 bps | 1.80 | 201.80 | 200.00 |
 | Cash pickup | 225 bps | 4.50 | 204.50 | 200.00 |
-| Keep as USDC | 25 bps | 0.50 | 200.50 | 200.00 |
+| Keep as PFT (test token) | 25 bps | 0.50 | 200.50 | 200.00 |
 
 The contract accepts exactly `bank`, `ewallet`, `cash` and `usdc`. Any other channel symbol is refused with contract error 16.
 
@@ -67,7 +67,7 @@ Seven cases ran against the canonical contracts. Three of them are refusals: the
 | Second settlement on the same payment | none | | refused in simulation with contract error 6 (AlreadySettled) |
 | Settlement authorized by an account that is not the recipient | lock [38bdf9b269f8e5b7de11a59c31e05e6868fdc14e9a2c6eface54d4b117f9c147](https://stellar.expert/explorer/testnet/tx/38bdf9b269f8e5b7de11a59c31e05e6868fdc14e9a2c6eface54d4b117f9c147) | 6431714 | lock accepted, settlement refused in simulation with an authorization error |
 | Reclaim after the deadline | lock [efb31ac413cf8901ffc3fd25d1f8fdbdac0e87714d2b556b2d5000dfda26e0f7](https://stellar.expert/explorer/testnet/tx/efb31ac413cf8901ffc3fd25d1f8fdbdac0e87714d2b556b2d5000dfda26e0f7), reclaim [55062a3637315baaa361e561b13a752970df64f5ae42f8c1d66a87b1bbe19ad7](https://stellar.expert/explorer/testnet/tx/55062a3637315baaa361e561b13a752970df64f5ae42f8c1d66a87b1bbe19ad7) | 6431718, 6431723 | both accepted |
-| 95/5 split paid as two legs | lock [34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b](https://stellar.expert/explorer/testnet/tx/34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b), settle [f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398](https://stellar.expert/explorer/testnet/tx/f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398) | 6431724, 6431725 | both accepted, first leg +190.00 and second leg +10.00 on a 200.00 net |
+| 95/5 split paid as two legs | lock [34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b](https://stellar.expert/explorer/testnet/tx/34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b), settle [f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398](https://stellar.expert/explorer/testnet/tx/f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398) | 6431724, 6431725 | both accepted, 95/5 on a 20.00 net: first leg +19.00, second leg +1.00, fee 0.18 |
 | Settlement authorized by the recipient account's passkey | lock [26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec](https://stellar.expert/explorer/testnet/tx/26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec), settle [4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a](https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a) | 6431726, 6431727 | both accepted |
 | Lock without the recipient's signature | none | | refused in simulation with an authorization error |
 
@@ -180,3 +180,11 @@ python3 scripts/verify_receipt.py evidence/receipt-9-forged-anytx.json
 Expected output: `VALID: signature, escrow record and settlement transaction all agree` for the first, `INVALID: signature does not verify against the signer recorded in account contract ...` for the second.
 
 The testnet regression scripts (`scripts/escrow_cases.py`, `escrow_demo_round.py`, `p3_run.py`, `p3_account.py`, `relayer_claim.py`, `make_receipt.py`) do not run from a clean clone. They read `keys/state-*.json`, which holds funded testnet secret keys and is not in the repository, so `python3 scripts/escrow_cases.py` stops immediately with `FileNotFoundError: keys/state-escrow.json`. Re-running them means funding new testnet accounts, writing that state file and issuing a fresh test token first. It is a setup job, not a single command. The transactions and receipts they produced are the ones recorded above.
+
+## Security: what is covered, what is open, what is not claimed
+
+**Covered by design.** Funds only move through the escrow contract, and every settlement is bound to the quote that was locked: `claim_to` refuses a destination, net, fee, expiry or leg set that differs from the record, so a settlement cannot be redirected after the fact. The recipient account is a contract account whose `__check_auth` verifies a WebAuthn P-256 assertion and then applies its payout policy to the same call, so the allowlist and the period limit are enforced by the account, not by the page. Receipts are checked against the chain, never against themselves: the signer is read from the account contract, the payment from `payment_view`, and the settlement transaction from the ledger, and a receipt that cannot be proven reads INVALID.
+
+**Open, and stated rather than hidden.** The paid-quote endpoint keeps used transactions in Workers KV, which has no compare-and-set, so two requests carrying the same payment at the same instant can both pass the replay check; sequential reuse is refused. The demo's session wallet holds its secret in the browser's localStorage, which is what makes it a demo wallet and not a custody product. The reconciliation page reads a public RPC endpoint and says on the page when it could not finish a ledger.
+
+**Not claimed.** There has been no external security audit and no fuzzing of these contracts. The testing in this repository is unit tests plus recorded testnet transactions. Nothing here is a promise of safety for real funds, and no real funds are involved: the asset is a self-issued test token on testnet.
