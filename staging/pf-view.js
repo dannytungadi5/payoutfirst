@@ -208,7 +208,9 @@ export function createView(root) {
     }
 
     /* ---------------------------------------------------------------- policy */
-    if (state.policy) {
+    // the landing page no longer carries the policy block (it points at /policy.html), so this
+    // only paints when the elements are actually on the page
+    if (state.policy && $("[data-policy-allow]")) {
       set("[data-policy-allow]", state.policy.allowlist.length + (state.policy.allowlist.length === 1 ? " destination" : " destinations"));
       $("[data-policy-allow]").title = state.policy.allowlist.join(", ");
       set("[data-policy-limit]", fmt(state.policy.limit) + " PFT per " + state.policy.periodLen + "s");

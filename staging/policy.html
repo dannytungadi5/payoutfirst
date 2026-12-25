@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>PayoutFirst — the account policy</title>
+<meta name="description" content="The policy a passkey claim has to satisfy: which destinations the account accepts and how much it will receive per period, read from the account contract on testnet." />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="stylesheet" href="./app.css" />
+<style>
+  .doc { max-width: 900px; margin: 0 auto; padding: 32px 24px 72px; }
+  .doc h1 { font-size: clamp(28px, 4.4vw, 42px); line-height: 1.06; margin: 8px 0 12px; }
+  .doc h2 { font-size: 20px; margin: 34px 0 8px; }
+  .doc p, .doc li { line-height: 1.65; }
+  .doc .lede { max-width: 66ch; }
+  .doc .fine { color: var(--muted); font-size: 13px; }
+  .doc table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 14px; }
+  .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .doc th { font: 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .doc td.mono { font: 12px/1.5 ui-monospace, monospace; word-break: break-all; }
+  .doc .box { border: 1px solid var(--ink); border-radius: 12px; padding: 14px 16px; margin: 18px 0; background: var(--card); }
+  .doc code { font: 13px/1.5 ui-monospace, monospace; }
+  .doc ol, .doc ul { padding-left: 20px; }
+  .doc ol li, .doc ul li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="PayoutFirst">
+    <svg class="mark" viewBox="265 169 459 685" aria-hidden="true" focusable="false"><g transform="translate(86.0,6.5)"><defs><mask id="pf-mark-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect x="0" y="0" width="1024" height="1024" fill="white"/><path d="M 614.8 445.6 A 167 167 0 0 1 608.6 461.9" stroke="black" stroke-width="114" fill="none"/><path d="M 608.6 326.1 A 167 167 0 0 1 614.8 342.4" stroke="black" stroke-width="114" fill="none"/></mask></defs><path d="M 206 318 L 330 190" stroke="#0B0B0C" stroke-width="76" stroke-linecap="butt" fill="none"/><rect x="316" y="176" width="140" height="672" fill="#0B0B0C"/><rect x="236" y="782" width="300" height="66" fill="#0B0B0C"/><path d="M 456 227 A 167 167 0 0 1 456 561" stroke="#0B0B0C" stroke-width="102" fill="none" stroke-linecap="butt" mask="url(#pf-mark-mask)"/><path d="M 614.8 342.4 A 167 167 0 0 1 614.8 445.6" stroke="#CCFF00" stroke-width="102" fill="none"/></g></svg>
+    <span class="brand-name">PayoutFirst</span>
+  </a>
+  <div class="topbar-right">
+    <span class="badge">Stellar testnet</span>
+    <a class="toplink" href="./judge.html">Judge walkthrough</a>
+    <a class="toplink" href="./pilot.html">Pilot, pricing and proof</a>
+    <a class="toplink" href="https://github.com/dannytungadi5/payoutfirst">Source</a>
+  </div>
+</header>
+
+<main class="doc">
+  <p class="eyebrow">Account contract · read-only</p>
+  <h1>The policy a claim has to satisfy</h1>
+  <p class="lede">The recipient in this demo can be a contract account with a policy written into it: which destinations it will accept, and how much it will receive per period. The account checks that policy inside <code>__check_auth</code>, at the moment it checks the passkey signature, so a quote that would send the money anywhere else is refused before the escrow moves anything.</p>
+  <p class="lede">Everything on this page is read from the account contract on Stellar testnet. Reading it needs no wallet, no key and no authorisation: every function below is a simulation.</p>
+
+  <h2>What the account says right now</h2>
+  <table>
+    <tbody id="policy-rows">
+      <tr><td colspan="2">Reading the policy from the contract...</td></tr>
+    </tbody>
+  </table>
+  <p class="fine" id="policy-note">The numbers above are read from the contract, not typed by hand.</p>
+
+  <h2>What the policy guarantees</h2>
+  <ol>
+    <li><strong>Only two calls, ever.</strong> The policy allows exactly two functions on the escrow contract it was built with: <code>lock</code>, where the account is the recipient co-signing a quote, and <code>claim_to</code>, where the account receives the money. Any other contract, or any other function, is refused before the signature is looked at.</li>
+    <li><strong>The destination and every leg are on the allowlist.</strong> <code>claim_to</code> is refused unless the destination and every payout leg are listed, so a compromised or mistaken quote cannot redirect the money.</li>
+    <li><strong>A per-period limit.</strong> The net of a <code>claim_to</code> has to fit inside the limit for the current period. The period length is fixed when the account is deployed.</li>
+    <li><strong>The limit cannot be dodged by locking.</strong> A <code>lock</code> in which this account is the sender is refused: it would move the account's own funds and let it spend without the limit applying.</li>
+    <li><strong>No admin and no upgrade path.</strong> There is no setter for the signer, the allowlist, the limit or the period. Changing any of them means deploying a new account.</li>
+  </ol>
+
+  <h2>The one settlement the policy authorised</h2>
+  <p>Payment 8 on the canonical escrow is the settlement this account authorised. The receipt for it names the account, the quote, the asset and the settlement transaction, and <code>python3 scripts/verify_receipt.py evidence/receipt-8-v2.json</code> checks all of that against the chain:</p>
+  <table>
+    <tbody>
+      <tr><th>payment</th><td>8, <span id="r8-net">3.0000000</span> PFT to <span class="mono">GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7</span>, bank channel</td></tr>
+      <tr><th>settlement transaction</th><td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a">4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a</a>, ledger 6431727</td></tr>
+      <tr><th>quote hash</th><td class="mono">31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698</td></tr>
+      <tr><th>receipt</th><td><a href="./receipt.html">check it on the receipt page</a>, or in the repository at <code>evidence/receipt-8-v2.json</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>What this page does not show</h2>
+  <div class="box">
+    <p><strong>The passkey is not exercised in this browser.</strong> The claim the demo makes is signed by a test key, not by a passkey, and the landing page says so next to the button. Signing a claim with a real passkey needs a platform authenticator or a security key in the browser; this page does not fake one, so it shows the policy as a contract fact rather than as a browser flow.</p>
+    <p><strong>No over-limit and no non-allowlisted refusal has a transaction behind it.</strong> Producing one would need the account's P-256 signing key, which is not in this repository: <code>keys/</code> is gitignored and never committed. What is here instead is the rule, in the contract's own source (<code>contracts/account/src/lib.rs</code>), the live values above, and the one call the policy let through.</p>
+    <p>The escrow's own refusals are different, and those do have transactions: the <a href="./judge.html">judge walkthrough</a> lists five cases with the failed and the allowed transaction side by side.</p>
+  </div>
+
+  <h2>Read it yourself</h2>
+  <p>No key and no setup:</p>
+  <pre><code>python3 scripts/policy_read.py CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN</code></pre>
+  <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>.</p>
+</main>
+
+<script type="module">
+const UNITS = 1e7;
+const money = (v) => (Number(v) / UNITS).toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
+const short = (a) => (a ? a.slice(0, 6) + "..." + a.slice(-4) : "-");
+const rows = document.getElementById("policy-rows");
+const note = document.getElementById("policy-note");
+
+function add(label, value, mono) {
+  const tr = document.createElement("tr");
+  const th = document.createElement("th");
+  th.textContent = label;
+  const td = document.createElement("td");
+  td.textContent = value;
+  if (mono) td.className = "mono";
+  tr.appendChild(th);
+  tr.appendChild(td);
+  rows.appendChild(tr);
+}
+
+try {
+  const response = await fetch("./policy.json", { cache: "no-store" });
+  if (!response.ok) throw new Error("policy.json answered " + response.status);
+  const p = await response.json();
+  rows.textContent = "";
+  add("account", p.account, true);
+  add("escrow it may call", p.escrow, true);
+  add("passkey signer", p.signer, true);
+  add("relying party hash", p.rp_id_hash, true);
+  add("origin", p.origin, true);
+  add("allowlist", p.allowlist.length ? p.allowlist.join(", ") : "(empty, so nothing is allowed)", true);
+  add("limit per period", money(p.limit) + " PFT");
+  add("period length", p.period_len + " seconds");
+  add("spent this period", money(p.period.spent) + " PFT");
+  const started = new Date(p.period.started_at * 1000).toISOString().replace(".000Z", "Z");
+  add("period started", started);
+  if (p.last_receipt) {
+    const r = p.last_receipt;
+    add("last settlement it authorised", "payment " + r.payment_id + ", " + money(r.net) + " PFT to " + short(r.destination) + ", fee " + money(r.fee) + " PFT");
+  } else {
+    add("last settlement it authorised", "none yet");
+  }
+  note.textContent = "Read from the account contract at ledger " + p.read_at_ledger + " (" + p.read_at_utc + "). These rows are rendered from policy.json, a snapshot of nine read-only simulations of the account contract; no value here is typed by hand. Read them again yourself: " + p.how_to_recompute + ". The spent figure only moves when a claim settles, and the limit is fixed at deploy time.";
+} catch (e) {
+  rows.textContent = "";
+  const tr = document.createElement("tr");
+  const td = document.createElement("td");
+  td.colSpan = 2;
+  td.textContent = "The policy file could not be read just now (" + e.message + "), so no value is shown. A stale number is not the policy: reload, or read the contract yourself with python3 scripts/policy_read.py CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN.";
+  tr.appendChild(td);
+  rows.appendChild(tr);
+  note.textContent = "";
+}
+</script>
+</body>
+</html>

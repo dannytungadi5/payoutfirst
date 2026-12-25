@@ -1,0 +1,28 @@
+{
+  "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+  "allowlist": [
+    "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7"
+  ],
+  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "how_to_recompute": "python3 scripts/policy_read.py CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+  "last_receipt": {
+    "destination": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
+    "expiry": 1798185843,
+    "fee": 375000,
+    "ledger_time": 1798182294,
+    "net": 30000000,
+    "payment_id": 8,
+    "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698"
+  },
+  "limit": 2500000000,
+  "origin": "https://payoutfirst.pages.dev",
+  "period": {
+    "spent": 30000000,
+    "started_at": 1798182184
+  },
+  "period_len": 600,
+  "read_at_ledger": 6439414,
+  "read_at_utc": "2026-12-25T17:45:29Z",
+  "rp_id_hash": "5a162ce6e7ff3575275af3a673a70172622ae48a21422dfc255c32f7a86d054f",
+  "signer": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87"
+}
