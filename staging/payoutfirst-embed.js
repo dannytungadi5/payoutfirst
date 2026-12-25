@@ -660,9 +660,10 @@ async function boot() {
   readPolicy();
 
   if (walletsReady()) {
-    await refreshBalances();
+    // each step stands on its own: a failed balance read or a failed fee read must not stop the
+    // page from re-reading the payment it already holds, which is what the sender needs to reclaim
+    try { await refreshBalances(); } catch (e) { /* the page still works without a balance */ }
     paint();
-    await readFees();
     if (state.payment && state.payment.id) {
       try {
         await refreshPayment();
@@ -672,6 +673,7 @@ async function boot() {
       }
       paint();
     }
+    try { await readFees(); } catch (e) { state.log = "the contract did not answer the fee: " + readableError(e); paint(); }
     startClock();
   } else {
     state.log = "idle";
