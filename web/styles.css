@@ -1800,3 +1800,8 @@ html.anim .beat.rev .beat-viz path, html.anim .beat.rev .beat-viz rect, html.ani
 @media (max-width: 380px) {
   .terminal .t-net, .terminal[aria-checked="true"] .t-net { font-size: 12.5px; }
 }
+
+.proof-runs .pr-note { font-size: 13px; line-height: 1.55; color: var(--label); max-width: 60ch; }
+.proof-runs .pr-rejected .pr-k { color: var(--coral); }
+.proof-runs .pr-rejected .pr-v { color: var(--coral); border-bottom-color: rgba(255,91,58,.4); }
+.proof-runs .pr-reclaim .pr-k { color: var(--paper); }

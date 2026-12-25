@@ -205,7 +205,7 @@
   var captions = [
     "Sender locks a quote for 200.00 USDC",
     "Recipient picks the route: bank transfer",
-    "3,183,798.75 IDR lands in the bank account"
+    "3,224,100.00 IDR lands in the bank account"
   ];
   var phase = 0, timer = null, running = false;
 

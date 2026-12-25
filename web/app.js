@@ -36,17 +36,22 @@ const REAL_QUOTE = {
 const REAL_HASH = "a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e";
 const BALANCE_ID = "00000000a8cf0f6da4b94e096bee1e5ab1346ed6773c5b6a6ad5178cc6a186cc1c346814";
 
-/* every entry below is an invoke_host_function transaction on the deployed
-   contract; the ledger number is the one the transaction was closed in */
+/* the regression run on the canonical contract, in ledger order. Each hash is
+   an invoke_host_function transaction; the two simulation rejections never
+   reached the network, so they carry a stated result instead of a hash. */
 const RUNS = [
-  { label: "Builder run", lock: "1347a83067871d38f1e6d1ce86a2d60292038468a89322c6434b248fe81e8d19", lockLedger: "6429197",
-    claim: "9e0daa156b4a4f8b2ac541e5930f8d761ee9431670184e1fec22a7f8af049732", claimLedger: "6429198" },
-  { label: "Builder run · payment 8", lock: "cb66c06842540ef7536bd2b4a8914fa5bf72c277398c36d2b337d3127dd42ca7", lockLedger: "6429218",
-    claim: null, claimLedger: null },
-  { label: "Builder run · payment 14", lock: "ebf93dbe8f8a993a73cba8ce0c8564c96e5f41427271477b7628e75d032d2228", lockLedger: "6429247",
-    claim: "846425e41c1518867cbf4451b4411012c9e8164dd78ea4cc763d54d9b870f314", claimLedger: "6429248" },
-  { label: "Owner run · payment 15", lock: "ac39c252b45c65a80c4871a39571cc7b37a730bb0aa69e740f6b20fd29916edb", lockLedger: "6429365",
-    claim: "c830a902c0beb4889584a222b23dea6675028eb33edf02a9f2e59764b74843f4", claimLedger: "6429366" },
+  { kind: "Lock", hash: "24ada49299e33db8e5cc3e2f73f142d82867a44481b8fe52c4fdc46b3e0be39c", ledger: "6430374" },
+  { kind: "Claim", hash: "565e0291bc077857c327172fa48c4e63faaa1974ac6dc2f7423d1dc49ead0f5c", ledger: "6430375" },
+  { kind: "Rejected", note: "a second claim on the same payment was rejected in simulation with contract error 6, no ledger hash" },
+  { kind: "Lock", hash: "ba6f388bc2a2920675f107ecacde416fb7908312862ac7a5c2293a89d7c52e16", ledger: "6430376" },
+  { kind: "Rejected", hash: "97c2ad834ce18b11ec318ca2e2d1308c626b0a498cba84edaaffa7e8e8a96b0e", ledger: "6430377",
+    note: "third party claim attempt, the transaction failed because the recipient did not authorise it" },
+  { kind: "Lock", hash: "9e912ebb81c3a164f391b9e819adbbe6ac21a0840c0666b045edf50cb69fd063", ledger: "6430378" },
+  { kind: "Reclaim", hash: "7a634a1e04d7a8d91c634d86f32e6047864029f9fda2e720b2811e5eb34f6661", ledger: "6430384" },
+  { kind: "Rejected", note: "a second reclaim was rejected in simulation with error 6, no ledger hash" },
+  { kind: "Lock", hash: "7adf9ee6f99970a7d5ea1de8959240baa429e5dc4b856d9cb4987447a9be101a", ledger: "6430385" },
+  { kind: "Claim", hash: "4f4b4ecd046ff34bd5e6dac7e325086d0844257df32ff58ef35001cbd7c23847", ledger: "6430386",
+    note: "paid a 95 / 5 split in one transaction" },
 ];
 
 /* ------------------------------------------------------------- sha256 */
@@ -403,16 +408,14 @@ function renderProof() {
   const box = $("#proofRuns");
   if (box) {
     box.innerHTML = RUNS.map((r) => `
-      <li>
-        <span class="pr-k">${r.label}</span>
-        <a class="pr-v" href="https://stellar.expert/explorer/testnet/tx/${r.lock}" target="_blank" rel="noreferrer">
-          lock ${r.lock.slice(0, 12)}… <em>ledger ${r.lockLedger}</em>
-        </a>
-        ${r.claim
-          ? `<a class="pr-v" href="https://stellar.expert/explorer/testnet/tx/${r.claim}" target="_blank" rel="noreferrer">
-               claim ${r.claim.slice(0, 12)}… <em>ledger ${r.claimLedger}</em>
+      <li class="pr-${r.kind.toLowerCase()}">
+        <span class="pr-k">${r.kind}</span>
+        ${r.hash
+          ? `<a class="pr-v" href="https://stellar.expert/explorer/testnet/tx/${r.hash}" target="_blank" rel="noreferrer">
+               ${r.hash.slice(0, 12)}… <em>ledger ${r.ledger}</em>
              </a>`
-          : `<span class="pr-v pr-miss">claim hash not captured</span>`}
+          : `<span class="pr-v pr-miss">no ledger hash</span>`}
+        ${r.note ? `<span class="pr-note">${r.note}</span>` : ""}
       </li>`).join("");
   }
   const links = $("#proofLinks");
@@ -423,87 +426,6 @@ function renderProof() {
       </a>`;
   }
 }
-
-/* --------------------------------------------------- payment evidence */
-
-const PAYMENTS = [
-  {
-    id: "PF-7D97B743B3",
-    caseLabel: "A · claimed before the deadline",
-    channel: "bank transfer",
-    locked: "197.50",
-    deadline: "",
-    before: { locked: "197.50", recipient: "0.00", status: "LOCKED" },
-    after: { locked: "0.00", recipient: "197.50", status: "CLAIMED" },
-    rejections: [],
-    note: "Claimed inside the window. Once the recipient claims, the sender's reclaim path closes.",
-    claimLabel: "Claim tx",
-    links: {
-      balance: "https://stellar.expert/explorer/testnet/claimable-balance/00000000a8cf0f6da4b94e096bee1e5ab1346ed6773c5b6a6ad5178cc6a186cc1c346814",
-      lock: "https://stellar.expert/explorer/testnet/tx/50fbc3a092bdd911d93713a56927988f9eb2e5c826c4c17f4ec06b7d46bad306",
-      claim: "https://stellar.expert/explorer/testnet/tx/4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e",
-    },
-  },
-  {
-    id: "PF-B5370D1CE5",
-    caseLabel: "B · never claimed, sender took it back",
-    channel: "bank transfer",
-    locked: "75.00",
-    deadline: "2026-12-24T18:00:19Z",
-    before: { locked: "75.00", recipient: "200.00", sender: "725.00", status: "LOCKED" },
-    after: { locked: "0.00", recipient: "200.00", sender: "800.00", status: "RECLAIMED" },
-    note: "",
-    rejections: [
-      ["Sender reclaim before the deadline", "op_cannot_claim"],
-      ["Recipient claim after the deadline", "op_cannot_claim"],
-    ],
-    claimLabel: "Reclaim tx",
-    links: {
-      balance: "https://stellar.expert/explorer/testnet/claimable-balance/00000000cea576ad80204574416cd3edfb4469781ce584559c1ed3d46842d5e5e557fd7e",
-      lock: "https://stellar.expert/explorer/testnet/tx/3665bf88847709f9d32da366fcedaad7c6b4edd94ed1a29a088c516b6f21faa9",
-      claim: "https://stellar.expert/explorer/testnet/tx/dc7d5fdfcb9c02f00d92412cdd3e2d22b705895d1dc0270953efc85a0f99af30",
-    },
-  },
-];
-
-function payRows(s) {
-  const cls = s.status === "CLAIMED" ? " class=\"st-ok\"" : s.status === "LOCKED" ? " class=\"st-lock\"" : "";
-  return `
-    <div><dt>Locked</dt><dd>${s.locked}</dd></div>
-    <div><dt>Recipient</dt><dd>${s.recipient}</dd></div>
-    ${s.sender ? `<div><dt>Sender</dt><dd>${s.sender}</dd></div>` : ""}
-    <div><dt>Status</dt><dd${cls}>${s.status}</dd></div>`;
-}
-
-function renderPayments() {
-  const box = $("#payCards");
-  if (!box) return;
-  box.innerHTML = PAYMENTS.map((p) => `
-    <article class="pay-card">
-      <div class="pay-head-row">
-        <span class="pay-id">${p.id}</span>
-        <span class="pay-case">${p.caseLabel}</span>
-      </div>
-      <div class="pay-amount"><b>${p.locked}</b><span class="pay-unit">USDC locked · ${p.channel}</span></div>
-      ${p.deadline ? `<p class="pay-deadline">Deadline ${p.deadline} · missed</p>` : ""}
-      <div class="pay-states">
-        <div class="pay-state"><span class="ps-label">Before</span><dl>${payRows(p.before)}</dl></div>
-        <div class="pay-arrow" aria-hidden="true">→</div>
-        <div class="pay-state"><span class="ps-label">After</span><dl>${payRows(p.after)}</dl></div>
-      </div>
-      ${p.note ? `<p class="pay-note-body">${p.note}</p>` : ""}
-      ${p.rejections.length ? `<div class="pay-rej">${p.rejections.map((r) => `
-        <div class="rj"><span>${r[0]}</span><code>${r[1]}</code></div>`).join("")}
-        <p class="rj-note">Both refused by the ledger, not by this page.</p></div>` : ""}
-      <div class="pay-links">
-        <a href="${p.links.balance}" target="_blank" rel="noreferrer">Balance</a>
-        <a href="${p.links.lock}" target="_blank" rel="noreferrer">Lock tx</a>
-        <a href="${p.links.claim}" target="_blank" rel="noreferrer">${p.claimLabel}</a>
-      </div>
-    </article>`).join("");
-}
-
-/* --------------------------------------------------------- countdown */
 
 function tick() {
   const left = new Date(REAL_QUOTE.expires_at).getTime() - Date.now();
@@ -522,7 +444,6 @@ function init() {
   renderNet(false);
   renderLockFacts();
   renderClaimFacts();
-  renderPayments();
   tick();
   setInterval(tick, 30000);
 

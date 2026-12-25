@@ -402,9 +402,9 @@
         <!-- proof -->
         <div class="screen screen-proof" data-screen="proof" hidden>
           <p class="eyebrow">Recorded run <span class="eb-dot">·</span> Stellar testnet</p>
-          <h3 class="proof-h">Four locks, three claims, one rejection.</h3>
+          <h3 class="proof-h">Four locks, two claims, one reclaim, three rejections.</h3>
           <ul class="proof-runs" id="proofRuns"></ul>
-          <p class="fine">The quote hash is recorded inside the payment, not in a memo, and anyone can read it back from the contract. A lock from a wallet without the token fails with contract error 13 and never reaches the network.</p>
+          <p class="fine">The quote hash is recorded inside the payment, not in a memo, and anyone can read it back from the contract.</p>
           <div class="links" id="proofLinks"></div>
           <button class="ghost" id="restartBtn">Start over</button>
         </div>
@@ -444,30 +444,7 @@
     </div>
   </section>
 
-  <section class="payments">
-    <div class="pay-head">
-      <h2>Two payments, two endings</h2>
-      <p class="pay-note">
-        Two endings recorded in the run that came before the contract, when the escrow was a claimable balance.
-        The contract runs, with their ledger numbers, are in Proof. The IDs are pseudonyms; every time below is Stellar ledger close time.
-      </p>
-    </div>
-    <div class="pay-grid" id="payCards"></div>
-    <div class="offchain">
-      <span class="sim-tag">Simulation</span>
-      <div>
-        <p class="off-strong">The bank and cash payout legs are simulated.</p>
-        <p class="off-body">
-          Nothing left the Stellar ledger and no bank or e-wallet was credited. An explorer proves an action on
-          the ledger, not a credit at a bank.
-        </p>
-      </div>
-    </div>
-    <p class="fine">
-      The asset is a self-issued test token shaped like USDC, not real USDC, and the rates are simulated.
-      No anchor integration is claimed.
-    </p>
-  </section>
+
   </div>
 
     <p class="lf-pointer">The hashes and explorer links for this run are in <a href="#proof">Proof &amp; tests</a>.</p>
@@ -481,9 +458,10 @@
     <h2 class="sec-h">Every number here can be checked.</h2>
     <p class="sec-sub">Four locks and three claims were recorded on the deployed contract, and one lock was rejected before it reached the network. Every hash below opens in the explorer, and the repo holds the raw records.</p>
     <ul class="proof-facts">
-      <li><b>Four locks, three claims</b> closed in ledgers 6429197 to 6429366; one claim hash was not captured.</li>
-      <li><b>One recorded rejection</b> a lock from a wallet without the token fails with contract error 13.</li>
-      <li><b>Earlier run</b> the claimed and reclaimed endings from the claimable-balance design are in the replay panel.</li>
+      <li><b>Contract</b> CDXKQBS, Stellar testnet. Every hash below is an escrow transaction on it and opens in the explorer.</li>
+      <li><b>Four locks</b> ledgers 6430374 to 6430385, one per payment.</li>
+      <li><b>Two claims and one reclaim</b> including a 95 / 5 split paid in one transaction.</li>
+      <li><b>Three rejections</b> one third-party claim failed on chain because the recipient did not authorise it; a second claim and a second reclaim were rejected in simulation with contract error 6.</li>
       <li><b>Repository</b> <a href="https://github.com/dannytungadi5/payoutfirst" target="_blank" rel="noopener noreferrer">source, scripts and evidence files</a>.</li>
     </ul>
     <p class="panel-actions"><a class="btn-solid" href="?screen=proof#demo">Open the recorded proof screen</a> <a class="btn-line" href="#demo">Back to the replay</a></p>
