@@ -367,16 +367,27 @@ async function reconcile() {
     const startLedger = Math.max(1, latest.sequence - back);
     // RPC answers one page at a time. Follow the cursor until it runs out, so a busy window is
     // never silently truncated at the first 200 events.
-    let events = [], cursor = null, pages = 0;
-    do {
-      const params = cursor
-        ? { cursor, filters: [{ type: "contract", contractIds: [escrow, token] }], limit: 200 }
-        : { startLedger, filters: [{ type: "contract", contractIds: [escrow, token] }], limit: 200 };
+    // This RPC endpoint wants startLedger on every call, even with a cursor, and can hand back the
+    // same page again. So: send both, dedupe on the event's paging token, and stop as soon as a
+    // page adds nothing new instead of trusting the cursor to advance on its own.
+    const filters = [{ type: "contract", contractIds: [escrow, token] }];
+    let events = [], seen = new Set(), cursor = null, pages = 0;
+    while (pages < 40) {
+      const params = { startLedger, filters, limit: 200 };
+      if (cursor) params.cursor = cursor;
       const res = await rpcCall("getEvents", params);
-      events = events.concat(res.events || []);
-      cursor = res.cursor || null;
+      const batch = res.events || [];
+      let fresh = 0;
+      for (const e of batch) {
+        const key = e.pagingToken || (e.txHash + ":" + e.ledger + ":" + JSON.stringify(e.topic || []).slice(0, 60));
+        if (seen.has(key)) continue;
+        seen.add(key); events.push(e); fresh += 1;
+      }
       pages += 1;
-    } while (cursor && pages < 40);
+      const next = res.cursor || null;
+      if (!fresh || !next || next === cursor) break;
+      cursor = next;
+    }
     const usable = events.filter((e) => e.inSuccessfulContractCall !== false);
     const summary = render(usable, escrow, treasury);
     $("sourceTag").textContent = "LIVE SCAN";
