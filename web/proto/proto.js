@@ -16,7 +16,7 @@
     { id: "bank", name: "Bank transfer", net: "3,224,100.00 IDR", fee: "2.50", total: "202.50", time: "1-2 business days" },
     { id: "ewallet", name: "E-wallet", net: "3,196,000.00 IDR", fee: "1.80", total: "201.80", time: "usually minutes" },
     { id: "cash", name: "Cash pickup", net: "3,208,000.00 IDR", fee: "4.50", total: "204.50", time: "agent, same day", blocked: true },
-    { id: "usdc", name: "Keep as USDC", net: "200.00 USDC", fee: "0.50", total: "200.50", time: "stays on chain" }
+    { id: "usdc", name: "Keep as PFT", net: "200.00 PFT", fee: "0.50", total: "200.50", time: "stays on chain" }
   ];
 
   var state = read();
@@ -47,13 +47,13 @@
     1: { name: "Create wallet", h: "Create the wallet that will claim.",
          p: "A passkey is created in this browser. The address it controls appears here as soon as it exists.",
          btn: "Create wallet", done: "Wallet created" },
-    2: { name: "Fund test tokens", h: "Put 200.00 USDC in the wallet.",
+    2: { name: "Fund test tokens", h: "Put 200.00 PFT in the wallet.",
          p: "Mock tokens. Nothing is minted, and nothing leaves this page.",
-         btn: "Fund 200.00 USDC", done: "Tokens funded" },
+         btn: "Fund 200.00 PFT", done: "Tokens funded" },
     3: { name: "Quote and lock", h: "Pick where the money lands.",
-         p: "Four routes, one fee each. The sender pays the fee on top of the 200.00 USDC.",
+         p: "Four routes, one fee each. The sender pays the fee on top of the 200.00 PFT.",
          btn: "Lock the quote", done: "Quote locked" },
-    4: { name: "Claim", h: "Claim the 200.00 USDC.",
+    4: { name: "Claim", h: "Claim the 200.00 PFT.",
          p: "In the real build the claim is signed by the passkey from round 1. Here nothing is signed.",
          btn: "Claim now", done: "Payment claimed" },
     5: { name: "Receipt", h: "The receipt, as the recipient sees it.",
@@ -97,8 +97,8 @@
         sum.innerHTML = '<p class="choice-k">The payment</p><dl class="sum-dl">' +
           '<div><dt>Route</dt><dd>' + rt5.name + '</dd></div>' +
           '<div><dt>Arrives</dt><dd>' + rt5.net + '</dd></div>' +
-          '<div><dt>Channel fee</dt><dd>' + rt5.fee + ' USDC, paid by the sender on top</dd></div>' +
-          '<div><dt>Sender paid</dt><dd>' + rt5.total + ' USDC</dd></div>' +
+          '<div><dt>Channel fee</dt><dd>' + rt5.fee + ' PFT, paid by the sender on top</dd></div>' +
+          '<div><dt>Sender paid</dt><dd>' + rt5.total + ' PFT</dd></div>' +
           '<div><dt>Lock</dt><dd class="mono">' + (state.locked || "") + '</dd></div>' +
           '<div><dt>Claim</dt><dd class="mono">' + (state.claimed || "") + '</dd></div>' +
           '</dl>';
