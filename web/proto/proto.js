@@ -73,7 +73,7 @@
     /* the result of the previous action, inline */
     var prev = null;
     if (r === 2) prev = { k: "Address", v: state.wallet, href: "https://stellar.expert/explorer/testnet/account/" + state.wallet };
-    else if (r === 3) prev = { k: "Funded", v: state.funded, href: "https://stellar.expert/explorer/testnet/tx/" + state.funded };
+    else if (r === 3) prev = { k: "Funding tx", v: state.funded, href: "https://stellar.expert/explorer/testnet/tx/" + state.funded };
     else if (r === 4) prev = { k: "Lock", v: state.locked, href: "https://stellar.expert/explorer/testnet/tx/" + state.locked };
     else if (r === 5) prev = { k: "Claim", v: state.claimed, href: "https://stellar.expert/explorer/testnet/tx/" + state.claimed };
     el.result.hidden = !prev;
