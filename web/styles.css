@@ -1448,6 +1448,12 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after { transition: none
 .recon p { margin: 0 0 10px; font-size: 15px; line-height: 1.6; color: #d8d8de; max-width: 720px; }
 .recon .sub-k { margin: 0; }
 .recon-note { color: #a0a0aa !important; font-size: 13px !important; }
+.recon-note a {
+  color: var(--acid); text-decoration: none; border-bottom: 1px solid rgba(204, 255, 0, 0.4);
+  padding-bottom: 2px;
+}
+.recon-note a:hover { border-bottom-color: var(--acid); }
+.recon-note a:focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
 @media (max-width: 900px) {
   .recon { padding: 16px; }
   .recon h3 { font-size: 20px; }

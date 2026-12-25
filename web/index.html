@@ -198,9 +198,9 @@
   <div class="recon" id="reconcile">
     <p class="sub-k">Reconciliation</p>
     <h3>One treasury, one payout address per payout</h3>
-    <p>Every payout leaves a single treasury. Each one goes to its own payout address and carries its payout id, so a transfer can be traced back to the payout it belongs to without guessing.</p>
-    <p>Reconciliation is read from the transfer events, not from the memo. The memo is written by whoever sends the transaction; the events are what the ledger recorded. Finance matches one payout id to one transfer event, and anything unmatched stays visible instead of being rounded away.</p>
-    <p class="recon-note">The reconciliation view itself is not on this page yet.</p>
+    <p>Every payout leaves a single treasury. Each one goes to its own payout address and carries its payout id, so a transfer can be traced back to the payout it belongs to without guessing. That payout address is the muxed contract address, W, that the escrow contract records for the payout.</p>
+    <p>Reconciliation is read from the transfer events, not from the memo. The memo is written by whoever sends the transaction; the events are what the ledger recorded, and the money is counted per payout id from the transfers that carry it. Finance matches one payout id to one transfer event, and anything unmatched stays visible instead of being rounded away.</p>
+    <p class="recon-note"><a href="https://payoutfirst-staging.pages.dev/reconcile" target="_blank" rel="noopener">Open the reconciliation view</a>. It is a separate page and reads the events live from testnet.</p>
   </div>
   </div>
 </section>
