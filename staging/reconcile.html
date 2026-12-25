@@ -365,36 +365,41 @@ async function reconcile() {
     try { treasury = await readTreasury(escrow); } catch (e) { treasury = null; }
     const latest = await rpcCall("getLatestLedger", {});
     const startLedger = Math.max(1, latest.sequence - back);
-    // RPC answers one page at a time. Follow the cursor until it runs out, so a busy window is
-    // never silently truncated at the first 200 events.
-    // This RPC endpoint wants startLedger on every call, even with a cursor, and can hand back the
-    // same page again. So: send both, dedupe on the event's paging token, and stop as soon as a
-    // page adds nothing new instead of trusting the cursor to advance on its own.
+    // This endpoint does not page by cursor when startLedger is sent: it answers the same first
+    // page again, and it refuses a cursor on its own ("startLedger must be positive"). So the page
+    // never trusts a cursor. Each round asks from a ledger it has not read yet, and the next round
+    // starts at the last ledger this one returned (+1, or the same ledger again when the page came
+    // back full and may have stopped in the middle of it). It stops when a round returns nothing.
     const filters = [{ type: "contract", contractIds: [escrow, token] }];
-    let events = [], seen = new Set(), cursor = null, pages = 0;
-    while (pages < 40) {
-      const params = { startLedger, filters, limit: 200 };
-      if (cursor) params.cursor = cursor;
-      const res = await rpcCall("getEvents", params);
+    const limit = 200;
+    let events = [], seen = new Set(), pages = 0;
+    let from = startLedger, scannedTo = startLedger - 1;
+    while (pages < 60) {
+      const res = await rpcCall("getEvents", { startLedger: from, filters, limit });
       const batch = res.events || [];
-      let fresh = 0;
+      pages += 1;
+      if (!batch.length) break;
+      let fresh = 0, top = from;
       for (const e of batch) {
-        // several events can share one ledger, and this endpoint can repeat a paging token across
-        // them, so the identity of an event is what it says, not only the token that points at it
+        const ledger = Number(e.ledger) || 0;
+        if (ledger > top) top = ledger;
+        // several events can share one ledger, and a full page can stop in the middle of one, so
+        // the identity of an event is what it says, not the token that points at it
         const key = [e.txHash, e.ledger, (e.topic || []).join("|"), e.value, e.pagingToken].join("~");
         if (seen.has(key)) continue;
         seen.add(key); events.push(e); fresh += 1;
       }
-      pages += 1;
-      const next = res.cursor || null;
-      if (!fresh || !next || next === cursor) break;
-      cursor = next;
+      scannedTo = Math.max(scannedTo, top);
+      if (!fresh) break;                        // nothing new: this ledger has been read out
+      const full = batch.length >= limit;
+      from = full ? top : top + 1;              // a full page may have cut a ledger in half
+      if (from > latest.sequence) break;
     }
     const usable = events.filter((e) => e.inSuccessfulContractCall !== false);
     const summary = render(usable, escrow, treasury);
     $("sourceTag").textContent = "LIVE SCAN";
     $("eventsTag").textContent = "LIVE FROM RPC";
-    $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${latest.sequence} (${pages} page${pages === 1 ? "" : "s"}, ${events.length} contract events) · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
+    $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events) · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
       (treasury ? ` · fee paid to ${treasury}` : " · the treasury address could not be read, so the fee line is left out");
   } catch (e) {
     $("log").textContent = "ERROR " + e.message;
