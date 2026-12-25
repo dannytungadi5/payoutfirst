@@ -25,13 +25,13 @@ The hosted demo pages may run an older build than the contracts described below.
 2. `lock` takes the sender's signature and the recipient's.
 3. Before the deadline, the recipient calls `claim_to` with the same quote: destination, payout id, quote hash, net, fee, expiry and legs. Anything that does not match the stored record is refused.
 4. After the deadline, the sender calls `reclaim` and gets the net plus the fee back.
-5. Anyone can read the payment. `payment_view(id)` returns the status, quote hash, net, fee, expiry, destination, payout id and legs. `read_payment(id)` returns the whole record.
+5. Anyone can read the payment. `payment_view(id)` returns the status, quote hash, net, fee, expiry, destination, payout id and legs. `read_payment(id)` returns the whole record. `payment_view(id)` is the only status the contract guarantees: `status(id)` returns `LOCKED`, `CLAIMED` or `RECLAIMED` and does not report `EXPIRED`, so read `payment_view` whenever the deadline matters.
 
 ## The recipient account
 
-`contracts/account` is a custom account. Its `__check_auth` verifies a WebAuthn P-256 assertion and applies a payout policy to the same call. The policy allows two calls on the escrow and nothing else: `lock`, where the account is the recipient co-signing the quote, and `claim_to`, where the destination and every payout leg must be on the account's allowlist and the net must fit the period limit. A lock where the account would be the sender is refused, so the period limit cannot be bypassed by locking from the account.
+`contracts/account` is a custom account. Its `__check_auth` verifies a WebAuthn P-256 assertion and applies a payout policy to the same call. The policy allows two calls on the escrow and nothing else: `lock`, where the account is the recipient co-signing the quote, and `claim_to`, where the destination and every payout leg must be on the account's allowlist and the net must fit the period limit. A lock where the account would be the sender is refused, so the period limit cannot be bypassed by locking from the account. It is refused because the token transfer it would trigger needs the account's authorisation on a contract the policy does not allow.
 
-The account is set up by its constructor inside the deploy transaction: signer, relying-party hash, origin, escrow, allowlist, limit and period length are written with the code. There is no window in which the account is live without its signer. `last_auth_error()` returns the code the last auth check produced, because the host reports every auth failure the same way.
+The account is set up by its constructor inside the deploy transaction: signer, relying-party hash, origin, escrow, allowlist, limit and period length are written with the code. There is no window in which the account is live without its signer. `last_auth_error()` is not a record of why a call was refused: a refused auth check is rolled back with the rest of its transaction, so the value stays 0. A policy refusal does surface in the simulation's diagnostic events; a passkey signature that fails verification does not, because it panics inside the crypto check.
 
 ## Channel fees
 
