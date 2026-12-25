@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>PayoutFirst — the recipient chooses, then the sender pays</title>
-<meta name="description" content="The recipient chooses how the money arrives and sees the exact amount, before the sender pays." />
+<title>PayoutFirst — 5.13% of every $200 sent home disappears before it lands</title>
+<meta name="description" content="The recipient picks the route and sees the net amount. The sender pays the fee. The quote is locked before the money moves." />
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
 <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-180.png" />
@@ -16,14 +16,178 @@
     <span class="mark-slot" aria-hidden="true"><svg viewBox="265 169 459 685" focusable="false"><g transform="translate(86.0,6.5)"><defs><mask id="pf-mark-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect x="0" y="0" width="1024" height="1024" fill="white"/><path d="M 614.8 445.6 A 167 167 0 0 1 608.6 461.9" stroke="black" stroke-width="114" fill="none"/><path d="M 608.6 326.1 A 167 167 0 0 1 614.8 342.4" stroke="black" stroke-width="114" fill="none"/></mask></defs><path d="M 206 318 L 330 190" stroke="#FFFFFF" stroke-width="76" stroke-linecap="butt" fill="none"/><rect x="316" y="176" width="140" height="672" fill="#FFFFFF"/><rect x="236" y="782" width="300" height="66" fill="#FFFFFF"/><path d="M 456 227 A 167 167 0 0 1 456 561" stroke="#FFFFFF" stroke-width="102" fill="none" stroke-linecap="butt" mask="url(#pf-mark-mask)"/><path d="M 614.8 342.4 A 167 167 0 0 1 614.8 445.6" stroke="#CCFF00" stroke-width="102" fill="none"/></g></svg></span>
     <span class="brand-name">PayoutFirst</span>
   </div>
-  <p class="crumb">Recipient view <span>/</span> <b>Quote PF-0187</b></p>
+  <nav class="navlinks" aria-label="Sections">
+    <a href="#gap">The gap</a>
+    <a href="#failures">Failures</a>
+    <a href="#how">How it works</a>
+    <a href="#calc">Calculator</a>
+    <a href="?screen=proof">Proof</a>
+  </nav>
   <div class="net-badge">Stellar testnet</div>
 </header>
 
 <main>
+<section class="land-hero" id="top">
+  <div class="hero-lead">
+    <p class="kicker"><span class="kdot" aria-hidden="true"></span>Stellar Hacks Full Orbit · remittance into Indonesia</p>
+    <h1 class="hook"><em>5.13%</em> of every $200 sent home disappears before it lands.</h1>
+    <p class="hook-sub">Rp 6.83 trillion of that leak hides inside the exchange rate. PayoutFirst locks the net amount before the money moves.</p>
+    <div class="hero-actions">
+      <a class="btn-solid" href="#calc">Try the quote calculator</a>
+      <a class="btn-line" href="?screen=proof">Open the proof screen</a>
+    </div>
+  </div>
+  <aside class="hero-aside" aria-label="The same quote, four routes">
+    <p class="ha-k">One quote · 200.00 USDC · testnet</p>
+    <ul class="ha-list">
+      <li><span class="ha-n">Bank transfer</span><b>3,183,798.75</b><i>IDR</i></li>
+      <li><span class="ha-n">E-wallet</span><b>3,167,236.00</b><i>IDR</i></li>
+      <li class="blk"><span class="ha-n">Cash pickup</span><b>3,135,020.00</b><i>IDR</i></li>
+      <li><span class="ha-n">Keep as USDC</span><b>199.50</b><i>USDC</i></li>
+    </ul>
+    <p class="ha-note">Recipient side, before any lock. Cash pickup is blocked by the sender's fee cap, and the page says so.</p>
+  </aside>
+</section>
+
+<section class="land-sec" id="gap">
+  <p class="sec-kick">01 · The gap</p>
+  <h2 class="sec-h">The money arrives. The amount does not.</h2>
+  <div class="num-grid">
+    <article class="num">
+      <span class="num-n">5.13<span class="num-u">%</span></span>
+      <p class="num-p">average cost of sending $200 to Indonesia, about $10 that never arrives</p>
+      <p class="num-s">World Bank, Remittance Prices Worldwide, Issue 54 · Q3 2025</p>
+    </article>
+    <article class="num">
+      <span class="num-n">Rp 6.83<span class="num-u">trillion</span></span>
+      <p class="num-p">hidden exchange-rate markup paid by Indonesians in 2022 alone</p>
+      <p class="num-s">Capital Economics research for Wise · 2023</p>
+    </article>
+    <article class="num">
+      <span class="num-n">Rp 288<span class="num-u">trillion</span></span>
+      <p class="num-p">remittances into Indonesia in 2025, up 14% year on year</p>
+      <p class="num-s">Bank Indonesia, reported by P2MI · February 2026</p>
+    </article>
+  </div>
+  <p class="num-note">Cost figures are the World Bank's Q3 2025 collection. The volume figure is Bank Indonesia's own, reported in February 2026; the two are different measures and are not set against each other here.</p>
+</section>
+
+<section class="land-sec" id="failures">
+  <p class="sec-kick">02 · Documented failures</p>
+  <h2 class="sec-h">A receipt can say delivered<br /><em>and still be wrong.</em></h2>
+  <p class="sec-sub">No regulator publishes a payout failure rate for Indonesia, so this section carries no percentage. It carries findings and documented cases instead.</p>
+  <div class="fail-grid">
+    <article class="fail">
+      <p class="fail-tag">Regulator finding</p>
+      <p class="fail-b">US examiners found providers whose transfers did not reach the recipient by the promised date, then did not investigate or refund a deduction taken by the receiving bank abroad.</p>
+      <p class="num-s">US Consumer Financial Protection Bureau, Supervisory Highlights Issue 25 · 2021</p>
+    </article>
+    <article class="fail">
+      <p class="fail-tag">Allegation in a filed complaint</p>
+      <p class="fail-b">The US consumer bureau and the New York Attorney General alleged that MoneyGram failed to make transfers available, or refunds, on time, and that its own complaint data showed the availability dates it disclosed were wrong.</p>
+      <p class="num-s">CFPB and People of New York v. MoneyGram, SDNY 22-cv-3256 · filed January 2025 · allegations, not a ruling; the New York case continues</p>
+    </article>
+    <article class="fail">
+      <p class="fail-tag">Documented case</p>
+      <p class="fail-b">Two transfers marked complete in the app in May 2025; the receiving bank in Indonesia said it does not accept international transfers into that account, the money never arrived, and no refund was issued.</p>
+      <p class="num-s">Consumer complaint, June 2025 · individual case, not a statistic</p>
+    </article>
+    <article class="fail">
+      <p class="fail-tag">Standing problem</p>
+      <p class="fail-b">Bank Indonesia and the Ministry of Migrant Worker Protection opened a joint complaint channel for migrant workers' payment problems in August 2025. Settlement can run from real time to H+3, through a correspondent bank nobody can see.</p>
+      <p class="num-s">Bank Indonesia release 27/203/DKom, 29 August 2025 · JariPMI settlement guidance</p>
+    </article>
+  </div>
+</section>
+
+<section class="land-sec" id="why">
+  <p class="sec-kick">03 · What is different</p>
+  <h2 class="usp-line">The recipient picks the route and sees the net amount. The sender pays the fee. The quote is locked before the money moves.</h2>
+  <div class="feat-grid">
+    <article class="feat"><span class="feat-n">01</span><h3>Quote locked, hash in the memo</h3><p>The agreed quote is hashed and written into the lock transaction, so the price cannot move afterwards.</p></article>
+    <article class="feat"><span class="feat-n">02</span><h3>Recipient picks the route</h3><p>Bank transfer, e-wallet, cash pickup, or keep it as USDC. Four routes, chosen on the receiving side.</p></article>
+    <article class="feat"><span class="feat-n">03</span><h3>Fee cap from the sender</h3><p>The sender sets the most they will pay in fees. A route above the cap cannot be locked, and it stays visible with the reason.</p></article>
+    <article class="feat"><span class="feat-n">04</span><h3>Net floor from the recipient</h3><p>The recipient sets the least they will accept. If the rate drops under it, the app shows the gap and refuses to lock.</p></article>
+    <article class="feat"><span class="feat-n">05</span><h3>Escrow with a deadline</h3><p>The money sits in a claimable balance with an expiry. Before it, only the recipient can claim. After it, only the sender can take it back.</p></article>
+    <article class="feat"><span class="feat-n">06</span><h3>Two endings, both provable</h3><p>Claimed and reclaimed are both recorded on the ledger, and both can be checked in an explorer.</p></article>
+  </div>
+  <p class="diff">Eight other remittance builds in the same hackathon were opened on 25 December 2026. Each one decides the payout shape on the sender's side. None lets the recipient pick the channel before the lock.</p>
+</section>
+
+<section class="land-sec" id="how">
+  <p class="sec-kick">04 · How it works</p>
+  <h2 class="sec-h">One quote, three moves.</h2>
+  <div class="how-wrap">
+    <div class="how-stage" id="howStage">
+      <svg class="how-svg" viewBox="0 0 900 300" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+        <path class="lane-spine" d="M 40 150 L 300 150" />
+        <path class="lane chosen" d="M 300 150 C 400 150 460 45 620 45" />
+        <path class="lane" d="M 300 150 C 400 150 460 115 620 115" />
+        <path class="lane blocked" d="M 300 150 C 400 150 460 185 620 185" />
+        <path class="lane" d="M 300 150 C 400 150 460 255 620 255" />
+
+        <g class="node-sender">
+          <rect x="40" y="130" width="34" height="40" />
+          <text class="lbl" x="40" y="120">SENDER</text>
+          <text class="val" x="40" y="192">200.00 USDC</text>
+        </g>
+
+        <g class="node-junction">
+          <rect x="282" y="132" width="36" height="36" transform="rotate(45 300 150)" />
+          <text class="lbl" x="300" y="114" text-anchor="middle">QUOTE LOCKED</text>
+          <text class="val" x="300" y="200" text-anchor="middle">a8f8d498…88ceb61e</text>
+        </g>
+
+        <g class="node-route r1"><rect x="620" y="33" width="24" height="24" /><text x="656" y="50">BANK · 3,183,798.75 IDR</text></g>
+        <g class="node-route r2"><rect x="620" y="103" width="24" height="24" /><text x="656" y="120">E-WALLET · 3,167,236.00 IDR</text></g>
+        <g class="node-route r3"><rect x="620" y="173" width="24" height="24" /><text x="656" y="190">CASH PICKUP · blocked, fee over cap</text></g>
+        <g class="node-route r4"><rect x="620" y="243" width="24" height="24" /><text x="656" y="260">KEEP AS USDC · 199.50 USDC</text></g>
+
+        <circle class="packet p1" cx="0" cy="0" r="6" />
+        <circle class="packet p2" cx="0" cy="0" r="6" />
+      </svg>
+      <p class="how-cap" id="howCap">Sender locks a quote for 200.00 USDC</p>
+    </div>
+    <ol class="how-steps" id="howSteps">
+      <li data-phase="1"><span class="hs-i">01</span><h3>Sender locks</h3><p>The quote is agreed and hashed. 200.00 USDC sits in a claimable balance on Stellar testnet, bound to the quote the recipient already saw.</p></li>
+      <li data-phase="2"><span class="hs-i">02</span><h3>Recipient chooses</h3><p>Four routes, each with its own fee. Cash pickup is dashed because the sender's fee cap blocks it, and the page says why instead of hiding it.</p></li>
+      <li data-phase="3"><span class="hs-i">03</span><h3>Money lands</h3><p>The chosen route pays out the net amount. The lock memo and the recomputed quote hash still match, on the screen and in the explorer.</p></li>
+    </ol>
+  </div>
+  <p class="fine">The animation is a diagram of this product's own screens on Stellar testnet. It moves no money.</p>
+</section>
+
+<section class="land-sec" id="test">
+  <p class="sec-kick">05 · How to test in 60 seconds</p>
+  <h2 class="sec-h">Four steps, no setup.</h2>
+  <div class="test-grid">
+    <div class="test-slot">
+      <p class="ts-k">Slot reserved · steps pending</p>
+      <p class="ts-p">The four steps go here once the end-to-end testnet run is finished. Until then this block stays empty on purpose: a test path that has not been run end to end would be a claim, not a test.</p>
+      <ol class="ts-list">
+        <li><span>01</span><b>Step text pending</b></li>
+        <li><span>02</span><b>Step text pending</b></li>
+        <li><span>03</span><b>Step text pending</b></li>
+        <li><span>04</span><b>Step text pending</b></li>
+      </ol>
+    </div>
+    <div class="test-side">
+      <p class="ts-k">What already runs today</p>
+      <p class="ts-p">The quote calculator below, the four routes with their fees, the two-leg split, and the proof screen that recomputes the quote hash in the browser and matches it against the memo on the lock transaction.</p>
+      <a class="btn-line" href="#calc">Go to the calculator</a>
+    </div>
+  </div>
+</section>
+
+<section class="land-sec calc-head" id="calc">
+  <p class="sec-kick">06 · Live quote calculator</p>
+  <h2 class="sec-h">Take the receiving side.</h2>
+  <p class="sec-sub">This is the working product on Stellar testnet: a 200.00 USDC quote, four routes, one blocked by the sender's fee cap. Pick a route and the net amount changes before anything is locked.</p>
+</section>
+
   <section class="hero" id="hero">
     <div class="hero-head">
-      <h1>The recipient chooses.<br /><em>Then the sender pays.</em></h1>
+      <h2 class="hero-h">The recipient chooses.<br /><em>Then the sender pays.</em></h2>
       <ol class="rail" id="rail" aria-label="Steps">
         <li data-step="decide" class="on"><span>01</span>Channel</li>
         <li data-step="decide"><span>02</span>Net</li>
@@ -212,8 +376,23 @@
     </p>
   </section>
 
+<section class="land-sec proof-cta">
+  <div class="pc-copy">
+    <p class="sec-kick">07 · Proof</p>
+    <h2 class="sec-h">Every number here can be checked.</h2>
+    <p class="sec-sub">The agreed quote is hashed in the browser and matched against the memo on the lock transaction. Two recorded payments show both endings: one claimed inside the window, one reclaimed after it.</p>
+  </div>
+  <a class="btn-solid" href="?screen=proof">Open the proof screen</a>
+</section>
+
+<footer class="foot">
+  <span>Stellar Hacks Full Orbit · testnet only</span>
+  <span>Test token shaped like USDC · simulated rates · no anchor integration claimed</span>
+</footer>
+
 </main>
 
+<script src="landing.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
