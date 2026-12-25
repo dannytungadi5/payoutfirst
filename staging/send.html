@@ -348,7 +348,9 @@ async function refreshPayment() {
     $("pay-links").hidden = false;
     $("l-track").href = "./track.html?id=" + p.id;
     $("reclaim").hidden = false;
-    $("reclaim").disabled = !(p.status === "LOCKED" && p.expiry <= Date.now() / 1000);
+    // the contract reports EXPIRED once the deadline has passed and LOCKED before it, and the
+    // sender can take the money back in both of those states
+    $("reclaim").disabled = !((p.status === "LOCKED" || p.status === "EXPIRED") && p.expiry <= Date.now() / 1000);
     card("c-pay", p.status === "LOCKED" ? "waiting" : "done");
     if (p.status === "CLAIMED") say($("pay-log"), "payment #" + p.id + " is CLAIMED: the recipient took it to their own wallet", "good");
     else if (p.status === "RECLAIMED") say($("pay-log"), "payment #" + p.id + " is RECLAIMED: the money is back in your wallet", "good");
