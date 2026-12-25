@@ -368,7 +368,8 @@ async function reconcile() {
   // negative, a fraction, a word, a huge number) falls back to the normal 200, so the URL cannot be
   // used to make the page quietly read less than it says it did.
   const asked = Number(new URLSearchParams(location.search).get("limit"));
-  const limit = Number.isFinite(asked) && asked >= 10 && asked <= 200 ? Math.floor(asked) : 200;
+  const pageCap = Number.isFinite(asked) && asked >= 10 && asked <= 200 ? Math.floor(asked) : null;
+  const limit = pageCap || 200;
   $("log").textContent = "reading RPC…";
   $("incomplete").hidden = true;              // a fresh scan starts out with no warning
   try {
@@ -386,7 +387,11 @@ async function reconcile() {
     let from = startLedger, scannedTo = startLedger - 1, cutLedger = null;
     while (pages < 60) {
       const res = await rpcCall("getEvents", { startLedger: from, filters, limit });
-      const batch = res.events || [];
+      const raw = res.events || [];
+      // ?limit=N is a test hook, not a setting: it cuts every page to N events the way a server
+      // page cap would, so the "page came back full and cannot advance inside this ledger" case can
+      // be exercised against real data. Without it the page is exactly what the RPC returned.
+      const batch = pageCap ? raw.slice(0, pageCap) : raw;
       pages += 1;
       if (!batch.length) break;
       let fresh = 0, top = from;
