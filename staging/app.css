@@ -356,7 +356,11 @@ a.track { color: var(--ink); text-decoration: underline; text-underline-offset: 
 .thread .wire-v { display: none; }
 
 .thread-state {
+  position: relative;
+  z-index: 4;
   margin: 0;
+  padding: 2px 8px;
+  background: var(--paper);
   font-size: 9.5px;
   letter-spacing: .22em;
   text-transform: uppercase;
@@ -381,7 +385,8 @@ a.track { color: var(--ink); text-decoration: underline; text-underline-offset: 
   transition: stroke .28s ease, stroke-width .28s ease, stroke-dasharray .28s ease;
 }
 
-.w-back { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 1.4 1.4; opacity: 0; transition: opacity .3s ease; }
+.w-back { stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: none; opacity: 0; transition: opacity .3s ease; }
+.w-tip { stroke: var(--ink); stroke-width: 2.5; fill: none; stroke-linejoin: round; stroke-linecap: round; opacity: 0; transition: opacity .3s ease; }
 
 .stage[data-phase="funding"] .w-line { stroke-width: 3; stroke-dasharray: 1 1.6; animation: flow 1s linear infinite; }
 .stage[data-phase="funding"] .w-under { stroke-width: 5; }
@@ -407,13 +412,16 @@ a.track { color: var(--ink); text-decoration: underline; text-underline-offset: 
 .stage[data-phase="expired"] .w-out { stroke-width: 8; stroke-dasharray: none; }
 .stage[data-phase="expired"] .w-under { stroke-width: 11; }
 .stage[data-phase="expired"] .w-in { stroke: var(--coral); stroke-width: 3; stroke-dasharray: .6 2.4; }
-.stage[data-phase="expired"] .w-back { opacity: 1; stroke-dasharray: 1.4 1.4; animation: flow 1.4s linear infinite; }
+.stage[data-phase="expired"] .w-back,
+.stage[data-phase="expired"] .w-tip { opacity: 1; }
 
 .stage[data-phase="reclaiming"] .w-out { stroke-width: 3; stroke-dasharray: .4 1.6; opacity: .45; }
-.stage[data-phase="reclaiming"] .w-back { opacity: 1; stroke-width: 5; stroke-dasharray: 1.6 1.2; animation: flow .7s linear infinite; }
+.stage[data-phase="reclaiming"] .w-back,
+.stage[data-phase="reclaiming"] .w-tip { opacity: 1; stroke-width: 3; }
 
 .stage[data-phase="reclaimed"] .w-line { stroke-width: 2; stroke-dasharray: .4 1.6; opacity: .35; }
-.stage[data-phase="reclaimed"] .w-back { opacity: 1; stroke-width: 4; stroke-dasharray: none; }
+.stage[data-phase="reclaimed"] .w-back,
+.stage[data-phase="reclaimed"] .w-tip { opacity: 1; stroke-width: 3.5; }
 
 @keyframes flow { to { stroke-dashoffset: -6; } }
 
