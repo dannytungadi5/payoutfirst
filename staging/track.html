@@ -173,7 +173,7 @@ async function look(id) {
     kv("net to the recipient", net + " PFT"),
     kv("fee paid by the sender", fee + " PFT"),
     kv("route", String(view.route || "—")),
-    kv("pays to", short(dest) + ` <span class="mono" style="color:var(--muted)">(${dest.slice(0, 6)}…${dest.slice(-4)})</span>`),
+    kv(status === "LOCKED" || status === "EXPIRED" ? "would pay to" : "paid to", short(dest) + ` <span class="mono" style="color:var(--muted)">(${dest.slice(0, 6)}…${dest.slice(-4)})</span>`),
     kv("locked", lockEv ? when(new Date(lockEv.ledgerClosedAt || Date.now()).getTime() / 1000) + ` · ledger ${lockEv.ledger}` : "—"),
     kv("deadline", when(record.deadline)),
     kv("settled", settledAt ? when(settledAt) : "not settled"),
