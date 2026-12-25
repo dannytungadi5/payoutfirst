@@ -46,13 +46,6 @@ export function createView(root) {
     last = state;
     stage.dataset.phase = state.phase;
 
-    // Once a payment exists its terms are on the ledger and cannot move again, so the controls
-    // that would change them are off: a screen that still accepts a new amount would be offering
-    // to rewrite a locked quote.
-    const editable = state.editable !== false;
-    if (amountInput.disabled === editable) amountInput.disabled = !editable;
-    routeEls.forEach((el) => { if (el.disabled === editable) el.disabled = !editable; });
-    splitEls.forEach((el) => { if (el.disabled === editable) el.disabled = !editable; });
 
     /* ---------------------------------------------------------- sender side */
     // a wallet restored from this browser's storage carries its public key, not an "address"
@@ -269,6 +262,15 @@ export function createView(root) {
     set("[data-claim-log]", state.claimLog && state.claimLog !== "idle" ? state.claimLog : (pay ? stateLine : "idle"));
 
     if (amountInput.value !== state.amountText) amountInput.value = state.amountText;
+
+    // Once a payment exists its terms are on the ledger and cannot move again, so the controls
+    // that would change them are off: a screen that still accepts a new amount would be offering
+    // to rewrite a locked quote. This runs last, because the route and split rendering above
+    // decides which one looks selected and must not re-enable a control the payment has closed.
+    const editable = state.editable !== false;
+    amountInput.disabled = !editable;
+    routeEls.forEach((el) => { el.disabled = !editable; });
+    splitEls.forEach((el) => { el.disabled = !editable; });
   }
 
   return {
