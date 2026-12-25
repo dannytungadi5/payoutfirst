@@ -389,15 +389,21 @@ async function run() {
         matches = false;
       } else {
         matches = compare("Asset contract (token)", p.token, token) && matches;
-        const code = String(p.asset || "").split(":")[0];
+        const assetFull = String(p.asset || "");
+        const parts = (v) => { const [code, issuer] = String(v).split(":"); return { code, issuer: issuer || null }; };
         try {
           const onChainName = String(await readTokenName(token));
-          matches = compare("Asset code", code, onChainName) && matches;
-          line("pass", "Asset named in full", `${p.asset} · the token contract is the chain's own record of it`);
+          const a = parts(assetFull), b = parts(onChainName);
+          // a token contract may answer with the bare code or with code:issuer; both are the same
+          // asset only when the codes match and any issuer either side names matches too
+          const sameAsset = a.code === b.code && (!a.issuer || !b.issuer || a.issuer === b.issuer);
+          line(sameAsset ? "pass" : "fail", "Asset",
+            `receipt ${assetFull} · the token contract answers ${onChainName}`);
+          if (!sameAsset) matches = false;
         } catch (e) {
           // the token contract did not answer its name: the address is still checked, and the page
           // says plainly that the code itself was not read from the chain
-          line("info", "Asset code not read from the chain", `${code} · the token contract did not answer name(): ${String(e.message || e).slice(0, 120)}`);
+          line("info", "Asset code not read from the chain", `${assetFull} · the token contract did not answer name(): ${String(e.message || e).slice(0, 120)}`);
         }
       }
     } catch (e) {
