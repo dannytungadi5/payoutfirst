@@ -1,1 +1,3 @@
-This folder is the old build. It is kept for reference only and is no longer used or deployed: it still points at the earlier contracts and does not carry the settlement v2 flow. The app that is built and judged lives in `staging/`, next to it in this repository.
+# web/ (archived)
+
+This folder is the older single-browser build, kept for reference only. It is not the app that is deployed and not what the judge path walks: the app lives in `staging/`, and the canonical URL is https://main.payoutfirst-staging.pages.dev/.
