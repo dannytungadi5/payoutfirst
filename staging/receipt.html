@@ -210,6 +210,8 @@ function verdict(ok, headline, why) {
   v.className = "verdict " + (ok ? "ok" : "bad");
   $("headline").textContent = headline;
   $("why").textContent = why;
+  // the answer is the point of the page, and on a phone it lands below the fold: show it
+  v.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 
 async function run() {
@@ -258,7 +260,8 @@ async function run() {
   } catch (e) {
     // a receipt is only worth something if the key that signed it is the key the account records.
     // If that cannot be read, the answer is INVALID, never a quiet pass.
-    line("fail", "Account signer could not be read", String((e && e.message) || e).slice(0, 200));
+    const detail = String((e && (e.message || e.error || e.name)) || e || "the RPC call returned nothing").slice(0, 200);
+    line("fail", "Account signer could not be read", detail || "the RPC call returned nothing");
     verdict(false, "INVALID",
       "The signature is genuine, but the signer recorded by the account contract could not be read, so nothing ties this receipt to the account it names. Treat it as unproven.");
     $("verify").disabled = false;
