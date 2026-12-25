@@ -79,9 +79,14 @@ export function createView(root) {
     const rate = state.rates ? state.rates[state.route] : null;
     if (net > 0 && rate) {
       idr.hidden = false;
-      idr.textContent = "about " + (net * rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        + " IDR at the simulated " + rate.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        + " IDR per PFT for this channel";
+      const money = (value) => value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const landed = money(net * rate);
+      const perPft = money(rate);
+      // on a 1 PFT quote the landed amount and the rate are the same number, so name the rate
+      // only when it says something the landed amount does not already say
+      idr.textContent = landed === perPft
+        ? "about " + landed + " IDR, converted at the simulated channel rate"
+        : "about " + landed + " IDR at the simulated " + perPft + " IDR per PFT for this channel";
     } else if (net > 0 && state.rates) {
       idr.hidden = false;
       idr.textContent = "kept as PFT on this route: no conversion, no rate";
