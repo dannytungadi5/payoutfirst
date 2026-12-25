@@ -191,7 +191,15 @@ python3 scripts/verify_receipt.py evidence/receipt-9-forged-anytx.json
 
 Expected output: `VALID: signature, escrow record and settlement transaction all agree` for the first, `INVALID: signature does not verify against the signer recorded in account contract ...` for the second.
 
-The testnet regression scripts (`scripts/escrow_cases.py`, `escrow_demo_round.py`, `p3_run.py`, `p3_account.py`, `relayer_claim.py`, `make_receipt.py`) do not run from a clean clone. They read `keys/state-*.json`, which holds funded testnet secret keys and is not in the repository, so `python3 scripts/escrow_cases.py` stops immediately with `FileNotFoundError: keys/state-escrow.json`. Re-running them means funding new testnet accounts, writing that state file and issuing a fresh test token first. It is a setup job, not a single command. The transactions and receipts they produced are the ones recorded above.
+Check the deployment this submission names, with no keys and no setup:
+
+```
+python3 scripts/check_deployment.py
+```
+
+Expected: the contract ids with the first bytes of their wasm hashes, then a table of the twelve transactions in `evidence/testnet-state-manifest.json`, each one marked `SUCCESS` or `FAILED as the evidence says`, then `All 12 transactions were found on testnet and behaved as the evidence says`, exit code 0. It reads Stellar testnet and Horizon, and it checks each transaction against `evidence/refusals.json`. It signs nothing, sends nothing and spends nothing.
+
+The testnet regression scripts (`scripts/escrow_cases.py`, `escrow_demo_round.py`, `p3_run.py`, `p3_account.py`, `relayer_claim.py`, `make_receipt.py`) do not run from a clean clone. They read `keys/state-*.json`, which holds funded testnet secret keys and is not in the repository, so `python3 scripts/escrow_cases.py` stops before it does anything and prints what is missing, where it looked, and the two ways forward: `python3 scripts/check_deployment.py` to check what is already on testnet without keys, or `python3 scripts/escrow_testnet.py` to make a fresh deployment. Re-running them means funding new testnet accounts, writing that state file and issuing a fresh test token first. It is a setup job, not a single command. The transactions and receipts they produced are the ones recorded above.
 
 ## Security: what is covered, what is open, what is not claimed
 
