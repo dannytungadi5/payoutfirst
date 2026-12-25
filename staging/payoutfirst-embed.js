@@ -217,7 +217,7 @@
       </div>
       <div class="pf-foot">
         <a data-contractlink target="_blank" rel="noreferrer">escrow ${cfg.contractId.slice(0, 6)}…${cfg.contractId.slice(-4)} on the explorer</a>
-        <a data-repolink target="_blank" rel="noreferrer">source repository</a>
+        <a data-repolink target="_blank" rel="noreferrer" hidden>source repository</a>
       </div>`;
     container.appendChild(root);
 
@@ -473,13 +473,25 @@
         return;
       }
       const seq = ++quoteSeq;
+      // the numbers on screen stop being true the moment the input changes: clear the fee lines
+      // until the contract answers for this amount and this route
+      if (!state.feeKey || state.feeKey.stroops !== f.stroops || state.feeKey.route !== f.route) {
+        delete state.fees[f.route];
+        set("[data-feebps]", "reading the contract for this amount…");
+        set("[data-totalq]", "—");
+      }
       try {
         const fee = await feeFor(f.stroops, f.route);
         const total = await totalFor(f.stroops, f.route);
         const bps = await channelBps(f.route);
         if (seq !== quoteSeq) return;                       // a newer keystroke already asked
+        // the answer is only usable for the input it was asked about: a late reply for an older
+        // amount or another route is dropped instead of being shown next to the new numbers
+        const now = formState();
+        if (now.stroops !== f.stroops || now.route !== f.route) return;
         state.fees[f.route] = fee / 1e7;                    // the contract's answer, in token units
         state.bps[f.route] = bps;
+        state.feeKey = { stroops: f.stroops, route: f.route };
         set("[data-feebps]", bps + " bps = " + units(fee) + " " + cfg.tokenLabel);
         set("[data-totalq]", units(total) + " " + cfg.tokenLabel + " (" + units(f.stroops) + " + " + units(fee) + " fee)");
         set("[data-netq]", units(f.stroops) + " " + cfg.tokenLabel);
@@ -497,7 +509,8 @@
 
     function sync() {
       const f = formState();
-      const fee = state.fees[f.route];
+      const known = state.feeKey && state.feeKey.stroops === f.stroops && state.feeKey.route === f.route;
+      const fee = known ? state.fees[f.route] : undefined;
       const overCap = typeof fee === "number" && fee > cfg.senderMaxFee;
       const warn = $("[data-routewarn]");
       warn.hidden = !overCap;
@@ -512,7 +525,9 @@
       // one message at a time: while the form itself is wrong, the fee-cap warning waits
       if (f.problems.length) warn.hidden = true;
       const feeKnown = typeof fee === "number";
-      $("[data-lock]").disabled = !state.wallet || !fresh || !feeKnown || overCap || f.problems.length > 0 || state.busy;
+      // a payment that has already settled is finished: the lock stays shut until Start over
+      const terminal = state.status === "CLAIMED" || state.status === "RECLAIMED";
+      $("[data-lock]").disabled = terminal || !state.wallet || !fresh || !feeKnown || overCap || f.problems.length > 0 || state.busy;
       $("[data-start]").disabled = state.busy;
       $("[data-copy]").disabled = !state.wallet || state.busy;
       const now = Math.floor(Date.now() / 1000);
@@ -534,7 +549,11 @@
     async function refresh() {
       if (!state.wallet || state.paymentId === null) return null;
       const p = await readPayment(Number(state.paymentId));
+      const was = state.status;
       state.status = p.status; state.deadline = Number(p.deadline);
+      if (was !== p.status && (p.status === "CLAIMED" || p.status === "RECLAIMED")) {
+        say("[data-locklog]", "payment " + p.id + " is " + p.status + ": this round is finished, press Start over to lock a new payment");
+      }
       set("[data-pid]", p.id);
       set("[data-proute]", p.route);
       set("[data-pstatus]", p.status);
