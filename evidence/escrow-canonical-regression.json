@@ -55,6 +55,14 @@
       },
       "account_contract": "CDPSMISAGEFFY5JGIQER3LFAMLNCE5YB5BGC2UUXTMFI5QVZO7SYTJ6T",
       "note": "deployed with the treasury the earlier evidence used, which holds only XLM on testnet; a settlement pays its fee to that treasury, so the token transfer fails with the asset contract's missing-trustline error. Kept for the record, not used for the cases."
+    },
+    "escrow_before_settlement_v2": {
+      "contract_id": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
+      "account_contract": "CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667",
+      "treasury": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR",
+      "wasm_hash": "08c27a59bb55cc53bdaf3bf83f0015070317e533747f995d2cba09ecc02606c8",
+      "wasm_size": 15039,
+      "note": "the deployment the earlier evidence files and receipt-9 belong to; it had two settlement paths, and its claim() paid the payout legs without checking the destination or the quote. Superseded by the contract at the top of this file."
     }
   },
   "cases": [
