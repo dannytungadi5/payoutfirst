@@ -342,7 +342,9 @@ def claim_tx_check(payload, view):
             % (tx_hash, payload["escrow"], payment_id))
     if problems:
         return False, "; ".join(problems)
-    return True, "settled by %s" % settled
+    # named to match the row the receipt page shows for the same check
+    return True, "settlement binds this payment: %s for payment %s on escrow %s" % (
+        settled, payment_id, payload["escrow"])
 
 
 def verify(receipt):
@@ -485,7 +487,7 @@ def verify(receipt):
             reason += ("; the escrow record and the settlement transaction for this payment do "
                        "match the receipt, so the payment itself is proven, only the signature is not")
         return False, reason
-    return True, "signature, escrow record and settlement transaction all agree"
+    return True, "signature, escrow record and settlement transaction all agree, and the settlement binds this payment"
 
 
 def main():
