@@ -508,6 +508,9 @@ function unlockFlow() {
   } else if (!hasWallet) {
     say($("req-log"), "create a wallet first: the request is signed by it");
   }
+  // a claim link opened before this browser had a wallet showed the terms with Claim disabled.
+  // The button is decided by the wallet, so it has to be decided again now that there is one.
+  if (state.payment) renderPayment(state.payment);
 }
 
 async function boot() {
@@ -539,20 +542,27 @@ async function boot() {
   renderRoutes();
   unlockFlow();
 
-  const claimParam = new URLSearchParams(location.hash.slice(1)).get("claim");
-  if (claimParam) {
-    $("claim-id").value = claimParam;
-    readClaimById(claimParam);
-  } else {
-    // no id in the URL: come back to the payment this browser was already looking at
-    try {
-      const stored = JSON.parse(localStorage.getItem(LS_PAYMENT) || "null");
-      if (stored && stored.id) { $("claim-id").value = stored.id; readClaimById(stored.id); }
-    } catch (e) { /* a broken entry must not break the page */ }
+  // a link pasted into a tab that already has this page open changes only the hash, so the same
+  // work has to happen on a hash change as on a cold load: otherwise a claim link does nothing in
+  // a tab that is already sitting on /receive
+  function applyUrlState() {
+    const claimParam = new URLSearchParams(location.hash.slice(1)).get("claim");
+    if (claimParam) {
+      $("claim-id").value = claimParam;
+      readClaimById(claimParam);
+    } else {
+      // no id in the URL: come back to the payment this browser was already looking at
+      try {
+        const stored = JSON.parse(localStorage.getItem(LS_PAYMENT) || "null");
+        if (stored && stored.id) { $("claim-id").value = stored.id; readClaimById(stored.id); }
+      } catch (e) { /* a broken entry must not break the page */ }
+    }
+    if (!applyRequestFromUrl() && state.request === null) {
+      // nothing in the URL: leave the paste box open
+    }
   }
-  if (!applyRequestFromUrl() && state.request === null) {
-    // nothing in the URL: leave the paste box open
-  }
+  applyUrlState();
+  window.addEventListener("hashchange", applyUrlState);
   if (state.wallet && state.request) waitForLock();
 }
 
