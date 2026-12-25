@@ -1437,3 +1437,15 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after { transition: none
   .tab .tab-s { display: inline; }
   .tab .tab-i { font-size: 9px; }
 }
+
+/* reconciliation block inside How it works */
+.recon { margin: 26px 0 0; padding: 22px; border: 1px solid var(--grid); background: #0d0d0f; }
+.recon h3 { margin: 6px 0 10px; font-family: var(--display); font-size: 24px; line-height: 1.1; color: var(--paper); font-weight: 400; }
+.recon p { margin: 0 0 10px; font-size: 15px; line-height: 1.6; color: #d8d8de; max-width: 720px; }
+.recon .sub-k { margin: 0; }
+.recon-note { color: #a0a0aa !important; font-size: 13px !important; }
+@media (max-width: 900px) {
+  .recon { padding: 16px; }
+  .recon h3 { font-size: 20px; }
+  .recon p { font-size: 16px; }
+}
