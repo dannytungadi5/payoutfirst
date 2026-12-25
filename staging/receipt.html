@@ -60,6 +60,7 @@
     <button id="sample-bad">Try a tampered one</button>
     <button id="sample-chain">Try a real chain receipt</button>
   </div>
+  <p class="fine">The first three buttons load a signed receipt: a passkey signs the payload, so the page can check the signature as well as the chain. The last one loads a chain receipt from a real payment, which carries no signature at all and is checked only against the escrow contract and the two transactions it names. That difference is the point of the two kinds, not a gap in one of them.</p>
   <div class="row">
     <select id="tamper-field" aria-label="Which field to change">
       <option value="net">net</option>
@@ -353,10 +354,39 @@ async function readSigner(account) {
   return S.scValToNative(sim.result.retval);
 }
 
+// A contract error code on its own tells a reader nothing. The escrow's codes are fixed, so they can
+// be read out in a sentence with the code kept in parentheses for anyone matching it to the source.
+const CONTRACT_ERRORS = {
+  1: "the amount must be greater than zero",
+  2: "the deadline must be in the future",
+  3: "a payment needs at least one payout leg",
+  4: "the payout legs must add up to exactly 10000 bps",
+  5: "there is no payment with that id",
+  6: "this payment was already claimed or already reclaimed",
+  7: "the deadline has passed, so the recipient can no longer claim",
+  8: "the deadline has not been reached, so the sender cannot reclaim yet",
+  9: "the caller is not the recipient recorded at lock time",
+  10: "the caller is not the sender recorded at lock time",
+  11: "the net the recipient was quoted is larger than the amount being locked",
+  12: "the channel fee is above the 250 bps ceiling",
+  13: "the claim asked to pay somewhere other than the destination recorded at lock time",
+  14: "the claim's quote hash, net, fee or expiry does not match what was locked",
+  15: "an amount calculation would have overflowed",
+  16: "the contract does not know that payout channel",
+  17: "the legs carried by the settlement are not the legs agreed at lock time",
+};
+
+function readableContractError(text) {
+  return String(text).replace(/Error\(Contract, #(\d+)\)/g, (whole, code) => {
+    const meaning = CONTRACT_ERRORS[Number(code)];
+    return meaning ? meaning + " (contract error #" + code + ")" : whole;
+  });
+}
+
 function line(state, label, detail) {
   const li = document.createElement("li");
   li.innerHTML = `<span class="tag ${state}">${state === "pass" ? "PASS" : state === "fail" ? "FAIL" : "INFO"}</span>
-    <span><strong>${label}</strong><br><span class="mono" style="color:var(--muted)">${detail}</span></span>`;
+    <span><strong>${label}</strong><br><span class="mono" style="color:var(--muted)">${readableContractError(detail)}</span></span>`;
   $("checks").appendChild(li);
 }
 
@@ -475,10 +505,10 @@ async function run() {
     matches = compare("Fee", p.fee, view.fee) && matches;
     matches = compare("Channel", p.channel, view.route) && matches;
     matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
-    matches = compare("Payout address", p.payout_address, view.dest) && matches;
+    matches = compare("Payout address (the destination the lock records, and the field the verdict keys on)", p.payout_address, view.dest) && matches;
     matches = compare("Payout id (muxed id)", p.payout_id === undefined ? null : p.payout_id, view.dest_muxed_id) && matches;
     const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
-    matches = compare("Payout legs (bps @ address)", legsKey(p.legs), legsKey(view.legs)) && matches;
+    matches = compare("Payout legs (the whole split, compared as a list; the destination above is the separate top-level field)", legsKey(p.legs), legsKey(view.legs)) && matches;
     matches = compare("Recipient account", p.account, view.recipient) && matches;
     if (legacy) {
       matches = compare("Status", "CLAIMED", view.status) && matches;
