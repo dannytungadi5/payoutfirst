@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PayoutFirst — track a payout</title>
+<style>
+  :root{--bg:#0b0b0c;--ink:#eaeaea;--muted:#93a86a;--lime:#c6f432;--grid:#26331a;--warn:#ff7a59}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:760px;margin:0 auto;padding:34px 18px 60px}
+  h1{font-size:26px;margin:0 0 6px}
+  .eyebrow{color:var(--muted);font-size:11px;letter-spacing:.16em;text-transform:uppercase;margin:0 0 10px}
+  .lead{color:var(--ink);margin:10px 0 4px}
+  .why{color:var(--muted);font-size:13px;margin:6px 0 18px}
+  form{display:flex;gap:8px;margin:16px 0 8px;flex-wrap:wrap}
+  input{flex:1 1 180px;min-width:0;padding:11px;border-radius:9px;border:1px solid var(--grid);background:#0a0c08;color:#fff;font:inherit}
+  button{padding:11px 16px;border-radius:9px;border:0;background:var(--lime);color:#0d0d0d;font:inherit;font-weight:700;cursor:pointer}
+  button[disabled]{background:#151a10;color:#6f7d52;cursor:not-allowed}
+  .hint{color:var(--muted);font-size:12px;margin:0 0 18px}
+  .answer{border:1px solid var(--grid);border-left:4px solid var(--lime);border-radius:12px;padding:14px 16px;margin:0 0 16px;font-size:17px}
+  .answer.bad{border-left-color:var(--warn)}
+  .answer small{display:block;color:var(--muted);font-size:12px;margin-top:6px}
+  .card{border:1px solid var(--grid);border-radius:12px;padding:6px 16px 14px;margin:0 0 16px}
+  .kv{display:flex;justify-content:space-between;gap:14px;font-size:13px;padding:7px 0;border-bottom:1px dashed #1b2413}
+  .kv:last-child{border-bottom:0}
+  .kv span:first-child{color:var(--muted);flex:0 0 auto}
+  .kv span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+  a{color:var(--lime)}
+  .links{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;margin:0 0 16px}
+  .log{white-space:pre-wrap;font-size:11.5px;color:#cfcfcf;background:#0a0c08;border:1px solid var(--grid);border-radius:8px;padding:9px;margin:10px 0 0}
+  footer{margin-top:22px;color:var(--muted);font-size:11.5px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">PayoutFirst · track a payment · Stellar testnet</p>
+  <h1>Has the money arrived?</h1>
+  <p class="lead">Anyone who sent a payout can answer that here, with the payment id and nothing else: no wallet, no session, no account.</p>
+  <p class="why">This page exists because that is the first question a sender asks. It reads the escrow contract and the public Stellar network directly, so the answer is the chain's, not PayoutFirst's.</p>
+
+  <form id="form">
+    <input id="id" inputmode="numeric" placeholder="payment id, e.g. 8" autocomplete="off" spellcheck="false">
+    <button id="go" type="submit">Look it up</button>
+  </form>
+  <p class="hint">You can also share a link that opens straight to the answer: <span class="mono">?id=8</span>. Nothing is stored, here or on a server.</p>
+
+  <div id="answer" class="answer hidden"></div>
+  <div id="card" class="card hidden"></div>
+  <div id="links" class="links hidden"></div>
+  <pre id="log" class="log hidden"></pre>
+
+  <footer>github.com/dannytungadi5/payoutfirst · testnet only · no real money</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js"></script>
+<script type="module">
+const S = window.StellarSdk;
+const RPC = "https://soroban-testnet.stellar.org";
+const ESCROW = "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3";
+const SCAN_FLOOR = 6430000;                 // the ledger the escrow's first event sits in
+const SIM_SOURCE = "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK";
+const $ = (id) => document.getElementById(id);
+
+let rpcId = 0;
+async function rpcCall(method, params) {
+  const res = await fetch(RPC, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
+  });
+  const body = await res.json();
+  if (body.error) throw new Error(body.error.message);
+  return body.result;
+}
+
+// a read-only contract call: simulation, nothing signed, nothing sent
+async function readContract(fn, id) {
+  const account = new S.Account(SIM_SOURCE, "1");
+  const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: S.Networks.TESTNET })
+    .addOperation(new S.Contract(ESCROW).call(fn, S.nativeToScVal(Number(id), { type: "u64" })))
+    .setTimeout(30).build();
+  const sim = await new S.rpc.Server(RPC).simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return S.scValToNative(sim.result.retval);
+}
+
+// the transaction that carried a given event for this payment: the escrow emits one per step
+async function eventFor(kind, id) {
+  const sym = S.xdr.ScVal.scvSymbol(kind).toXDR("base64");
+  const num = S.xdr.ScVal.scvU64(S.xdr.Uint64.fromString(String(id))).toXDR("base64");
+  const res = await rpcCall("getEvents", {
+    startLedger: SCAN_FLOOR,
+    filters: [{ type: "contract", contractIds: [ESCROW], topics: [[sym, num]] }],
+    limit: 5,
+  });
+  const events = (res.events || []).filter((e) => e.txHash);
+  return events.length ? events[0] : null;
+}
+
+const units = (v) => (Number(v) / 1e7).toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
+const when = (secs) => secs ? new Date(Number(secs) * 1000).toISOString().replace("T", " ").replace(".000Z", " UTC") : "—";
+const short = (s) => (s ? String(s).slice(0, 8) + "…" + String(s).slice(-4) : "—");
+const txLink = (h) => "https://stellar.expert/explorer/testnet/tx/" + h;
+
+function kv(k, v, cls) {
+  return `<div class="kv"><span>${k}</span><span class="${cls || ""}">${v}</span></div>`;
+}
+
+function showAnswer(text, note, bad) {
+  $("answer").className = "answer" + (bad ? " bad" : "");
+  $("answer").innerHTML = text + (note ? `<small>${note}</small>` : "");
+}
+
+async function look(id) {
+  $("go").disabled = true;
+  $("card").className = "card hidden";
+  $("links").className = "links hidden";
+  $("log").className = "log hidden";
+  showAnswer("Reading the escrow contract…", "", false);
+
+  let view, record;
+  try {
+    view = await readContract("payment_view", id);
+    record = await readContract("read_payment", id);
+  } catch (e) {
+    const msg = String(e.message || e);
+    if (/Error\(Contract, #5\)|#5\b/.test(msg)) {
+      showAnswer(`There is no payment ${id} on this escrow.`, "The escrow answers contract error 5 for an id it never wrote, so there is nothing to track for that number.", true);
+    } else {
+      showAnswer(`Payment ${id} could not be read.`, msg.slice(0, 200), true);
+    }
+    $("go").disabled = false;
+    return;
+  }
+
+  const status = String(view.status || "unknown");
+  const net = units(view.net_amount);
+  const fee = units(view.fee);
+  const dest = String(view.dest || "");
+  const settledAt = Number(record.settled_at || 0);
+
+  // the lock and the settlement, each from the escrow's own event for this payment
+  let lockEv = null, settleEv = null;
+  try {
+    lockEv = await eventFor("lock", id);
+    if (status === "CLAIMED") settleEv = await eventFor("claimto", id);
+    if (status === "RECLAIMED") settleEv = await eventFor("reclaim", id);
+  } catch (e) {
+    $("log").className = "log";
+    $("log").textContent = "the transaction lookup did not finish: " + String(e.message || e).slice(0, 200);
+  }
+
+  if (status === "CLAIMED") {
+    showAnswer(`Yes. Payment ${id} was settled on ${when(settledAt)}: ${net} PFT went to ${short(dest)}.`,
+      "Settled means the escrow paid the payout legs and marked the payment claimed. The settlement transaction is below.", false);
+  } else if (status === "RECLAIMED") {
+    showAnswer(`No, and it never will be: payment ${id} was not settled before its deadline, and the sender took the money back on ${when(settledAt)}.`,
+      "Reclaimed means the escrow returned the locked amount to the sender after the deadline passed.", true);
+  } else if (status === "EXPIRED") {
+    showAnswer(`Not yet. Payment ${id} was never settled, and its deadline passed on ${when(record.deadline)}.`,
+      "The escrow still holds the amount: the sender can reclaim it, and until a reclaim transaction lands the money has not gone back. This page reports the contract's state, nothing more.", true);
+  } else if (status === "LOCKED") {
+    showAnswer(`Not yet. Payment ${id} is locked and waiting: the recipient can claim it until ${when(record.deadline)}.`,
+      "Locked means the amount is in the escrow and has not been paid out or returned.", false);
+  } else {
+    showAnswer(`Payment ${id} reads as ${status} on the escrow.`, "That is the contract's own status string, reported as it is.", true);
+  }
+
+  const rows = [
+    kv("payment id", String(id)),
+    kv("status", status, "mono"),
+    kv("net to the recipient", net + " PFT"),
+    kv("fee paid by the sender", fee + " PFT"),
+    kv("route", String(view.route || "—")),
+    kv(status === "LOCKED" || status === "EXPIRED" ? "would pay to" : "paid to", short(dest) + ` <span class="mono" style="color:var(--muted)">(${dest.slice(0, 6)}…${dest.slice(-4)})</span>`),
+    kv("locked", lockEv ? when(new Date(lockEv.ledgerClosedAt || Date.now()).getTime() / 1000) + ` · ledger ${lockEv.ledger}` : "—"),
+    kv("deadline", when(record.deadline)),
+    kv("settled", settledAt ? when(settledAt) : "not settled"),
+    kv("legs", (view.legs || []).map((l) => `${Number(l.bps) / 100}% → ${short(String(l.to))}`).join(", ") || "—"),
+  ];
+  $("card").innerHTML = rows.join("");
+  $("card").className = "card";
+
+  const links = [];
+  if (lockEv) links.push(`<a href="${txLink(lockEv.txHash)}" target="_blank" rel="noreferrer">lock transaction ${String(lockEv.txHash).slice(0, 10)}…</a>`);
+  if (settleEv) links.push(`<a href="${txLink(settleEv.txHash)}" target="_blank" rel="noreferrer">settlement transaction ${String(settleEv.txHash).slice(0, 10)}…</a>`);
+  links.push(`<a href="/receipt.html">check a receipt for this payment</a>`);
+  $("links").innerHTML = links.join("");
+  $("links").className = "links";
+
+  $("go").disabled = false;
+}
+
+function runFromInput() {
+  const raw = $("id").value.trim();
+  const id = Number(raw);
+  if (!raw || !Number.isInteger(id) || id <= 0) {
+    showAnswer("That is not a payment id.", "A payment id is a whole number, the one the escrow wrote when the payment was locked.", true);
+    return;
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.set("id", String(id));
+  history.replaceState(null, "", url);
+  look(id).catch((e) => {
+    showAnswer(`Payment ${id} could not be read.`, String(e.message || e).slice(0, 200), true);
+    $("go").disabled = false;
+  });
+}
+
+$("form").addEventListener("submit", (ev) => { ev.preventDefault(); runFromInput(); });
+
+const fromUrl = new URL(window.location.href).searchParams.get("id");
+if (fromUrl) { $("id").value = fromUrl; runFromInput(); }
+</script>
+</body>
+</html>

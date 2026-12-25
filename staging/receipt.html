@@ -188,6 +188,46 @@ function rawToDer(raw) {
   return Uint8Array.from([0x30, body.length, ...body]);
 }
 
+// Horizon returns a contract call's arguments as base64 SCVal, already tagged with their type.
+// Only the few types the escrow's settlement functions use are decoded here: a symbol (the
+// function name), a u64 (the payment id) and an address (the contract that was called).
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32Decode(text) {
+  let bits = 0, value = 0;
+  const out = [];
+  for (const ch of String(text).replace(/=+$/, "")) {
+    const idx = B32.indexOf(ch);
+    if (idx < 0) continue;
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  return Uint8Array.from(out);
+}
+// a strkey C… address carries one version byte, the 32-byte contract id, then a checksum
+const contractHex = (strkey) => bytesToHex(base32Decode(String(strkey)).slice(1, 33));
+
+function scvalOf(b64) {
+  const raw = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const view = (start, len) => new DataView(raw.buffer, raw.byteOffset + start, len);
+  const type = view(0, 4).getUint32(0);
+  const at = 4;
+  if (type === 15) {                                   // symbol
+    const n = view(at, 4).getUint32(0);
+    return { t: "sym", v: new TextDecoder().decode(raw.subarray(at + 4, at + 4 + n)) };
+  }
+  if (type === 5) return { t: "u64", v: Number(view(at, 8).getBigUint64(0)) };
+  if (type === 10) {                                   // i128, high half then low half
+    const hi = view(at, 8).getBigInt64(0), lo = view(at + 8, 8).getBigUint64(0);
+    return { t: "i128", v: (hi << 64n) + lo };
+  }
+  if (type === 18) {                                   // address
+    const kind = view(at, 4).getUint32(0);
+    const id = raw.subarray(at + 4, at + 36);
+    return { t: kind === 1 ? "contract" : "account", v: bytesToHex(id) };
+  }
+  return { t: "type" + type, v: null };
+}
+
 async function verifySignature(receipt) {
   const point = hexToBytes(receipt.signer_public_key);          // 04 || X || Y
   const key = await crypto.subtle.importKey("raw", point, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
@@ -428,16 +468,50 @@ async function run() {
     line("fail", "Settlement transaction could not be read", String(e.message || e).slice(0, 200));
   }
 
+  // 3b. a settlement is only this payment's settlement if the transaction itself settled this
+  // payment. A real settlement of some other payment is still not this one, so the transaction's
+  // own arguments have to name the payment id the receipt names.
+  const SETTLEMENT_FUNCTIONS = ["claim_to", "claim", "reclaim"];
+  let bindOk = false;
+  if (txOk) {
+    try {
+      const res = await fetch(`${HORIZON}/transactions/${txHash}/operations?limit=50`);
+      if (!res.ok) throw new Error("Horizon answered " + res.status);
+      const ops = await res.json();
+      const want = String(p.payment_id);
+      const escrowHex = contractHex(p.escrow);
+      const seen = [];
+      let hit = null;
+      for (const op of (ops._embedded && ops._embedded.records) || []) {
+        if (op.type !== "invoke_host_function" || !Array.isArray(op.parameters)) continue;
+        const vals = op.parameters.map((q) => { try { return scvalOf(q.value); } catch (e) { return null; } });
+        const fn = vals.find((v) => v && v.t === "sym");
+        if (!fn || !SETTLEMENT_FUNCTIONS.includes(fn.v)) continue;
+        const id = vals.find((v) => v && v.t === "u64");
+        const ctr = vals.find((v) => v && v.t === "contract");
+        seen.push(fn.v + "(" + (id ? id.v : "no id") + ")");
+        if (id && String(id.v) === want && (!ctr || ctr.v === escrowHex)) { hit = { fn: fn.v, id: id.v }; break; }
+      }
+      bindOk = !!hit;
+      line(bindOk ? "pass" : "fail", "Settlement binds this payment",
+        bindOk
+          ? `${hit.fn} on escrow ${String(p.escrow).slice(0, 8)}… carrying payment id ${want} · read from the transaction's own arguments`
+          : `transaction ${String(txHash).slice(0, 16)}… carries ${seen.length ? seen.join(", ") : "no escrow settlement call"}; this receipt names payment ${want} on escrow ${String(p.escrow).slice(0, 8)}…, so the transaction did not settle this payment`);
+    } catch (e) {
+      line("fail", "Settlement binding could not be read", String(e.message || e).slice(0, 200));
+    }
+  }
+
   if (!view) {
     verdict(false, "INVALID",
       "The signature is genuine, but the escrow contract could not be read from this browser, so the receipt cannot be confirmed. Nothing here says the receipt is wrong - it says the check could not finish.");
     $("verify").disabled = false;
     return;
   }
-  if (matches && txOk && legacy) {
+  if (matches && txOk && bindOk && legacy) {
     verdict(true, "VALID (v1 receipt)",
       `This receipt is real for the payment it names: payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} in token units to ${String(p.payout_address).slice(0, 8)}…, the contract records it as CLAIMED, and claim transaction ${String(txHash).slice(0, 10)}… succeeded in ledger ${txLedger}. It is a v1 receipt, so it does not name the asset it paid or the kind of settlement that closed it; a v2 receipt binds both.`);
-  } else if (matches && txOk) {
+  } else if (matches && txOk && bindOk) {
     verdict(true, "VALID",
       `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} ${String(p.asset || "").split(":")[0]} to ${String(p.payout_address).slice(0, 8)}…, the contract records it as ${p.settlement_kind === "reclaim" ? "RECLAIMED" : "CLAIMED"}, and the ${p.settlement_kind} transaction ${String(p.settlement_tx).slice(0, 10)}… succeeded in ledger ${p.settlement_ledger}.`);
   } else {
