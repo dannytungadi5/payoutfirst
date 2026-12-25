@@ -385,7 +385,7 @@ async function reconcile() {
     // back full and may have stopped in the middle of it). It stops when a round returns nothing.
     const filters = [{ type: "contract", contractIds: [escrow, token] }];
     let events = [], seen = new Set(), pages = 0;
-    let from = startLedger, scannedTo = startLedger - 1, cutLedger = null;
+    let from = startLedger, scannedTo = startLedger - 1, cutLedger = null, prevFull = false;
     while (pages < 60) {
       const res = await rpcCall("getEvents", { startLedger: from, filters, limit });
       const batch = res.events || [];
@@ -403,13 +403,15 @@ async function reconcile() {
       }
       scannedTo = Math.max(scannedTo, top);
       if (!fresh) {
-        // a full page came back and asking again from the same ledger added nothing. This endpoint
-        // will not page inside a ledger, so anything after that boundary in ledger top was never
-        // read: say so instead of presenting the totals as complete.
-        if (batch.length >= limit) cutLedger = top;
+        // The page before this one came back full and asking again from that ledger added nothing.
+        // This endpoint will not page inside a ledger, so anything after that boundary in ledger top
+        // was never read: say so instead of presenting the totals as complete. The test is on the
+        // page before, because this one is usually a short re-ask and would hide the cut.
+        if (prevFull) cutLedger = top;
         break;
       }
       const full = batch.length >= limit;
+      prevFull = full;
       from = full ? top : top + 1;              // a full page may have cut a ledger in half
       if (from > latest.sequence) break;
     }
@@ -430,7 +432,7 @@ async function reconcile() {
     const coverage = fullCoverage
       ? (firstEventLedger === null
         ? " · no contract events in this window"
-        : ` · full coverage: every event of this contract from its first at ledger ${firstEventLedger}`)
+        : ` · full coverage: every event this scan covers (the escrow and its token) from the first at ledger ${firstEventLedger}`)
       : ` · coverage starts at ledger ${startLedger}: earlier events are not included, and the totals below cover only this window`;
     $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events)${coverage}`
       + (cutLedger === null ? "" : ` · INCOMPLETE: stopped inside ledger ${cutLedger}`)
