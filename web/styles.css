@@ -1863,3 +1863,20 @@ html.anim .beat.rev .beat-viz path, html.anim .beat.rev .beat-viz rect, html.ani
 
 /* a full contract id has to wrap on a phone */
 .proof-facts .mono { overflow-wrap: anywhere; }
+
+/* ------------------------------------------------- proof rows, one link each */
+.proof-runs li {
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  align-items: baseline; column-gap: 18px; row-gap: 6px;
+}
+.proof-runs .pr-l { font-family: var(--mono); font-size: 12px; color: var(--label); text-align: right; white-space: nowrap; }
+.proof-runs .pr-note { grid-column: 1 / -1; max-width: none; }
+@media (max-width: 700px) {
+  .proof-runs li { grid-template-columns: 1fr auto; }
+  .proof-runs .pr-k { grid-column: 1 / -1; }
+  .proof-runs .pr-l { text-align: right; }
+}
+
+/* a panel arrives with its content already drawn: no blank frame */
+.panel.is-entering { animation: none; }
+html.anim .panel.is-entering { animation: none; }
