@@ -232,34 +232,6 @@ function scvalOf(b64) {
   return { t: "type" + type, v: null };
 }
 
-// a full SCVal reader, so the lock's arguments (which include a vector of legs) can be read out of
-// the transaction itself rather than out of anything the receipt says about them
-function scvalTree(b64) {
-  const raw = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  let at = 0;
-  const u32 = () => { const v = dv.getUint32(at); at += 4; return v; };
-  const read = () => {
-    const type = u32();
-    if (type === 0) { const v = raw[at]; at += 4; return { t: "bool", v: !!v }; }
-    if (type === 3) { const v = u32(); return { t: "u32", v }; }
-    if (type === 4) { const v = dv.getInt32(at); at += 4; return { t: "i32", v }; }
-    if (type === 5) { const v = dv.getBigUint64(at); at += 8; return { t: "u64", v: Number(v) }; }
-    if (type === 10) { const hi = dv.getBigInt64(at), lo = dv.getBigUint64(at + 8); at += 16; return { t: "i128", v: ((hi << 64n) + lo).toString() }; }
-    if (type === 13) { const n = u32(); const h = bytesToHex(raw.subarray(at, at + n)); at += n; return { t: "bytes", v: h }; }
-    if (type === 14) { const n = u32(); const s = new TextDecoder().decode(raw.subarray(at, at + n)); at += n; return { t: "string", v: s }; }
-    if (type === 15) { const n = u32(); const s = new TextDecoder().decode(raw.subarray(at, at + n)); at += n; return { t: "sym", v: s }; }
-    if (type === 16) { const n = u32(); const items = []; for (let i = 0; i < n; i++) items.push(read()); return { t: "vec", v: items }; }
-    if (type === 17) { const n = u32(); const pairs = []; for (let i = 0; i < n; i++) pairs.push([read(), read()]); return { t: "map", v: pairs }; }
-    if (type === 18) { const k = u32(); const h = bytesToHex(raw.subarray(at, at + 32)); at += 32; return { t: k === 1 ? "contract" : "account", v: h }; }
-    throw new Error("this page cannot read an SCVal of type " + type);
-  };
-  return read();
-}
-
-// a G… account and a C… contract carry the same 32 bytes after the version byte
-const accountHex = (strkey) => bytesToHex(base32Decode(String(strkey)).slice(1, 33));
-
 async function verifySignature(receipt) {
   const point = hexToBytes(receipt.signer_public_key);          // 04 || X || Y
   const key = await crypto.subtle.importKey("raw", point, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
@@ -451,7 +423,7 @@ async function run() {
     matches = compare("Channel", p.channel, view.route) && matches;
     matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
     matches = compare("Payout address", p.payout_address, view.dest) && matches;
-    matches = compare("Payout id (muxed id)", p.payout_id, view.dest_muxed_id) && matches;
+    matches = compare("Payout id (muxed id)", p.payout_id === undefined ? null : p.payout_id, view.dest_muxed_id) && matches;
     const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
     matches = compare("Payout legs (bps @ address)", legsKey(p.legs), legsKey(view.legs)) && matches;
     matches = compare("Recipient account", p.account, view.recipient) && matches;
@@ -571,13 +543,16 @@ async function run() {
           const opsRes = await fetch(`${HORIZON}/transactions/${p.lock_tx}/operations?limit=50`);
           if (!opsRes.ok) throw new Error("Horizon answered " + opsRes.status);
           const ops = await opsRes.json();
-          const escrowHex = contractHex(p.escrow);
+          const S = window.StellarSdk;
+          if (!S || !S.scValToNative) throw new Error("the Stellar SDK did not load, so the lock's arguments cannot be read");
           let lockArgs = null;
           for (const op of (ops._embedded && ops._embedded.records) || []) {
             if (op.type !== "invoke_host_function" || !Array.isArray(op.parameters)) continue;
-            const vals = op.parameters.map((q) => { try { return scvalTree(q.value); } catch (e) { return null; } });
-            if (!vals[0] || vals[0].t !== "contract" || vals[0].v !== escrowHex) continue;
-            if (!vals[1] || vals[1].t !== "sym" || vals[1].v !== "lock") continue;
+            let vals;
+            try { vals = op.parameters.map((q) => S.scValToNative(S.xdr.ScVal.fromXDR(q.value, "base64"))); } catch (e) { continue; }
+            // the parameters are the contract, the function name, then its arguments
+            if (String(vals[0]) !== String(p.escrow)) continue;
+            if (String(vals[1]) !== "lock") continue;
             lockArgs = vals.slice(2);
             break;
           }
@@ -585,23 +560,21 @@ async function run() {
             line("fail", "Lock arguments", `transaction ${String(p.lock_tx).slice(0, 16)}… carries no lock call on this escrow`);
             matches = false;
           } else {
-            const legsKey = (legs) => (legs || []).map((l) => String(l.to) + ":" + Number(l.bps)).sort().join(",");
-            const readLegs = (node) => (node && node.t === "vec" ? node.v : []).map((item) => {
-              const pair = item && item.t === "vec" ? item.v : (item && item.t === "map" ? item.v.flat() : []);
-              const addr = pair.find((x) => x && (x.t === "account" || x.t === "contract"));
-              const bps = pair.find((x) => x && (x.t === "u32" || x.t === "u64" || x.t === "i128"));
-              return { to: addr ? addr.v : "", bps: bps ? Number(bps.v) : -1 };
-            });
+            const hexOf = (v) => (v instanceof Uint8Array ? bytesToHex(v) : String(v));
+            const legsKey = (legs) => (legs || []).map((l) => {
+              const to = l && l.to !== undefined ? l.to : (Array.isArray(l) ? l[0] : "");
+              const bps = l && l.bps !== undefined ? l.bps : (Array.isArray(l) ? l[1] : -1);
+              return String(to) + ":" + Number(bps);
+            }).sort().join(",");
             const want = {
-              sender: accountHex(p.sender), recipient: accountHex(p.recipient), token: contractHex(p.token),
+              sender: String(p.sender), recipient: String(p.recipient), token: String(p.token),
               net: String(p.net), channel: String(p.channel), quoteHash: String(p.quote_hash), deadline: String(p.deadline),
-              legs: legsKey((p.legs || []).map((l) => ({ to: accountHex(l.to), bps: Number(l.bps) }))),
-              dest: accountHex(p.payout_address),
+              legs: legsKey(p.legs), dest: String(p.payout_address),
             };
             const got = {
-              sender: lockArgs[0] && lockArgs[0].v, recipient: lockArgs[1] && lockArgs[1].v, token: lockArgs[2] && lockArgs[2].v,
-              net: lockArgs[3] && lockArgs[3].v, channel: lockArgs[4] && lockArgs[4].v, quoteHash: lockArgs[5] && lockArgs[5].v,
-              deadline: lockArgs[6] && lockArgs[6].v, legs: legsKey(readLegs(lockArgs[7])), dest: lockArgs[8] && lockArgs[8].v,
+              sender: String(lockArgs[0]), recipient: String(lockArgs[1]), token: String(lockArgs[2]),
+              net: String(lockArgs[3]), channel: String(lockArgs[4]), quoteHash: hexOf(lockArgs[5]),
+              deadline: String(lockArgs[6]), legs: legsKey(lockArgs[7]), dest: String(lockArgs[8]),
             };
             const differ = Object.keys(want).filter((k) => String(want[k]) !== String(got[k]));
             line(differ.length ? "fail" : "pass", "Lock arguments match the receipt",
