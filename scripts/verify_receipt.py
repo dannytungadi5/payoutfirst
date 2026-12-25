@@ -293,7 +293,7 @@ def claim_to_args_match(args, payment_id, view):
 
 def claim_tx_check(payload, view):
     """The transaction must be the escrow's own settlement of this payment."""
-    tx_hash = payload["claim_tx"]
+    tx_hash = payload["settlement_tx"]
     payment_id = int(payload["payment_id"])
     try:
         tx = http_json("%s/transactions/%s" % (HORIZON, tx_hash))
@@ -303,9 +303,9 @@ def claim_tx_check(payload, view):
     problems = []
     if not tx.get("successful"):
         problems.append("transaction %s did not succeed" % tx_hash)
-    if int(tx["ledger"]) != int(payload["claim_ledger"]):
+    if int(tx["ledger"]) != int(payload["settlement_ledger"]):
         problems.append("the receipt names ledger %s but transaction %s landed in ledger %s" % (
-            payload["claim_ledger"], tx_hash, tx["ledger"]))
+            payload["settlement_ledger"], tx_hash, tx["ledger"]))
     closed_at = str(tx.get("created_at") or "")
     if payload.get("claim_closed_at") and closed_at and str(payload["claim_closed_at"]) != closed_at:
         problems.append("the receipt says the claim closed at %s but transaction %s closed at %s" % (
@@ -347,13 +347,18 @@ def claim_tx_check(payload, view):
 
 def verify(receipt):
     payload = receipt.get("payload") or {}
-    if payload.get("kind") != "payoutfirst.receipt.v1":
-        return False, "the payload is not a payoutfirst.receipt.v1 receipt"
+    if payload.get("kind") != "payoutfirst.receipt.v2":
+        return False, (
+            "this verifier reads payoutfirst.receipt.v2, which names the asset it paid and the "
+            "settlement that closed the payment; this receipt says %r, so it cannot be tied to the "
+            "escrow's token or to the transaction that settled it. Ask for a v2 receipt."
+            % (payload.get("kind"),))
     if str(payload.get("network")) != "testnet":
         return False, "this verifier checks testnet receipts and the receipt says %r" % (
             payload.get("network"),)
-    for field in ("escrow", "account", "payment_id", "claim_tx", "claim_ledger",
-                  "quote_hash", "net", "fee", "channel", "payout_address"):
+    for field in ("escrow", "account", "payment_id", "settlement_tx", "settlement_kind",
+                  "settlement_ledger", "token", "asset", "quote_hash", "net", "fee", "channel",
+                  "payout_address"):
         if payload.get(field) in (None, ""):
             return False, "the payload carries no %s" % field
 
@@ -418,8 +423,13 @@ def verify(receipt):
             if str(payload.get(field)) != str(expected):
                 failures.append("receipt %s (%s) does not match the escrow record (%s)" % (
                     field, payload.get(field), expected))
-        if str(view.get("status")) != "CLAIMED":
-            failures.append("the escrow says this payment is %s, not CLAIMED" % view.get("status"))
+        expected_state = "CLAIMED" if payload.get("settlement_kind") == "claim" else "RECLAIMED"
+        if payload.get("settlement_kind") not in ("claim", "reclaim"):
+            failures.append("the receipt says the payment settled by %r, which is neither a claim "
+                            "nor a reclaim" % (payload.get("settlement_kind"),))
+        if str(view.get("status")) != expected_state:
+            failures.append("the escrow says this payment is %s, not %s as the receipt claims"
+                            % (view.get("status"), expected_state))
         record_legs = view.get("legs")
         if record_legs is None:
             if payload.get("legs") is not None:
@@ -427,6 +437,27 @@ def verify(receipt):
         elif payload.get("legs") is None:
             failures.append("the receipt carries no legs, but the escrow recorded %d"
                             % len(record_legs))
+
+    # 3b. the asset the receipt names is the token contract the escrow recorded for this payment
+    if view is not None:
+        try:
+            record = read_payment(payload["escrow"], int(payload["payment_id"]))
+            token = str(record.get("token"))
+            if str(payload.get("token")) != token:
+                failures.append("the receipt names token contract %s but the escrow recorded %s"
+                                % (payload.get("token"), token))
+            else:
+                code = str(payload.get("asset") or "").split(":")[0]
+                try:
+                    on_chain = str(sc.to_native(sim_read(token, "name", [])))
+                    if code != on_chain:
+                        failures.append("the receipt calls the asset %r but token contract %s calls "
+                                        "itself %r" % (code, token, on_chain))
+                except Exception as exc:
+                    print("note: the token contract did not answer name() (%s), so only its address "
+                          "was checked" % short(exc), file=sys.stderr)
+        except Exception as exc:
+            failures.append("cannot read the token the escrow recorded (%s)" % short(exc))
 
     # 4. the transaction named in the receipt
     if view is not None:
@@ -439,7 +470,7 @@ def verify(receipt):
         elif payload.get("legs") is not None:
             try:
                 failures.extend(legs_problems(payload, view, payload["escrow"],
-                                              int(payload["payment_id"]), payload["claim_tx"]))
+                                              int(payload["payment_id"]), payload["settlement_tx"]))
             except Exception as exc:
                 failures.append("the payout legs could not be checked (%s)" % short(exc))
 
