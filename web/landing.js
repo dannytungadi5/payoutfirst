@@ -1,7 +1,7 @@
 /* Landing: tabs, plus three moves that each carry a meaning. */
 (function () {
   /* one place to change when the end-to-end flow is live */
-  var LIVE_APP = "https://feat-settlement-v2.payoutfirst-staging.pages.dev/";
+  var LIVE_APP = "https://main.payoutfirst-staging.pages.dev/";
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) document.documentElement.classList.add("no-anim");
   requestAnimationFrame(function () { document.body.classList.add("ready"); });
