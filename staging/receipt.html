@@ -24,6 +24,7 @@
   .verdict h2 { margin:0 0 6px; font-size:22px; letter-spacing:.04em; }
   .verdict.ok h2 { color:var(--acid); }
   .verdict.bad h2 { color:var(--coral); }
+  .verdict.unknown h2 { color:var(--muted); }
   .verdict .why { color:var(--muted); margin:0; }
   ul.checks { list-style:none; padding:0; margin:16px 0 0; border-top:1px solid var(--grid); }
   ul.checks li { padding:9px 0; border-bottom:1px solid var(--grid); display:flex; gap:10px; align-items:flex-start; }
@@ -45,9 +46,11 @@
   </header>
 
   <h1>Check a payout receipt yourself</h1>
-  <p class="lede">Paste a receipt and this page proves it on its own. It recomputes the receipt's
-  signature in your browser, then reads the escrow contract v2 and the claim transaction from the public
-  Stellar network. It checks the payout legs too, because the settlement pays each leg separately. No PayoutFirst server is involved in the answer.</p>
+  <p class="lede">Paste a receipt and this page proves it on its own. It reads the escrow contract, the
+  transaction that locked the money and the transaction that settled it from the public Stellar network,
+  then compares every value in the receipt with what the chain says. A signed receipt is also checked
+  against its signature; a chain receipt carries none, and the page says so. It checks the payout legs
+  too, because the settlement pays each leg separately. No PayoutFirst server is involved in the answer.</p>
 
   <textarea id="box" spellcheck="false" placeholder="Paste the receipt JSON here"></textarea>
   <div class="row">
@@ -165,6 +168,7 @@ const TAMPERED_RECEIPT = {
 const RPC = "https://soroban-testnet.stellar.org";
 const HORIZON = "https://horizon-testnet.stellar.org";
 const KNOWN_ESCROW = "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3";
+const CHAIN_KIND = "payoutfirst.receipt.chain.v1";
 
 const $ = (id) => document.getElementById(id);
 const hexToBytes = (h) => Uint8Array.from(h.match(/.{1,2}/g).map((b) => parseInt(b, 16)));
@@ -227,6 +231,34 @@ function scvalOf(b64) {
   }
   return { t: "type" + type, v: null };
 }
+
+// a full SCVal reader, so the lock's arguments (which include a vector of legs) can be read out of
+// the transaction itself rather than out of anything the receipt says about them
+function scvalTree(b64) {
+  const raw = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  let at = 0;
+  const u32 = () => { const v = dv.getUint32(at); at += 4; return v; };
+  const read = () => {
+    const type = u32();
+    if (type === 0) { const v = raw[at]; at += 4; return { t: "bool", v: !!v }; }
+    if (type === 3) { const v = u32(); return { t: "u32", v }; }
+    if (type === 4) { const v = dv.getInt32(at); at += 4; return { t: "i32", v }; }
+    if (type === 5) { const v = dv.getBigUint64(at); at += 8; return { t: "u64", v: Number(v) }; }
+    if (type === 10) { const hi = dv.getBigInt64(at), lo = dv.getBigUint64(at + 8); at += 16; return { t: "i128", v: ((hi << 64n) + lo).toString() }; }
+    if (type === 13) { const n = u32(); const h = bytesToHex(raw.subarray(at, at + n)); at += n; return { t: "bytes", v: h }; }
+    if (type === 14) { const n = u32(); const s = new TextDecoder().decode(raw.subarray(at, at + n)); at += n; return { t: "string", v: s }; }
+    if (type === 15) { const n = u32(); const s = new TextDecoder().decode(raw.subarray(at, at + n)); at += n; return { t: "sym", v: s }; }
+    if (type === 16) { const n = u32(); const items = []; for (let i = 0; i < n; i++) items.push(read()); return { t: "vec", v: items }; }
+    if (type === 17) { const n = u32(); const pairs = []; for (let i = 0; i < n; i++) pairs.push([read(), read()]); return { t: "map", v: pairs }; }
+    if (type === 18) { const k = u32(); const h = bytesToHex(raw.subarray(at, at + 32)); at += 32; return { t: k === 1 ? "contract" : "account", v: h }; }
+    throw new Error("this page cannot read an SCVal of type " + type);
+  };
+  return read();
+}
+
+// a G… account and a C… contract carry the same 32 bytes after the version byte
+const accountHex = (strkey) => bytesToHex(base32Decode(String(strkey)).slice(1, 33));
 
 async function verifySignature(receipt) {
   const point = hexToBytes(receipt.signer_public_key);          // 04 || X || Y
@@ -307,10 +339,10 @@ function line(state, label, detail) {
   $("checks").appendChild(li);
 }
 
-function verdict(ok, headline, why) {
+function verdict(ok, headline, why, tone) {
   const v = $("verdict");
   v.hidden = false;
-  v.className = "verdict " + (ok ? "ok" : "bad");
+  v.className = "verdict " + (tone || (ok ? "ok" : "bad"));
   $("headline").textContent = headline;
   $("why").textContent = why;
   // the answer is the point of the page, and on a phone it lands below the fold: show it
@@ -327,26 +359,35 @@ async function run() {
   try { receipt = JSON.parse(raw); }
   catch (e) { verdict(false, "INVALID", "That is not valid JSON, so it cannot be a receipt."); return; }
 
-  if (!receipt || !receipt.payload || !receipt.signature || !receipt.signer_public_key) {
+  // two shapes reach this page: a signed receipt (payload, signature, signer) and a chain receipt,
+  // which carries no signature at all and is checked against the ledger instead
+  const chain = !!(receipt && receipt.kind === CHAIN_KIND);
+  if (!chain && (!receipt || !receipt.payload || !receipt.signature || !receipt.signer_public_key)) {
     verdict(false, "INVALID", "The receipt is missing its payload, its signature or the public key that should have signed it.");
     return;
   }
-  const p = receipt.payload;
+  const p = chain ? receipt : receipt.payload;
   const kind = String(p.kind || "");
   // v2 binds the asset and the settlement kind; v1 does not, so a v1 receipt is read as a payment
   // proof with those two checks named as missing, never as a full v2 and never as a refusal.
   const legacy = kind === "payoutfirst.receipt.v1";
-  if (!legacy && kind !== "payoutfirst.receipt.v2") {
+  if (!chain && !legacy && kind !== "payoutfirst.receipt.v2") {
     verdict(false, "INVALID",
-      "This receipt says " + (kind ? "\"" + kind + "\"" : "nothing about its version") + ", and this page reads payoutfirst.receipt.v1 and payoutfirst.receipt.v2. Ask for a receipt in one of those two versions.");
+      "This receipt says " + (kind ? "\"" + kind + "\"" : "nothing about its version") + ", and this page reads payoutfirst.receipt.v1, payoutfirst.receipt.v2 and payoutfirst.receipt.chain.v1. Ask for a receipt in one of those versions.");
     return;
   }
   if (legacy) {
     line("info", "This is a v1 receipt",
       "v1 proves the payment, the signer and the claim transaction, but it does not name the asset it paid or the kind of settlement that closed it, so those two checks are not run here. A v2 receipt binds both.");
   }
+  if (chain) {
+    line("info", "Chain receipt, no attestor signature",
+      "This receipt carries no signature by anyone. Every value in it is read again from the escrow contract and from the transactions it names, and the answer below says whether they agree. There is no attestor here to trust; the chain is the only source.");
+  }
   $("verify").disabled = true;
 
+  // a chain receipt has no signature to check, and this page never pretends otherwise
+  if (!chain) {
   // 1. the signature, recomputed here
   let sig;
   try { sig = await verifySignature(receipt); }
@@ -383,13 +424,17 @@ async function run() {
     $("verify").disabled = false;
     return;
   }
+  }
 
-  // 2. the contract's own record
+  // 2. the contract's own record. A source this page cannot read is not a wrong receipt, so it is
+  // tracked apart from a value that does not match.
+  let unreadable = false;
   let view = null;
   try {
     view = await readPayment(p.escrow, p.payment_id);
     line("pass", "Contract answered", `payment ${p.payment_id} on ${p.escrow.slice(0, 12)}…`);
   } catch (e) {
+    unreadable = true;
     line("fail", "Contract could not be read", String((e && (e.stack || e.message)) || e).slice(0, 300));
   }
 
@@ -465,6 +510,7 @@ async function run() {
     line(txOk ? "pass" : "fail", legacy ? "Claim transaction" : "Settlement transaction (" + String(p.settlement_kind || "unknown") + ")",
       `tx ${String(txHash).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${txLedger}`);
   } catch (e) {
+    unreadable = true;
     line("fail", "Settlement transaction could not be read", String(e.message || e).slice(0, 200));
   }
 
@@ -500,13 +546,101 @@ async function run() {
           ? `${hit.fn} on escrow ${String(p.escrow).slice(0, 8)}… carrying payment id ${want} · read from the transaction's own arguments`
           : `transaction ${String(txHash).slice(0, 16)}… carries ${seen.length ? seen.join(", ") : "no escrow settlement call"}; this receipt names payment ${want} on escrow ${String(p.escrow).slice(0, 8)}…, so the transaction did not settle this payment`);
     } catch (e) {
+      unreadable = true;
       line("fail", "Settlement binding could not be read", String(e.message || e).slice(0, 200));
     }
   }
 
+  // 4. the lock: a chain receipt names the transaction that locked the money, and that transaction's
+  // own arguments have to carry the terms the receipt shows
+  let lockOk = !chain;
+  if (chain) {
+    if (!p.lock_tx) {
+      line("fail", "Lock transaction", "this receipt does not name the lock transaction, so its terms cannot be checked against the chain");
+      matches = false;
+    } else {
+      try {
+        const res = await fetch(`${HORIZON}/transactions/${p.lock_tx}`);
+        if (!res.ok) throw new Error("Horizon answered " + res.status);
+        const tx = await res.json();
+        const okLedger = p.lock_ledger === undefined || Number(tx.ledger) === Number(p.lock_ledger);
+        line(tx.successful === true && okLedger ? "pass" : "fail", "Lock transaction",
+          `tx ${String(p.lock_tx).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${p.lock_ledger}`);
+        if (tx.successful !== true || !okLedger) matches = false;
+        else {
+          const opsRes = await fetch(`${HORIZON}/transactions/${p.lock_tx}/operations?limit=50`);
+          if (!opsRes.ok) throw new Error("Horizon answered " + opsRes.status);
+          const ops = await opsRes.json();
+          const escrowHex = contractHex(p.escrow);
+          let lockArgs = null;
+          for (const op of (ops._embedded && ops._embedded.records) || []) {
+            if (op.type !== "invoke_host_function" || !Array.isArray(op.parameters)) continue;
+            const vals = op.parameters.map((q) => { try { return scvalTree(q.value); } catch (e) { return null; } });
+            if (!vals[0] || vals[0].t !== "contract" || vals[0].v !== escrowHex) continue;
+            if (!vals[1] || vals[1].t !== "sym" || vals[1].v !== "lock") continue;
+            lockArgs = vals.slice(2);
+            break;
+          }
+          if (!lockArgs || lockArgs.length < 9) {
+            line("fail", "Lock arguments", `transaction ${String(p.lock_tx).slice(0, 16)}… carries no lock call on this escrow`);
+            matches = false;
+          } else {
+            const legsKey = (legs) => (legs || []).map((l) => String(l.to) + ":" + Number(l.bps)).sort().join(",");
+            const readLegs = (node) => (node && node.t === "vec" ? node.v : []).map((item) => {
+              const pair = item && item.t === "vec" ? item.v : (item && item.t === "map" ? item.v.flat() : []);
+              const addr = pair.find((x) => x && (x.t === "account" || x.t === "contract"));
+              const bps = pair.find((x) => x && (x.t === "u32" || x.t === "u64" || x.t === "i128"));
+              return { to: addr ? addr.v : "", bps: bps ? Number(bps.v) : -1 };
+            });
+            const want = {
+              sender: accountHex(p.sender), recipient: accountHex(p.recipient), token: contractHex(p.token),
+              net: String(p.net), channel: String(p.channel), quoteHash: String(p.quote_hash), deadline: String(p.deadline),
+              legs: legsKey((p.legs || []).map((l) => ({ to: accountHex(l.to), bps: Number(l.bps) }))),
+              dest: accountHex(p.payout_address),
+            };
+            const got = {
+              sender: lockArgs[0] && lockArgs[0].v, recipient: lockArgs[1] && lockArgs[1].v, token: lockArgs[2] && lockArgs[2].v,
+              net: lockArgs[3] && lockArgs[3].v, channel: lockArgs[4] && lockArgs[4].v, quoteHash: lockArgs[5] && lockArgs[5].v,
+              deadline: lockArgs[6] && lockArgs[6].v, legs: legsKey(readLegs(lockArgs[7])), dest: lockArgs[8] && lockArgs[8].v,
+            };
+            const differ = Object.keys(want).filter((k) => String(want[k]) !== String(got[k]));
+            line(differ.length ? "fail" : "pass", "Lock arguments match the receipt",
+              differ.length
+                ? differ.map((k) => k + ": receipt " + String(want[k]).slice(0, 18) + " · lock " + String(got[k]).slice(0, 18)).join("; ")
+                : "sender, recipient, token, net, channel, quote hash, deadline, legs and destination, read from the lock transaction's own arguments");
+            lockOk = differ.length === 0;
+            if (!lockOk) matches = false;
+          }
+        }
+      } catch (e) {
+        unreadable = true;
+        line("fail", "Lock transaction could not be read", String(e.message || e).slice(0, 200));
+      }
+    }
+  }
+
   if (!view) {
-    verdict(false, "INVALID",
-      "The signature is genuine, but the escrow contract could not be read from this browser, so the receipt cannot be confirmed. Nothing here says the receipt is wrong - it says the check could not finish.");
+    if (chain) {
+      verdict(false, "COULD NOT FINISH",
+        "The escrow contract could not be read from this browser, so none of the receipt's values could be compared with the chain. Nothing here says the receipt is wrong - it says the check could not finish. Try again in a moment.", "unknown");
+    } else {
+      verdict(false, "INVALID",
+        "The signature is genuine, but the escrow contract could not be read from this browser, so the receipt cannot be confirmed. Nothing here says the receipt is wrong - it says the check could not finish.");
+    }
+    $("verify").disabled = false;
+    return;
+  }
+  if (chain) {
+    if (matches && txOk && bindOk && lockOk) {
+      verdict(true, "CHAIN-VERIFIED",
+        `Every value in this receipt was read again from the chain and agreed: payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} to ${String(p.payout_address).slice(0, 8)}…, the lock transaction ${String(p.lock_tx).slice(0, 10)}… locked those terms in ledger ${p.lock_ledger}, and the ${String(p.settlement_kind || "claim")} transaction ${String(p.settlement_tx).slice(0, 10)}… settled it in ledger ${p.settlement_ledger}. This receipt is checked directly against the Stellar testnet ledger and the escrow contract. It carries no attestor signature, unlike the signed sample receipt.`);
+    } else if (unreadable) {
+      verdict(false, "COULD NOT FINISH",
+        "Part of the chain could not be read from this browser, so the receipt could not be fully checked. Nothing here says the receipt is wrong - it says the check could not finish. The lines below name what could not be read.", "unknown");
+    } else {
+      verdict(false, "INVALID",
+        "This receipt does not agree with the chain. One of the lines below shows where it differs, so treat the receipt as wrong.");
+    }
     $("verify").disabled = false;
     return;
   }
