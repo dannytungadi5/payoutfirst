@@ -1,0 +1,1 @@
+This folder is the old build. It is kept for reference only and is no longer used or deployed: it still points at the earlier contracts and does not carry the settlement v2 flow. The app that is built and judged lives in `staging/`, next to it in this repository.
