@@ -34,8 +34,11 @@ def main():
 
     view = m.payment_view(PAYMENT_ID)
     tx = m.http_json("%s/transactions/%s" % (m.HORIZON, CLAIM_TX))
+    record = m.read_payment(PAYMENT_ID)
+    asset_code = os.environ.get("PF_ASSET_CODE", "PFT")
+    asset_issuer = os.environ.get("PF_ASSET_ISSUER", "")
     payload = {
-        "kind": "payoutfirst.receipt.v1",
+        "kind": "payoutfirst.receipt.v2",
         "network": "testnet",
         "escrow": ESCROW,
         "account": state["account_contract"],
@@ -51,10 +54,15 @@ def main():
             for leg in (view.get("legs") or [])
         ],
         "channel": view["route"],
-        "claim_tx": CLAIM_TX,
+        # v2: the asset is named in full and the token contract is the chain's own record of it
+        "asset": asset_code + (":" + asset_issuer if asset_issuer else ""),
+        "token": str(record["token"]),
+        "settlement_kind": "claim",
+        "settlement_tx": CLAIM_TX,
+        "settlement_ledger": int(tx["ledger"]),
         "ledger_time": int(tx["created_at"].replace("-", "").replace(":", "").replace("T", "").replace("Z", "")[:14])
         if False else 0,
-        "claim_ledger": int(tx["ledger"]),
+
         "claim_closed_at": tx["created_at"],
     }
     payload.pop("ledger_time")
