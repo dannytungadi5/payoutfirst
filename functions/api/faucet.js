@@ -1,25 +1,167 @@
 /* POST /api/faucet - send a fixed amount of the test token to a session wallet.
  *
- * Body: {"address":"G..."}  (the session wallet's public key)
+ * Body: {"address":"G..."}
  *
- * Limits: one send per address, plus a per-IP hourly cap, both kept in the USED KV binding.
+ * No dependencies: the payment transaction is built and signed here with WebCrypto, then submitted
+ * straight to Horizon. Limits: one send per address, plus a per-IP hourly cap, kept in the USED KV.
  */
 
-import { Horizon, Keypair, TransactionBuilder, Networks, Asset, Operation, StrKey } from "@stellar/stellar-sdk";
-
 const HORIZON = "https://horizon-testnet.stellar.org";
-// The escrow contract locks whatever token the caller passes, so the faucet must hand out exactly
-// the asset the contract is being used with. That asset comes from env.ASSET; if it is missing or
-// does not match CONTRACT_ASSET, the faucet refuses instead of sending the wrong thing.
 const CONTRACT_ASSET = "USDC:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC";
-const AMOUNT = "5.0000000";      // fixed, small, refillable
+const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
+const FAUCET_PUBLIC = "GDTSYRDQGEDNXC2VGWDIFALZVLTREQNUFI6Z62DDLNNTWR46443MOZZ7";
+const AMOUNT = "5.0000000";
 const PER_IP_PER_HOUR = 5;
-const ADDRESS_TTL_SECONDS = 60 * 60 * 24 * 365;
-const IP_TTL_SECONDS = 60 * 60;
+const ADDRESS_TTL = 60 * 60 * 24 * 365;
+const IP_TTL = 60 * 60;
 
 const json = (body, status) => new Response(JSON.stringify(body, null, 2), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
 });
+
+/* ---------------------------------------------------------------- encoding */
+
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32Decode(s) {
+  let bits = 0, value = 0;
+  const out = [];
+  for (const ch of s) {
+    const idx = B32.indexOf(ch);
+    if (idx < 0) throw new Error("bad base32");
+    value = (value << 5) | idx; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  return Uint8Array.from(out);
+}
+function crc16xmodem(bytes) {
+  let crc = 0;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc & 0xffff;
+}
+// "S..." -> 32-byte ed25519 seed, with the version byte and checksum checked
+export function seedFromSecret(secret) {
+  const raw = base32Decode(secret);
+  if (raw.length !== 35 || raw[0] !== 0x90) throw new Error("that is not a Stellar secret key");
+  const body = raw.subarray(0, 33);
+  const sum = raw[33] | (raw[34] << 8);
+  if (crc16xmodem(body) !== sum) throw new Error("secret key checksum failed");
+  return raw.subarray(1, 33);
+}
+const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, "0")).join("");
+function strKeyToRaw(address) {
+  const raw = base32Decode(address);
+  if (raw.length !== 35 || raw[0] !== 0x30) throw new Error("not a Stellar public key");
+  const body = raw.subarray(0, 33);
+  const sum = raw[33] | (raw[34] << 8);
+  if (crc16xmodem(body) !== sum) throw new Error("public key checksum failed");
+  return raw.subarray(1, 33);
+}
+
+class Xdr {
+  constructor() { this.parts = []; }
+  u32(n) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, n >>> 0); this.parts.push(b); return this; }
+  i64(v) { const b = new Uint8Array(8); new DataView(b.buffer).setBigInt64(0, BigInt(v)); this.parts.push(b); return this; }
+  fixed(bytes) { this.parts.push(bytes); return this; }
+  opaque(bytes) {                       // variable opaque: length + bytes + padding
+    this.u32(bytes.length);
+    this.parts.push(bytes);
+    const pad = (4 - (bytes.length % 4)) % 4;
+    if (pad) this.parts.push(new Uint8Array(pad));
+    return this;
+  }
+  bytes() {
+    const len = this.parts.reduce((n, p) => n + p.length, 0);
+    const out = new Uint8Array(len);
+    let at = 0;
+    for (const p of this.parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
+}
+
+function assetXdr(x, code, issuer) {
+  if (code.length <= 4) {
+    x.u32(1);                                        // ASSET_TYPE_CREDIT_ALPHANUM4
+    const c = new Uint8Array(4);
+    c.set(new TextEncoder().encode(code));
+    x.fixed(c);
+  } else {
+    x.u32(2);                                        // ASSET_TYPE_CREDIT_ALPHANUM12
+    const c = new Uint8Array(12);
+    c.set(new TextEncoder().encode(code));
+    x.fixed(c);
+  }
+  x.u32(0);                                          // KEY_TYPE_ED25519
+  x.fixed(strKeyToRaw(issuer));
+  return x;
+}
+
+export function buildEnvelope({ source, sequence, destination, code, issuer, amountStroops, fee }) {
+  const tx = new Xdr();
+  tx.u32(0); tx.fixed(strKeyToRaw(source));          // sourceAccount
+  tx.u32(fee);                                       // fee
+  tx.i64(sequence + 1n);                             // seqNum
+  tx.u32(0);                                         // preconditions: none
+  tx.u32(0);                                         // memo: none
+  tx.u32(1);                                         // one operation
+  tx.u32(0);                                         // operation source: none
+  tx.u32(1);                                         // PAYMENT
+  tx.u32(0); tx.fixed(strKeyToRaw(destination));     // destination
+  assetXdr(tx, code, issuer);                        // asset
+  tx.i64(amountStroops);                             // amount
+  tx.u32(0);                                         // ext: none
+  return tx.bytes();
+}
+
+export async function signEnvelope(envelopeBytes, seed, publicKey) {
+  const networkId = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(NETWORK_PASSPHRASE)));
+  const typePrefix = new Uint8Array([0, 0, 0, 2]);   // ENVELOPE_TYPE_TX
+  const preimage = new Uint8Array(networkId.length + typePrefix.length + envelopeBytes.length);
+  preimage.set(networkId, 0); preimage.set(typePrefix, 32); preimage.set(envelopeBytes, 36);
+  // Stellar signs the 32-byte transaction hash, not the preimage itself
+  const body = new Uint8Array(await crypto.subtle.digest("SHA-256", preimage));
+
+  const pkcs8 = new Uint8Array(16 + seed.length);
+  pkcs8.set([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20]);
+  pkcs8.set(seed, 16);
+  const key = await crypto.subtle.importKey("pkcs8", pkcs8, { name: "Ed25519" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key, body));
+
+  const pub = strKeyToRaw(publicKey);
+  const hint = pub.slice(28, 32);
+  const out = new Xdr();
+  out.u32(2);                                        // ENVELOPE_TYPE_TX
+  out.fixed(envelopeBytes);
+  out.u32(1);                                        // one signature
+  out.fixed(hint);
+  out.opaque(sig);
+  return out.bytes();
+}
+
+const toBase64 = (u8) => btoa(String.fromCharCode(...u8));
+
+/* ------------------------------------------------------------------ faucet */
+
+export async function sendPayment({ secret, publicKey, destination, code, issuer, amount }) {
+  const seed = seedFromSecret(secret);
+  const account = await fetch(`${HORIZON}/accounts/${publicKey}`).then((r) => r.json());
+  if (!account || !account.sequence) throw new Error("the faucet account could not be read from Horizon");
+  const envelope = buildEnvelope({
+    source: publicKey, sequence: BigInt(account.sequence), destination,
+    code, issuer, amountStroops: BigInt(Math.round(Number(amount) * 1e7)), fee: 100000,
+  });
+  const signed = await signEnvelope(envelope, seed, publicKey);
+  const res = await fetch(`${HORIZON}/transactions`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "tx=" + encodeURIComponent(toBase64(signed)),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new Error(JSON.stringify(body).slice(0, 400));
+  return { hash: body.hash, ledger: body.ledger };
+}
 
 export async function onRequestPost({ request, env }) {
   const configured = String(env.ASSET || "").trim();
@@ -30,8 +172,6 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "asset mismatch",
       detail: `ASSET is ${configured} but the escrow contract uses ${CONTRACT_ASSET}; refusing to send a different asset` }, 503);
   }
-  const [code, issuer] = configured.split(":");
-  const ASSET = new Asset(code, issuer);
   if (!env.FAUCET_SECRET) {
     return json({ error: "faucet not configured", detail: "the operator has not set FAUCET_SECRET yet" }, 503);
   }
@@ -40,62 +180,50 @@ export async function onRequestPost({ request, env }) {
   }
 
   let body;
-  try { body = await request.json(); } catch (e) { return json({ error: "bad request", detail: "body must be JSON: {\"address\":\"G...\"}" }, 400); }
-  const address = String(body && body.address || "").trim().toUpperCase();
-  if (!StrKey.isValidEd25519PublicKey(address)) {
+  try { body = await request.json(); } catch (e) { return json({ error: "bad request", detail: 'body must be JSON: {"address":"G..."}' }, 400); }
+  const address = String((body && body.address) || "").trim().toUpperCase();
+  let destRaw = null;
+  try { destRaw = strKeyToRaw(address); } catch (e) { destRaw = null; }
+  if (!destRaw || address.length !== 56 || !address.startsWith("G")) {
     return json({ error: "bad address", detail: "that is not a valid Stellar public key (G..., 56 characters)" }, 400);
   }
 
-  // one send per address
   const addrKey = `faucet:addr:${address}`;
   if (await env.USED.get(addrKey)) {
     return json({ error: "already sent", detail: "this address already received its test tokens" }, 429);
   }
-
-  // per-IP hourly cap
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const hour = Math.floor(Date.now() / 3600000);
   const ipKey = `faucet:ip:${ip}:${hour}`;
-  const used = Number(await env.USED.get(ipKey) || "0");
+  const used = Number((await env.USED.get(ipKey)) || "0");
   if (used >= PER_IP_PER_HOUR) {
     return json({ error: "rate limited", detail: `at most ${PER_IP_PER_HOUR} requests per IP per hour` }, 429);
   }
 
-  const server = new Horizon.Server(HORIZON);
-  const kp = Keypair.fromSecret(env.FAUCET_SECRET);
-
-  // the destination must already trust the asset, otherwise the payment fails on chain
-  let dest;
-  try { dest = await server.loadAccount(address); }
-  catch (e) { return json({ error: "wallet not found", detail: "that account is not on testnet yet; the page funds it with friendbot first" }, 409); }
-  const line = dest.balances.find((b) => b.asset_code === ASSET.code && b.asset_issuer === ASSET.issuer);
+  const dest = await fetch(`${HORIZON}/accounts/${address}`).then((r) => (r.ok ? r.json() : null));
+  if (!dest) {
+    return json({ error: "wallet not found", detail: "that account is not on testnet yet; the page funds it with friendbot first" }, 409);
+  }
+  const [code, issuer] = configured.split(":");
+  const line = (dest.balances || []).find((b) => b.asset_code === code && b.asset_issuer === issuer);
   if (!line) {
     return json({ error: "no trustline", detail: `add the trustline for ${configured} from the wallet first, then ask again` }, 409);
   }
 
-  // reserve the slot before sending, so two parallel requests cannot both spend it
-  await env.USED.put(addrKey, new Date().toISOString(), { expirationTtl: ADDRESS_TTL_SECONDS });
-  await env.USED.put(ipKey, String(used + 1), { expirationTtl: IP_TTL_SECONDS });
+  await env.USED.put(addrKey, new Date().toISOString(), { expirationTtl: ADDRESS_TTL });
+  await env.USED.put(ipKey, String(used + 1), { expirationTtl: IP_TTL });
 
   try {
-    const src = await server.loadAccount(kp.publicKey());
-    const tx = new TransactionBuilder(src, { fee: "100000", networkPassphrase: Networks.TESTNET })
-      .addOperation(Operation.payment({ destination: address, asset: ASSET, amount: AMOUNT }))
-      .setTimeout(60)
-      .build();
-    tx.sign(kp);
-    const res = await server.submitTransaction(tx);
-    return json({ sent: AMOUNT, asset: configured, to: address, hash: res.hash,
-      explorer: `https://stellar.expert/explorer/testnet/tx/${res.hash}`, ledger: res.ledger }, 200);
+    const sent = await sendPayment({ secret: env.FAUCET_SECRET, publicKey: FAUCET_PUBLIC, destination: address, code, issuer, amount: AMOUNT });
+    return json({ sent: AMOUNT, asset: configured, to: address, hash: sent.hash, ledger: sent.ledger,
+      explorer: `https://stellar.expert/explorer/testnet/tx/${sent.hash}` }, 200);
   } catch (e) {
-    // the send failed: give the slot back so the person can retry
     await env.USED.delete(addrKey);
-    await env.USED.put(ipKey, String(used), { expirationTtl: IP_TTL_SECONDS });
-    const detail = e && e.response && e.response.data ? JSON.stringify(e.response.data).slice(0, 400) : String(e && e.message || e);
-    return json({ error: "send failed", detail }, 502);
+    await env.USED.put(ipKey, String(used), { expirationTtl: IP_TTL });
+    return json({ error: "send failed", detail: String((e && e.message) || e).slice(0, 400) }, 502);
   }
 }
 
 export async function onRequestGet() {
-  return json({ error: "method not allowed", detail: "POST {\"address\":\"G...\"} to this endpoint" }, 405);
+  return json({ error: "method not allowed", detail: 'POST {"address":"G..."} to this endpoint' }, 405);
 }
