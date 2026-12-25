@@ -4,9 +4,21 @@
  * transaction from Horizon itself, checks asset, amount, payTo and nonce, refuses a transaction
  * it has already accepted, then answers with the quote plus a server signature over it.
  *
- * Env: PAY_TO, ASSET (CODE:ISSUER), PRICE, QUOTE_TTL_SECONDS, QUOTE_PRIVATE_KEY,
- *      QUOTE_PUBLIC_KEY, USED (KV binding, required: no anti-replay, no quote)
+ * Env: QUOTE_PRIVATE_KEY (secret, required), USED (KV binding, required: no anti-replay, no quote).
+ * PAY_TO, ASSET, PRICE, QUOTE_TTL_SECONDS and QUOTE_PUBLIC_KEY are testnet configuration, not
+ * secrets: they have defaults below and any env value overrides them.
  */
+
+const DEFAULTS = {
+  PAY_TO: "GA5REJ4SXOKJW6PY7WSJJK7MIFCLTCRFJPE7TMXB3SX63PANVLP2FVSW",
+  ASSET: "USDC:GBSW2SWUGNVNT3OLCBQC4NPHCPT2R55D5FMTZMQ2PNKKSN2QCE5IX433",
+  PRICE: "0.0100000",
+  QUOTE_TTL_SECONDS: "300",
+  QUOTE_PUBLIC_KEY: "JVmpeCxbmSWxO9+Fx+yBA3SOGDKhPnVK/qmAi1ZTW84=",
+};
+
+// env wins, then the built-in testnet default
+const conf = (env, key) => (env && env[key] !== undefined && env[key] !== "" ? env[key] : DEFAULTS[key]);
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const NETWORK = "stellar:testnet";
@@ -15,9 +27,9 @@ function requirements(env, url) {
   return {
     scheme: "exact",
     network: NETWORK,
-    asset: env.ASSET,
-    amount: env.PRICE || "0.0100000",
-    payTo: env.PAY_TO,
+    asset: conf(env, "ASSET"),
+    amount: conf(env, "PRICE"),
+    payTo: conf(env, "PAY_TO"),
     resource: url,
     description: "One signed FX quote",
     expiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
@@ -45,12 +57,12 @@ async function verify(env, txHash, nonce) {
   const { tx, ops } = data;
   if (!tx.successful) return { ok: false, reason: "transaction failed on chain" };
   if ((tx.memo || "") !== nonce) return { ok: false, reason: "nonce does not match the quote request" };
-  const [code, issuer] = (env.ASSET || "").split(":");
+  const [code, issuer] = conf(env, "ASSET").split(":");
   for (const op of ops) {
-    if (op.type !== "payment" || op.to !== env.PAY_TO) continue;
+    if (op.type !== "payment" || op.to !== conf(env, "PAY_TO")) continue;
     if (op.asset_type === "native") continue;
     if (op.asset_code !== code || op.asset_issuer !== issuer) return { ok: false, reason: "wrong asset" };
-    if (op.amount !== (env.PRICE || "0.0100000")) return { ok: false, reason: "wrong amount: " + op.amount };
+    if (op.amount !== conf(env, "PRICE")) return { ok: false, reason: "wrong amount: " + op.amount };
     await env.USED.put(txHash, nonce, { expirationTtl: 86400 });
     return { ok: true, amount: op.amount, asset: `${op.asset_code}:${op.asset_issuer}`, from: op.from, ledger: tx.ledger };
   }
@@ -73,7 +85,7 @@ async function sign(env, payload) {
   try { key = await crypto.subtle.importKey("pkcs8", der, { name: "Ed25519" }, false, ["sign"]); }
   catch { return { config: "server misconfigured: QUOTE_PRIVATE_KEY is not a PKCS8 Ed25519 key" }; }
   const sig = await crypto.subtle.sign("Ed25519", key, bytes);
-  return { scheme: "ed25519", hash: hex(sig), publicKey: env.QUOTE_PUBLIC_KEY || null };
+  return { scheme: "ed25519", hash: hex(sig), publicKey: conf(env, "QUOTE_PUBLIC_KEY") };
 }
 
 function hex(buf) {
@@ -113,7 +125,7 @@ export async function onRequestPost({ request, env }) {
     netAmount: body.netAmount || null,
     channel: body.channel || "bank",
     issuedAt: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + Number(env.QUOTE_TTL_SECONDS || 3600) * 1000).toISOString(),
+    expiresAt: new Date(Date.now() + Number(conf(env, "QUOTE_TTL_SECONDS")) * 1000).toISOString(),
     payment: { tx: proof.tx, ledger: verdict.ledger, amount: verdict.amount, asset: verdict.asset },
   };
   const payload = canonical(quote);
