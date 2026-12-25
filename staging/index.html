@@ -29,9 +29,10 @@
 <body>
 <h1>PayoutFirst — staging</h1>
 <p class="disc">
-  <strong>Testnet demo.</strong> Every payment here is test XLM on Stellar testnet. Rates, fees and the bank or
-  e-wallet payout are simulated. No real money moves, no account is credited anywhere, and nothing here is a
-  claim about an anchor or a licence.
+  <strong>Testnet demo.</strong> Test XLM on Stellar testnet, no real money moves. Only the channel fee is simulated.
+</p>
+<p class="disc" id="rateLine" style="border-color:#26331a">
+  rate: <span id="rateValue">loading…</span>
 </p>
 
 <section>
@@ -58,6 +59,7 @@
     <option value="50">50 / 50</option>
   </select>
   <label>Deadline (seconds from now)</label><input id="deadline" value="90" />
+  <div class="kv"><span>net at the live rate</span><span id="netQuote">—</span></div>
   <button id="lock">Lock</button>
   <pre id="lockLog">idle</pre>
 </section>
@@ -94,6 +96,61 @@ const QUOTE_HASH = "a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ce
 const BLOCKED = new Set(["cash"]);
 
 let wallet = null, paymentId = null, deadlineUnix = null, status = null, ticker = null;
+let rate = null;            // { value, source, providerUpdatedAt, fetchedAt }
+let rateStale = false;      // last refresh failed
+let rateTimer = null;
+
+const RATE_URL = "https://open.er-api.com/v6/latest/USD";
+const RATE_MAX_AGE_MS = 5 * 60 * 1000;
+
+function fmtWita(d) {
+  return new Date(d).toLocaleTimeString("id-ID", { timeZone: "Asia/Makassar", hour: "2-digit", minute: "2-digit" }) + " WITA";
+}
+
+function renderRate() {
+  const el = $("rateValue");
+  if (!rate) {
+    el.textContent = "unavailable";
+    $("rateLine").innerHTML = 'rate: <span id="rateValue">unavailable</span> — the lock stays disabled until a rate arrives';
+    return;
+  }
+  const age = Date.now() - rate.fetchedAt;
+  const staleNote = rateStale ? ` · STALE, last good ${fmtWita(rate.fetchedAt)}` : "";
+  $("rateLine").innerHTML =
+    `rate: <strong>${rate.value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> IDR/USD` +
+    ` · source ${rate.source} · fetched ${fmtWita(rate.fetchedAt)}` +
+    ` · provider updated ${fmtWita(rate.providerUpdatedAt)}${staleNote}`;
+  if (age > RATE_MAX_AGE_MS) $("rateLine").innerHTML += " · too old, lock disabled";
+}
+
+async function fetchRate() {
+  try {
+    const res = await fetch(RATE_URL, { cache: "no-store" });
+    const body = await res.json();
+    if (body.result !== "success" || !body.rates || !body.rates.IDR) throw new Error("bad payload");
+    rate = {
+      value: Number(body.rates.IDR),
+      source: "open.er-api.com (exchangerate-api free)",
+      providerUpdatedAt: Date.parse(body.time_last_update_utc),
+      fetchedAt: Date.now(),
+    };
+    rateStale = false;
+  } catch (e) {
+    rateStale = true; // keep the last number, never swap silently
+  }
+  renderRate();
+  renderQuote();
+  syncControls();
+}
+
+function renderQuote() {
+  const units = Number($("amount").value || "1");
+  const net = units * 0.95;               // only the channel fee is simulated
+  const idr = rate ? net * rate.value : null;
+  $("netQuote").textContent = idr
+    ? `${net.toFixed(4)} test units → ${idr.toLocaleString("en-US", { maximumFractionDigits: 0 })} IDR`
+    : `${net.toFixed(4)} test units → rate unavailable`;
+}
 pf.setEscrowAdapter(pf.contractAdapter());
 
 function resetAll() {
@@ -115,7 +172,8 @@ function routeBlocked() { return BLOCKED.has($("route").value); }
 function syncControls() {
   const blocked = routeBlocked();
   $("routeWarn").hidden = !blocked;
-  $("lock").disabled = blocked;
+  const rateUsable = rate && Date.now() - rate.fetchedAt <= RATE_MAX_AGE_MS;
+  $("lock").disabled = blocked || !rateUsable;
   const live = status === "LOCKED" && deadlineUnix;
   const now = Math.floor(Date.now() / 1000);
   const beforeDeadline = live && now < deadlineUnix;
@@ -147,6 +205,7 @@ async function refresh() {
 }
 
 $("route").addEventListener("change", syncControls);
+$("amount").addEventListener("input", renderQuote);
 
 $("start").addEventListener("click", async () => {
   try {
@@ -203,6 +262,8 @@ $("reclaim").addEventListener("click", async () => {
 $("reset").addEventListener("click", resetAll);
 
 resetAll();
+fetchRate();
+rateTimer = setInterval(fetchRate, 60000);
 </script>
 </body>
 </html>
