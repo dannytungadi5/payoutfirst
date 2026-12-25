@@ -58,7 +58,21 @@
     <button id="sample-ok">Try a valid v2 receipt</button>
     <button id="sample-v1">Try the v1 receipt</button>
     <button id="sample-bad">Try a tampered one</button>
+    <button id="sample-chain">Try a real chain receipt</button>
   </div>
+  <div class="row">
+    <select id="tamper-field" aria-label="Which field to change">
+      <option value="net">net</option>
+      <option value="fee">fee</option>
+      <option value="payout_address">payout address</option>
+      <option value="deadline">deadline</option>
+      <option value="quote_hash">quote hash</option>
+      <option value="legs">payout legs</option>
+      <option value="settlement_tx">settlement transaction</option>
+    </select>
+    <button id="tamper-chain">Tamper with this chain receipt</button>
+  </div>
+  <p class="fine" id="tamper-note">A chain receipt carries no signature, so the only thing that can catch a changed value is the chain. Pick a field, press the button, and this page changes exactly that one field in the receipt in the box, leaves everything else as it was, and verifies it again. It says which field it changed and what the chain says instead.</p>
 
   <section class="verdict" id="verdict" hidden>
     <h2 id="headline">—</h2>
@@ -101,6 +115,41 @@ const V1_RECEIPT = {
   "signer_public_key": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87",
   "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
   "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
+};
+// A chain receipt from the two-address split journey: payment 94 on the canonical escrow, claimed,
+// built from the contract and the two transactions it names.
+const CHAIN_SAMPLE = {
+  "kind": "payoutfirst.receipt.chain.v1",
+  "network": "testnet",
+  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "payment_id": 94,
+  "quote_hash": "c19b933644797488122031377d5c955c2042b2cbfd5d24f756115af95d850d45",
+  "sender": "GBDMSHOXTMP7EQDVXAHO6DXYCCMHNFJAOBMLP4ORRBNGGED5J2SSV6DR",
+  "recipient": "GBXMNIOWUD3OA73TO7UEQ6ZD23AQXHJ44KX23OQ2FTL76CBCUSWVRW2K",
+  "account": "GBXMNIOWUD3OA73TO7UEQ6ZD23AQXHJ44KX23OQ2FTL76CBCUSWVRW2K",
+  "net": "100000",
+  "fee": "1250",
+  "deadline": "1798218908",
+  "payout_address": "GBXMNIOWUD3OA73TO7UEQ6ZD23AQXHJ44KX23OQ2FTL76CBCUSWVRW2K",
+  "legs": [
+    {
+      "to": "GBXMNIOWUD3OA73TO7UEQ6ZD23AQXHJ44KX23OQ2FTL76CBCUSWVRW2K",
+      "bps": 6000
+    },
+    {
+      "to": "GDLHVWDCZ24AVOX7WNBJ2XLQPRXGEALMK2JEW7KHH4T66PEWEWRT4PEP",
+      "bps": 4000
+    }
+  ],
+  "channel": "bank",
+  "asset": "PFT:GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
+  "token": "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+  "settlement_kind": "claim",
+  "settlement_tx": "81d11d377963ebeac7c87debba89ebeb78b0510e9d5f2c72ad08ac1a131374d1",
+  "settlement_ledger": 6438764,
+  "claim_closed_at": "2026-12-25T16:51:19Z",
+  "lock_tx": "9081756216fdebaa3f1ef1542ea28ad94a39d1fd98d84ef95074f2cfdf9092c7",
+  "lock_ledger": 6438760
 };
 // payoutfirst.receipt.v2, signed by the recipient's passkey for payment 8: it names the asset, the
 // token contract and the settlement that closed the payment. evidence/receipt-8-v2.json
@@ -411,9 +460,13 @@ async function run() {
   }
 
   const normal = (v) => (v instanceof Uint8Array ? bytesToHex(v) : (v && typeof v === "object" ? JSON.stringify(v) : String(v)));
+  // the label of every value that disagrees, so the verdict can name them instead of pointing at a
+  // list the reader has to scan
+  const badFields = [];
   const compare = (label, receiptValue, chainValue) => {
     const same = normal(receiptValue) === normal(chainValue);
     line(same ? "pass" : "fail", label, `receipt ${normal(receiptValue)} · chain ${normal(chainValue)}`);
+    if (!same) badFields.push(label);
     return same;
   };
   let matches = true;
@@ -612,7 +665,9 @@ async function run() {
         "Part of the chain could not be read from this browser, so the receipt could not be fully checked. Nothing here says the receipt is wrong - it says the check could not finish. The lines below name what could not be read.", "unknown");
     } else {
       verdict(false, "INVALID",
-        "This receipt does not agree with the chain. One of the lines below shows where it differs, so treat the receipt as wrong.");
+        badFields.length
+          ? "This receipt does not agree with the chain. " + badFields.join(", ") + (badFields.length === 1 ? " is the value that disagrees" : " are the values that disagree") + ", and the lines above show the receipt's value against the chain's. Treat the receipt as wrong."
+          : "This receipt does not agree with the chain, and the disagreement is in the transactions it names rather than in a value read from the contract. The lines above say which check failed. Treat the receipt as wrong.");
     }
     $("verify").disabled = false;
     return;
@@ -637,6 +692,39 @@ $("verify").addEventListener("click", run);
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
 $("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); run(); });
 $("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
+$("sample-chain").addEventListener("click", () => { $("box").value = JSON.stringify(CHAIN_SAMPLE, null, 2); run(); });
+
+/* Change exactly one field of the receipt in the box and verify it again. A chain receipt is not
+ * signed, so nothing here is forgery: it is the reader's own experiment, and the page reports which
+ * field it changed so the result cannot be mistaken for a genuine receipt failing on its own. */
+$("tamper-chain").addEventListener("click", () => {
+  let r;
+  try { r = JSON.parse($("box").value); } catch (e) { $("tamper-note").textContent = "There is no receipt in the box to change. Load the real chain receipt first."; return; }
+  if (!r || r.kind !== CHAIN_KIND) { $("tamper-note").textContent = "The box does not hold a chain receipt, so there is nothing here this control can change. Press the real chain receipt button first."; return; }
+  const field = $("tamper-field").value;
+  const before = r[field];
+  const other = (r.legs || []).map((l) => String(l.to)).find((to) => to !== r.payout_address);
+  if (field === "net" || field === "fee" || field === "deadline") {
+    r[field] = String(Number(r[field]) + 1);
+  } else if (field === "payout_address") {
+    r[field] = other || String(r.payout_address).slice(0, -1) + (String(r.payout_address).endsWith("A") ? "B" : "A");
+  } else if (field === "quote_hash") {
+    const h = String(r[field]);
+    r[field] = h.slice(0, -1) + (h.endsWith("0") ? "1" : "0");
+  } else if (field === "settlement_tx") {
+    r[field] = String(r.lock_tx);
+  } else if (field === "legs") {
+    const legs = (r.legs || []).map((l) => ({ to: l.to, bps: Number(l.bps) }));
+    if (legs.length < 2) { $("tamper-note").textContent = "This receipt has one leg, so there is no split to change without changing its total. Pick another field."; return; }
+    legs[0].bps -= 1;
+    legs[1].bps += 1;
+    r[field] = legs;
+  }
+  const after = r[field];
+  $("box").value = JSON.stringify(r, null, 2);
+  $("tamper-note").textContent = "Changed exactly one field: " + field + " from " + JSON.stringify(before) + " to " + JSON.stringify(after) + ". Every other value is the real receipt. The answer below is what the chain says about this version.";
+  run();
+});
 
 // a receipt can arrive inside the link, so a shared receipt opens on its own answer instead of on
 // the sample
