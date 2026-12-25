@@ -9,11 +9,16 @@
 
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, BytesN, Env,
-    Symbol, Vec,
+    MuxedAddress, Symbol, Vec,
 };
 
 /// Basis points in one whole. Payout legs are expressed in bps of the locked amount.
 pub const BPS_DENOM: u32 = 10_000;
+
+/// Smallest fee the platform takes, in the asset's smallest unit: 0.01 of a unit for a 7 decimal asset.
+pub const MIN_FEE: i128 = 100_000;
+/// Largest fee the platform takes, in the same unit: 1 whole unit.
+pub const MAX_FEE: i128 = 10_000_000;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -41,6 +46,8 @@ pub enum Error {
     NotSender = 10,
     /// The net amount the recipient was quoted is larger than the amount being locked.
     NetAboveAmount = 11,
+    /// The fee in basis points is above the 10% ceiling this contract allows.
+    FeeTooHigh = 12,
 }
 
 /// One payout path: where the money goes and what share of the locked amount it carries.
@@ -64,6 +71,8 @@ pub struct Escrow {
     pub route: Symbol,
     pub deadline: u64,
     pub quote_hash: BytesN<32>,
+    /// Platform fee fixed at lock time, so the quote the recipient agreed to cannot move.
+    pub fee: i128,
     pub legs: Vec<Leg>,
     pub claimed: bool,
     pub reclaimed: bool,
@@ -75,6 +84,8 @@ pub struct Escrow {
 pub enum DataKey {
     Escrow(u64),
     NextId,
+    FeeBps,
+    Treasury,
 }
 
 #[contract]
@@ -82,6 +93,46 @@ pub struct PayoutFirstEscrow;
 
 #[contractimpl]
 impl PayoutFirstEscrow {
+    /// Fee and treasury are deploy-time parameters, not constants buried in the claim logic.
+    pub fn __constructor(env: Env, fee_bps: u32, treasury: Address) {
+        if fee_bps > 1_000 {
+            soroban_sdk::panic_with_error!(&env, Error::FeeTooHigh);
+        }
+        env.storage().instance().set(&DataKey::FeeBps, &fee_bps);
+        env.storage().instance().set(&DataKey::Treasury, &treasury);
+    }
+
+    /// The platform fee in basis points.
+    pub fn fee_bps(env: Env) -> u32 {
+        env.storage().instance().get(&DataKey::FeeBps).unwrap_or(0)
+    }
+
+    /// Where the fee is paid.
+    pub fn treasury(env: Env) -> Address {
+        env.storage()
+            .instance()
+            .get(&DataKey::Treasury)
+            .expect("treasury not set")
+    }
+
+    /// The fee this contract would take on an amount: floored to the smallest unit, then held
+    /// between MIN_FEE and MAX_FEE so tiny and large payments stay sensible.
+    pub fn fee_for(env: Env, amount: i128) -> i128 {
+        let fee = amount * (Self::fee_bps(env.clone()) as i128) / (BPS_DENOM as i128);
+        if fee < MIN_FEE {
+            MIN_FEE
+        } else if fee > MAX_FEE {
+            MAX_FEE
+        } else {
+            fee
+        }
+    }
+
+    /// What the recipient receives on an amount. The fee is paid by the sender on top, so this is
+    /// the amount itself; it exists so a client never has to guess.
+    pub fn net_for(_env: Env, amount: i128) -> i128 {
+        amount
+    }
     /// Lock funds behind an agreed quote.
     ///
     /// `sender` authorises the transfer; the amount, the recipient, the deadline, the quote hash
@@ -120,12 +171,13 @@ impl PayoutFirstEscrow {
             soroban_sdk::panic_with_error!(&env, Error::LegsDoNotSumTo10000);
         }
 
-        // Funds move into the contract's own account, not to the sender, the recipient or any
-        // intermediary. The contract is the only address that can move them again.
+        // The sender pays the amount plus the platform fee. The recipient is never charged, so
+        // what the quote shows is exactly what lands.
+        let fee = Self::fee_for(env.clone(), amount);
         token::Client::new(&env, &token).transfer(
             &sender,
             &env.current_contract_address(),
-            &amount,
+            &(amount + fee),
         );
 
         let id: u64 = env
@@ -145,6 +197,7 @@ impl PayoutFirstEscrow {
             route: route.clone(),
             deadline,
             quote_hash: quote_hash.clone(),
+            fee,
             legs: legs.clone(),
             claimed: false,
             reclaimed: false,
@@ -156,7 +209,7 @@ impl PayoutFirstEscrow {
 
         env.events().publish(
             (symbol_short!("lock"), id),
-            (sender, recipient, token, amount, net_amount, route, deadline, quote_hash),
+            (sender, recipient, token, amount, net_amount, route, deadline, quote_hash, fee),
         );
         id
     }
@@ -184,29 +237,29 @@ impl PayoutFirstEscrow {
         let me = env.current_contract_address();
         let legs = escrow.legs.clone();
         let last = legs.len() - 1;
+        let payout = escrow.amount;
         let mut distributed: i128 = 0;
         for (index, leg) in legs.iter().enumerate() {
             // Every leg but the last takes its bps share; the last takes the remainder so the
             // payout is exact to the stroop and nothing is left behind.
             let share: i128 = if index as u32 == last {
-                escrow.net_amount - distributed
+                payout - distributed
             } else {
-                escrow.net_amount * (leg.bps as i128) / (BPS_DENOM as i128)
+                payout * (leg.bps as i128) / (BPS_DENOM as i128)
             };
             distributed += share;
             client.transfer(&me, &leg.to, &share);
         }
 
-        // Whatever the quote keeps as the fee is not the recipient's to receive; it goes back to
-        // the sender in the same transaction, so the contract never sits on a leftover balance.
-        let fee_part = escrow.amount - escrow.net_amount;
-        if fee_part > 0 {
-            client.transfer(&me, &escrow.sender, &fee_part);
+        // The platform fee is taken at claim time and only when there is a claim. Nothing is
+        // charged on a payment that is never claimed.
+        if escrow.fee > 0 {
+            client.transfer(&me, &Self::treasury(env.clone()), &escrow.fee);
         }
 
         env.events().publish(
             (symbol_short!("claim"), id),
-            (escrow.recipient, escrow.net_amount, escrow.settled_at),
+            (escrow.recipient, payout, escrow.fee, escrow.settled_at),
         );
     }
 
@@ -231,12 +284,46 @@ impl PayoutFirstEscrow {
         token::Client::new(&env, &escrow.token).transfer(
             &env.current_contract_address(),
             &escrow.sender,
-            &escrow.amount,
+            &(escrow.amount + escrow.fee),
         );
 
         env.events().publish(
             (symbol_short!("reclaim"), id),
-            (escrow.sender, escrow.amount, escrow.settled_at),
+            (escrow.sender, escrow.amount + escrow.fee, escrow.settled_at),
+        );
+    }
+
+    /// Claim and pay straight to a muxed address: a contract address plus a u64 id, the `W...`
+    /// strkey added by CAP-84 in protocol 30. One payout account can then stand for many
+    /// payouts, one id each, and the asset contract's transfer event carries `to_muxed_id`, so
+    /// the money can be reconciled from the ledger alone.
+    pub fn claim_to(env: Env, id: u64, to: MuxedAddress) {
+        let mut escrow: Escrow = Self::load(&env, id);
+        if escrow.claimed || escrow.reclaimed {
+            soroban_sdk::panic_with_error!(&env, Error::AlreadySettled);
+        }
+        if env.ledger().timestamp() >= escrow.deadline {
+            soroban_sdk::panic_with_error!(&env, Error::DeadlinePassed);
+        }
+        escrow.recipient.require_auth();
+
+        escrow.claimed = true;
+        escrow.settled_at = env.ledger().timestamp();
+        env.storage()
+            .persistent()
+            .set(&DataKey::Escrow(id), &escrow);
+
+        let client = token::Client::new(&env, &escrow.token);
+        let me = env.current_contract_address();
+        // The asset contract emits the transfer event with to_muxed_id for this call.
+        client.transfer(&me, &to, &escrow.amount);
+        if escrow.fee > 0 {
+            client.transfer(&me, &Self::treasury(env.clone()), &escrow.fee);
+        }
+
+        env.events().publish(
+            (symbol_short!("claimto"), id),
+            (to.address(), to.id(), escrow.amount),
         );
     }
 
