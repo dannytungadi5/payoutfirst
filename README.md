@@ -19,7 +19,7 @@ Both receipt links carry the receipt inside the link and re-check it against the
 | Pricing comes from the contract | [pilot page](https://main.payoutfirst-staging.pages.dev/pilot), `fee_for` and `channel_bps` |
 | The account policy is reusable | [docs/policy-account.md](docs/policy-account.md), `scripts/policy_read.py` |
 
-`staging/` is the app: the live deployment serves exactly that folder. `web/` is the older build, kept for reference only and not part of what is submitted or deployed.
+`staging/` is the app: the live deployment serves exactly that folder. `web/` is an archived earlier front end, not the app: it is kept for reference and is not what is deployed or submitted. Which evidence files are canonical for this build, and which are a record of earlier deployments, is listed in [`evidence/README.md`](evidence/README.md).
 
 ## What the contract enforces
 
@@ -28,6 +28,8 @@ Both receipt links carry the receipt inside the link and re-check it against the
 - **The split is the agreed split.** Payout legs are written at lock time. Each leg is paid at its basis-point share, and the last leg takes the remainder so the payout is exact to the stroop. The settlement event carries the destination, the payout id and every leg, so a receipt can prove the split from the ledger alone.
 - **The fee does not come out of the recipient.** The sender pays the net plus the channel fee, the recipient receives the net in full, and the fee goes to the treasury after the legs are paid.
 - **Settled before the money moves.** A payment is marked settled before the first transfer, so a second call in the same ledger cannot pass the guard.
+
+**Where each refusal lives.** The contract enforces the payment: `lock` writes the quote hash, the net, the fee, the destination and its muxed id, the legs and the deadline into state, and `claim_to` refuses a settlement that differs in any of them, refuses a second settlement, refuses a caller that is not the recipient, and refuses a claim after the deadline. The fee comparison is not a contract rule and this README does not claim it is: the contract charges the fee it recorded at lock time, so a fee that moved after the recipient signed is caught in the page. `staging/send.html` reads the channel's fee from the contract when the answer is read and again when the lock is signed, and refuses to send the lock if either number differs from the fee the recipient signed. That is the boundary: the chain guarantees the terms that were locked, and the client guarantees that the terms locked are the terms the recipient agreed to. Both sides are tested, the contract refusals in `contracts/escrow/src/test.rs` and the client's fee check in the run log.
 
 ## How a payment works
 
@@ -101,7 +103,7 @@ These contracts are superseded. Evidence files that still name them belong to th
 
 Six figures, one argument: the flow into Indonesia is large, most of it starts in countries that do not settle in dollars, and the last leg is where a dollar-denominated settlement layer helps.
 
-83% of Indonesia's 2025 remittance inflow came from Malaysia, Saudi Arabia, Taiwan and Hong Kong, and none of those four settles in dollars, so every one of those corridors carries an FX conversion before the money lands as rupiah. PayoutFirst settles the last leg: a dollar asset locked on Stellar and paid out as rupiah to a named recipient, in one step, with a receipt anyone can check. The four volume corridors are the roadmap.
+83% of Indonesia's 2025 remittance inflow came from Malaysia, Saudi Arabia, Taiwan and Hong Kong, and none of those four settles in dollars, so every one of those corridors carries an FX conversion before the money lands as rupiah. PayoutFirst is built for that last leg, and what this build settles is the escrow step: the money is locked on Stellar against terms the recipient signs, and the contract releases it to the payout address the recipient named, with a receipt anyone can check against the chain. It settles a self-issued test token on Stellar testnet. The FX conversion into rupiah and the payout rail that would put rupiah into a bank account or an e-wallet are not in this build: they are the next step, and the four volume corridors are the roadmap.
 
 | Figure | What it measures | Source |
 | --- | --- | --- |
