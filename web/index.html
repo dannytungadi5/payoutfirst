@@ -199,7 +199,7 @@
   <section class="panel" id="demo" role="tabpanel" aria-labelledby="tab-demo" tabindex="0">
     <p class="sec-kick">Live demo</p>
     <h2 class="sec-h">Take the receiving side.</h2>
-    <p class="sec-sub">This is the working product on Stellar testnet: a 200.00 USDC quote, four routes, one blocked by the sender's fee cap. Pick a route and the net amount changes before anything is locked.</p>
+    <p class="sec-sub">The live run, end to end, on Stellar testnet: a session wallet is created in your browser, you pick the route, the quote is locked with its hash in the memo, and the recipient claims from a second tab.</p>
     <div class="live-flow" id="liveFlow" data-state="idle">
       <p class="sub-k">Live flow · container ready, waiting for the flow module</p>
       <div class="lf-grid">
@@ -211,6 +211,18 @@
       <p class="lf-foot">Lock transaction: <a id="lfExplorer" href="#" target="_blank" rel="noopener noreferrer">none yet</a></p>
       <div class="lf-mount" id="lfMount"></div>
     </div>
+    <p class="lf-pointer">The recorded run of this flow, with its hashes and explorer links, is in <a href="#proof">Proof &amp; tests</a>.</p>
+  </section>
+
+  <section class="panel" id="proof" role="tabpanel" aria-labelledby="tab-proof" tabindex="0">
+    <p class="sec-kick">Proof</p>
+    <h2 class="sec-h">Every number here can be checked.</h2>
+    <p class="sec-sub">Two payments were recorded on testnet with the same rule. In the first, the recipient claimed the money before the quote expired. In the second, nobody claimed it in time, so the sender took it back. Below those two stories are the hashes and explorer links, so you can check both yourself.</p>
+    <p class="panel-actions"><a class="btn-solid" href="?screen=proof">Open the proof screen</a></p>
+
+    <div class="recorded">
+      <p class="sub-k">Recorded run · replay of testnet transactions, not live</p>
+      <p class="rec-note">This is a recording of the product on Stellar testnet, kept here so the numbers stay checkable. The live flow runs in the Demo tab.</p>
   <section class="hero" id="hero">
     <div class="hero-head">
       <h2 class="hero-h">The recipient chooses.<br /><em>Then the sender pays.</em></h2>
@@ -382,13 +394,7 @@
     </div>
   </section>
 
-  </section>
-
-  <section class="panel" id="proof" role="tabpanel" aria-labelledby="tab-proof" tabindex="0">
-    <p class="sec-kick">Proof</p>
-    <h2 class="sec-h">Every number here can be checked.</h2>
-    <p class="sec-sub">Two payments were recorded on testnet with the same rule. In the first, the recipient claimed the money before the quote expired. In the second, nobody claimed it in time, so the sender took it back. Below those two stories are the hashes and explorer links, so you can check both yourself.</p>
-    <p class="panel-actions"><a class="btn-solid" href="?screen=proof">Open the proof screen</a></p>
+    </div>
 
   <section class="payments">
     <div class="pay-head">

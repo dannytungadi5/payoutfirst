@@ -1365,3 +1365,29 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after { transition: none
   .why-lead p:last-child { margin-bottom: 0; }
   .hero-aside .qr-block { display: none; }
 }
+
+/* ------------------------------------------- live flow container (demo tab) */
+.live-flow { margin: 22px 0 0; padding: 20px; border: 2px solid var(--dim); background: var(--rule); }
+.live-flow .sub-k { margin: 0 0 18px; }
+.lf-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 20px; }
+.lf-slot { min-width: 0; padding-top: 10px; border-top: 1px solid var(--dim); }
+.lf-k { display: block; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #a0a0aa; }
+.lf-v { display: block; margin: 7px 0 0; font-size: 16px; line-height: 1.35; font-weight: 400; color: var(--paper); overflow-wrap: anywhere; }
+.lf-v.mono { font-family: var(--mono); font-size: 13px; letter-spacing: 0.02em; }
+.lf-foot { margin: 18px 0 0; font-size: 13px; line-height: 1.6; color: #d8d8de; }
+.lf-mount:not(:empty) { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--dim); }
+.lf-pointer { margin: 18px 0 0; font-size: 14px; line-height: 1.6; color: #d8d8de; }
+.lf-pointer a { color: var(--acid); }
+
+/* the recorded run lives in Proof & tests */
+.recorded { margin: 30px 0 0; padding-top: 20px; border-top: 2px solid var(--dim); }
+.recorded .sub-k { margin: 0; }
+.rec-note { margin: 8px 0 0; font-size: 15px; line-height: 1.6; color: #d8d8de; max-width: 720px; }
+.recorded .hero { border-top: 0; padding-top: 22px; }
+
+@media (max-width: 900px) {
+  .land-hero { padding-top: 36px; }
+  .live-flow { padding: 16px; }
+  .lf-grid { grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+}
+@media (max-width: 520px) { .lf-grid { grid-template-columns: 1fr; } }

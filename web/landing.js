@@ -41,12 +41,17 @@
     });
     if (moveFocus) {
       var active = tabs[IDS.indexOf(id)];
-      if (active) active.focus();
+      if (active) active.focus({ preventScroll: true });
     }
     if (updateHash !== false && history.replaceState) history.replaceState(null, "", "#" + id);
+    /* a panel that was hidden has no width while hidden, so anything that
+       sizes itself to its box has to be measured again once it is shown */
+    window.dispatchEvent(new Event("resize"));
     var activeTab = tabs[IDS.indexOf(id)];
-    if (activeTab && activeTab.scrollIntoView && bar.scrollWidth > bar.clientWidth) {
-      activeTab.scrollIntoView({ block: "nearest", inline: "center" });
+    if (activeTab && bar.scrollWidth > bar.clientWidth) {
+      var br = bar.getBoundingClientRect();
+      var ar = activeTab.getBoundingClientRect();
+      bar.scrollLeft += (ar.left - br.left) - (br.width - ar.width) / 2;
     }
     return true;
   }
