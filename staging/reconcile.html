@@ -25,18 +25,17 @@
   .totals{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-top:10px}
   .totals b{color:#fff}
   .mono{font-family:ui-monospace,monospace;font-size:11.5px}
+  .s-LOCKED,.s-NO_MUXED_ID,.s-NON_MUXED{color:var(--dim)}.s-UNKNOWN{color:var(--warnc)}
 </style>
 </head>
 <body>
 <h1>PayoutFirst — reconciliation</h1>
-<p class="disc">
-  <strong>What you see when the page opens is recorded evidence</strong>, read earlier from the escrow contract's own
-  events, with the ledger and the transaction hash on every row. Payouts come from <code>lock</code> events, the muxed
-  contract address (W) from each <code>claimto</code> event, and the money from token <code>transfer</code> events that
-  carry <code>to_muxed_id</code>, grouped per id. The scan button reads recent activity live from Soroban RPC
-  <code>getEvents</code> and replaces the table with what it finds in the ledger window you set. Testnet only, no real
-  money. <a href="./">back to staging</a>
-</p>
+ <p class="disc">
+  <strong>The live scan defaults to the canonical escrow contract <code>CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA</code>.</strong>
+  The historical rows below are preserved from the earlier escrow contract <code>CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P</code>; they are not part of the live scan or its totals.
+  The live scan reads recent lock, claim, reclaim, and token transfer events from Soroban RPC. Testnet only, no real money.
+  <a href="./">back to staging</a>
+ </p>
 
 <section>
   <h2>Source</h2>
@@ -48,7 +47,7 @@
 </section>
 
 <section>
-  <h2>Payouts, grouped by to_muxed_id <span class="tag" id="sourceTag">RECORDED EVIDENCE</span></h2>
+  <h2>Live payouts, grouped by to_muxed_id <span class="tag" id="sourceTag">LIVE SCAN NOT RUN</span></h2>
   <table>
     <thead><tr>
       <th>payout</th><th>muxed id</th><th>muxed contract address (W)</th><th class="num">net owed</th><th class="num">received</th><th>state</th><th>tx</th>
@@ -56,22 +55,35 @@
     <tbody id="rows"><tr><td colspan="7" style="color:var(--dim)">nothing reconciled yet</td></tr></tbody>
   </table>
   <div class="totals" id="totals"></div>
+  <p class="disc">Payments without a muxed destination are labeled separately and excluded from muxed-address totals.</p>
 </section>
 
 <section>
-  <h2>Events behind the table <span class="tag" id="eventsTag">RECORDED</span></h2>
+  <h2>Events behind the live table <span class="tag" id="eventsTag">LIVE SCAN NOT RUN</span></h2>
   <pre id="events">none</pre>
 </section>
 
+<section>
+  <h2>Historical recorded payouts <span class="tag" id="historicalTag">HISTORICAL · LEGACY CONTRACT</span></h2>
+  <p class="disc">These three recorded rows belong to the earlier contract shown above. They are retained for reference, not mixed into the live canonical scan or totals.</p>
+  <table>
+    <thead><tr><th>payout</th><th>muxed id</th><th>muxed contract address (W)</th><th class="num">net owed</th><th class="num">received</th><th>state</th><th>tx</th></tr></thead>
+    <tbody id="historicalRows"><tr><td colspan="7" style="color:var(--dim)">loading historical evidence…</td></tr></tbody>
+  </table>
+  <div class="totals" id="historicalTotals"></div>
+  <h3>Historical events</h3>
+  <pre id="historicalEvents">loading…</pre>
+  <pre id="historicalLog">Historical records only; excluded from live reconciliation.</pre>
+</section>
 <script src="sdk.js"></script>
 <script>
 const RPC = "https://soroban-testnet.stellar.org";
 const DEFAULTS = {
-  escrow: "CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P",
+  escrow: "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
   token: "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3",
 };
 const $ = (id) => document.getElementById(id);
-const XLM = (n) => (Number(n) / 1e7).toFixed(7);
+const XLM = (n) => n === null || n === undefined ? "—" : (Number(n) / 1e7).toFixed(7);
 const S = window.StellarSdk;
 
 let rpcId = 0;
@@ -91,43 +103,39 @@ const native = (b64) => {
   catch (e) { return { undecoded: b64 }; }
 };
 
-function big(v) { return typeof v === "bigint" ? v.toString() : String(v); }
+function big(v) { return v === null || v === undefined ? null : (typeof v === "bigint" ? v.toString() : String(v)); }
 
 // contract events -> payouts, muxed addresses, transfers
 function readEvents(events) {
   const locks = new Map(), claims = new Map(), transfers = [], reclaims = new Map();
-
   for (const e of events) {
     const topics = (e.topic || []).map(native);
     const value = native(e.value);
     const kind = topics[0];
     const id = topics[1] !== undefined ? big(topics[1]) : null;
+    if (id === null) continue;
 
     if (kind === "lock" && Array.isArray(value)) {
-      // [sender, recipient, token, amount, net, route, deadline, quote_hash, fee]
-      locks.set(id, {
-        payout: id,
-        amount: big(value[3]),
-        net: big(value[4]),
-        route: String(value[5]),
-        fee: value[8] !== undefined ? big(value[8]) : null,
-        tx: e.txHash,
-        ledger: e.ledger,
-      });
+      // Canonical lock event: (sender, recipient, token, net_amount, fee, route, deadline, quote_hash).
+      locks.set(id, { payout: id, net: big(value[3]), fee: big(value[4]),
+        route: value[5] === null || value[5] === undefined ? "—" : String(value[5]), tx: e.txHash, ledger: e.ledger });
     } else if (kind === "claimto" && Array.isArray(value)) {
-      // [muxed contract address (W), muxed id, amount]
-      claims.set(id, { payout: id, w: String(value[0]), muxedId: big(value[1]), amount: big(value[2]), tx: e.txHash, ledger: e.ledger });
+      // (destination address, optional muxed id, amount). A null id is not a muxed payout.
+      const muxedId = value[1] === null || value[1] === undefined ? null : big(value[1]);
+      claims.set(id, { payout: id, w: value[0] === null || value[0] === undefined ? null : String(value[0]),
+        muxedId, amount: big(value[2]), tx: e.txHash, ledger: e.ledger, kind: "claimto" });
+    } else if (kind === "claim" && Array.isArray(value)) {
+      // A regular claim pays payout legs without a muxed-id destination.
+      claims.set(id, { payout: id, w: null, muxedId: null, amount: big(value[1]), tx: e.txHash, ledger: e.ledger, kind: "claim" });
     } else if (kind === "reclaim" && Array.isArray(value)) {
-      reclaims.set(id, { payout: id, amount: big(value[1]), tx: e.txHash, ledger: e.ledger });
-    } else if (kind === "transfer" && value && typeof value === "object" && value.to_muxed_id !== undefined) {
-      // the token reports a transfer to a muxed contract address as {amount, to_muxed_id}
-      transfers.push({
-        muxedId: big(value.to_muxed_id),
-        amount: big(value.amount),
-        from: String(topics[1] || ""),
-        to: String(topics[2] || ""),
-        tx: e.txHash,
-        ledger: e.ledger,
+      reclaims.set(id, { payout: id, amount: big(value[1]), fee: big(value[2]), tx: e.txHash, ledger: e.ledger });
+    } else if (kind === "transfer" && value && typeof value === "object" &&
+               value.to_muxed_id !== undefined && value.to_muxed_id !== null &&
+               value.amount !== undefined && value.amount !== null) {
+      const muxedId = big(value.to_muxed_id);
+      const amount = big(value.amount);
+      if (muxedId !== null && amount !== null) transfers.push({
+        muxedId, amount, from: String(topics[1] || ""), to: String(topics[2] || ""), tx: e.txHash, ledger: e.ledger,
       });
     }
   }
@@ -137,8 +145,10 @@ function readEvents(events) {
 function bucketTransfers(transfers) {
   const buckets = new Map();
   for (const t of transfers) {
+    if (t.muxedId === null || t.amount === null) continue;
+    const amount = BigInt(t.amount);
     const b = buckets.get(t.muxedId) || { muxedId: t.muxedId, total: 0n, count: 0, txs: [], ledgers: [] };
-    b.total += BigInt(t.amount);
+    b.total += amount;
     b.count += 1;
     b.txs.push(t.tx);
     b.ledgers.push(t.ledger);
@@ -199,9 +209,8 @@ function wAddress(muxedId, base) {
 }
 
 
-// Recorded evidence: the two payouts this build proved on testnet, read from the escrow
-// contract's events and kept here with their ledger and transaction hash. The live scan
-// below reads the same events from RPC for whatever window you ask for.
+// Historical evidence from the earlier escrow contract shown in the separate history section.
+// Keep every original row and transaction link here; the live canonical scan never consumes it.
 const RECORDED = [
   {
     payout: "1", muxedId: "1001",
@@ -234,8 +243,7 @@ function txCell(list) {
 }
 
 function renderRecorded() {
-  $("sourceTag").textContent = "RECORDED EVIDENCE";
-  $("rows").innerHTML = RECORDED.map((r) => `<tr>
+  $("historicalRows").innerHTML = RECORDED.map((r) => `<tr>
       <td class="mono">${r.payout}</td>
       <td class="mono">${r.muxedId}</td>
       <td class="mono">${r.w}</td>
@@ -244,22 +252,22 @@ function renderRecorded() {
       <td class="s-${r.state}">${r.state}</td>
       <td>${txCell(r.txs)}</td>
     </tr>`).join("");
-  $("totals").innerHTML = `<span>net owed <b>22.0000000</b></span><span>received <b>22.0000000</b></span>` +
-    `<span>difference <b>0.0000000</b></span><span>payouts <b>3</b></span>`;
-  $("events").textContent = RECORDED.map((r) =>
+  $("historicalTotals").innerHTML = `<span>net owed <b>22.0000000</b></span><span>received <b>22.0000000</b></span>` +
+    `<span>difference <b>0.0000000</b></span><span>records <b>3</b></span>`;
+  $("historicalEvents").textContent = RECORDED.map((r) =>
     `payout ${r.payout}  lock ledger ${r.lock.ledger}  tx ${r.lock.hash}` +
     (r.fee ? `  fee ${r.fee}` : "") + "\n" +
     (r.state === "RECLAIMED"
       ? `payout ${r.payout}  reclaim ledger ${r.txs[0].ledger}  tx ${r.txs[0].hash}`
       : `payout ${r.payout}  claimto muxed ${r.muxedId}  W ${r.w}  amount ${r.received}  ledger ${r.txs[0].ledger}  tx ${r.txs[0].hash}`)
   ).join("\n");
-  $("eventsTag").textContent = "RECORDED";
-  $("log").textContent = "recorded evidence loaded: 3 payouts from ledgers 6427183-6427196, every row carries its ledger and transaction hash. Use the scan button for recent activity.";
+  $("historicalLog").textContent = "Historical rows from the earlier contract only; not included in the live canonical scan or totals.";
 }
 
 function state(bucket, expected) {
+  if (expected === null || expected === undefined) return "UNKNOWN";
   if (!bucket) return "MISSING";
-  const got = bucket.total, want = BigInt(expected || "0");
+  const got = bucket.total, want = BigInt(expected);
   if (got === want) return "MATCHED";
   return got < want ? "UNDERPAID" : "OVERPAID";
 }
@@ -267,42 +275,43 @@ function state(bucket, expected) {
 function render(events) {
   const { locks, claims, transfers, reclaims } = readEvents(events);
   const buckets = bucketTransfers(transfers);
-
-  // every payout the escrow knows about, keyed by payment id, joined to its muxed id
   const rows = [];
   let owed = 0n, got = 0n;
   for (const [payoutId, lock] of locks) {
     const claim = claims.get(payoutId) || null;
     const reclaimed = reclaims.get(payoutId) || null;
     const muxedId = claim ? claim.muxedId : null;
-    const bucket = muxedId ? buckets.get(muxedId) : null;
-    const st = reclaimed ? "RECLAIMED" : muxedId ? state(bucket, lock.net) : "MISSING";
-    if (!reclaimed) owed += BigInt(lock.net);
+    const hasMuxedId = muxedId !== null && muxedId !== undefined;
+    const bucket = hasMuxedId ? buckets.get(muxedId) || null : null;
+    let st;
+    if (reclaimed) st = "RECLAIMED";
+    else if (lock.net === null || lock.net === undefined) st = "UNKNOWN";
+    else if (!claim) st = "LOCKED";
+    else if (!hasMuxedId) st = claim.kind === "claim" ? "NON_MUXED" : "NO_MUXED_ID";
+    else st = state(bucket, lock.net);
+    const net = lock.net === null || lock.net === undefined ? null : BigInt(lock.net);
+    if (net !== null && !reclaimed && (!claim || hasMuxedId)) owed += net;
     if (bucket) got += bucket.total;
-    rows.push({
-      payout: payoutId, muxedId, w: muxedId ? wAddress(muxedId, claim.w) : "—",
-      expected: XLM(lock.net), received: bucket ? XLM(bucket.total) : "0.0000000",
-      st, txs: bucket ? bucket.txs : [], route: lock.route, fee: lock.fee ? XLM(lock.fee) : null,
-    });
+    const received = bucket ? XLM(bucket.total) : claim && !hasMuxedId && claim.amount !== null ? XLM(claim.amount) : "—";
+    const txs = Array.from(new Set([lock.tx, claim && claim.tx, reclaimed && reclaimed.tx, ...(bucket ? bucket.txs : [])].filter(Boolean)));
+    rows.push({ payout: payoutId, muxedId, w: hasMuxedId && claim.w ? wAddress(muxedId, claim.w) : "—",
+      expected: XLM(net), received, st, txs, route: lock.route, fee: lock.fee === null ? null : XLM(lock.fee) });
   }
-
   $("rows").innerHTML = rows.length ? rows.map((r) => `<tr>
       <td class="mono">${r.payout}</td>
-      <td class="mono">${r.muxedId || "—"}</td>
+      <td class="mono">${r.muxedId === null ? "—" : r.muxedId}</td>
       <td class="mono">${r.w}</td>
       <td class="num">${r.expected}</td>
       <td class="num">${r.received}</td>
-      <td class="s-${r.st}">${r.st}</td>
+      <td class="s-${r.st}">${r.st.replaceAll("_", " ")}</td>
       <td>${r.txs.length ? r.txs.map((h) => `<a class="mono" href="https://stellar.expert/explorer/testnet/tx/${h}" target="_blank" rel="noreferrer">${h.slice(0, 10)}…</a>`).join("<br>") : "—"}</td>
     </tr>`).join("") : '<tr><td colspan="7" style="color:var(--dim)">no lock events in this window</td></tr>';
-
-  $("totals").innerHTML = `<span>net owed <b>${XLM(owed)}</b></span><span>received <b>${XLM(got)}</b></span>` +
-    `<span>difference <b>${XLM(got - owed)}</b></span><span>payouts <b>${rows.length}</b></span>`;
-
+  $("totals").innerHTML = `<span>net owed <b>${XLM(owed)}</b></span><span>received to muxed ids <b>${XLM(got)}</b></span>` +
+    `<span>difference <b>${XLM(got - owed)}</b></span><span>records <b>${rows.length}</b></span>`;
   const lines = [];
-  for (const [id, l] of locks) lines.push(`lock     ledger ${l.ledger}  payout ${id}  net ${XLM(l.net)}  fee ${l.fee ? XLM(l.fee) : "—"}  route ${l.route}  tx ${l.tx}`);
+  for (const [id, l] of locks) lines.push(`lock     ledger ${l.ledger}  payout ${id}  net ${XLM(l.net)}  fee ${l.fee === null ? "—" : XLM(l.fee)}  route ${l.route}  tx ${l.tx}`);
   for (const [id, r] of reclaims) lines.push(`reclaim  ledger ${r.ledger}  payout ${id}  returned ${XLM(r.amount)}  tx ${r.tx}`);
-  for (const [id, c] of claims) lines.push(`claimto  ledger ${c.ledger}  payout ${id}  muxed id ${c.muxedId}  W ${c.w}  amount ${XLM(c.amount)}  tx ${c.tx}`);
+  for (const [id, c] of claims) lines.push(`claim${c.kind === "claimto" ? "to" : ""}  ledger ${c.ledger}  payout ${id}  muxed id ${c.muxedId === null ? "none" : c.muxedId}  amount ${XLM(c.amount)}  tx ${c.tx}`);
   for (const t of transfers) lines.push(`transfer ledger ${t.ledger}  muxed id ${t.muxedId}  amount ${XLM(t.amount)}  to ${t.to}  tx ${t.tx}`);
   $("events").textContent = lines.join("\n") || "no events";
   return { payouts: rows.length, states: rows.map((r) => r.st) };
