@@ -667,11 +667,68 @@ function splitOfLegs(legs) {
   return "off";
 }
 
+function forgetWhat() {
+  return state.payment
+    ? "This clears the two wallets and payment #" + state.payment.id + " from this browser. The keys are gone for good, and the chain is not touched."
+    : "This clears the two wallets from this browser. The keys are gone for good, and the chain is not touched.";
+}
+
+/* The reset is a two-step control that lives on the page.
+ *
+ * A native confirm() cannot say what a payment id is, some embedded browsers block it outright, and
+ * it cannot be styled or read back, so the question and the answer are drawn here: the first press
+ * explains exactly what is lost, and nothing is cleared until the second press. */
+function wireReset() {
+  const button = document.querySelector('[data-action="forget"]');
+  if (!button) return;
+
+  const box = document.createElement("div");
+  box.setAttribute("data-forget-confirm", "");
+  box.hidden = true;
+  box.style.cssText = "margin-top:10px;padding:12px;border:1px solid var(--ink);background:#fff;box-shadow:4px 4px 0 var(--rule);";
+
+  const what = document.createElement("p");
+  what.setAttribute("data-forget-what", "");
+  what.style.cssText = "margin:0 0 10px;font-size:12px;line-height:1.55;color:var(--ink);";
+
+  const actions = document.createElement("div");
+  actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "btn ghost";
+  cancel.textContent = "Cancel";
+  cancel.style.cssText = "padding:8px 12px;font-size:11px;";
+
+  const yes = document.createElement("button");
+  yes.type = "button";
+  yes.className = "btn";
+  yes.textContent = "Yes, start over";
+  yes.style.cssText = "padding:8px 12px;font-size:11px;";
+
+  actions.appendChild(cancel);
+  actions.appendChild(yes);
+  box.appendChild(what);
+  box.appendChild(actions);
+  button.parentNode.insertBefore(box, button.nextSibling);
+
+  button.addEventListener("click", () => {
+    what.textContent = forgetWhat();
+    box.hidden = false;
+    button.hidden = true;
+  });
+  cancel.addEventListener("click", () => {
+    box.hidden = true;
+    button.hidden = false;
+  });
+  yes.addEventListener("click", () => {
+    box.hidden = true;
+    button.hidden = false;
+    forget();
+  });
+}
+
 function forget() {
-  const what = state.payment
-    ? "This clears the two wallets and payment #" + state.payment.id + " from this browser. The chain is not touched, and the keys are gone for good."
-    : "This clears the two wallets from this browser. The chain is not touched, and the keys are gone for good.";
-  if (!window.confirm(what + " Start a new round?")) return;
   for (const k of [LS.sender, LS.recipient, LS.payment, LS.txs]) localStorage.removeItem(k);
   state.wallet = { sender: null, recipient: null };
   state.payment = null;
@@ -719,7 +776,7 @@ async function boot() {
   view.onAction("lock", lock);
   view.onAction("claim", claim);
   view.onAction("reclaim", reclaim);
-  view.onAction("forget", forget);
+  wireReset();
   view.onAction("fund", retryFunding);
 
   restoreWallets();
