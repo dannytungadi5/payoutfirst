@@ -1,0 +1,165 @@
+/* PayoutFirst - the two peer pages (send.html and receive.html).
+ *
+ * The same visual system as the landing page: paper, ink, one acid accent, coral for anything
+ * refused. These pages are a form, not a stage, so they are built out of rules and cards rather
+ * than phones and wires. Everything here is additive: app.css still owns the palette and the type.
+ */
+
+.peer {
+  width: min(880px, 100%);
+  margin: 0 auto;
+  padding: 8px 0 72px;
+}
+
+.peer-head { margin: 0 0 26px; }
+.peer-head h1 { margin: 6px 0 12px; }
+.peer-head .lede { max-width: 62ch; }
+
+.peer .note {
+  margin: 0 0 26px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-left: 4px solid var(--ink);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.peer .note strong { color: var(--ink); font-weight: 500; }
+
+.card {
+  position: relative;
+  margin: 0 0 22px;
+  padding: 20px 22px 22px;
+  border: 2px solid var(--ink);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.card[data-state="waiting"] { box-shadow: 6px 6px 0 var(--faint); }
+.card[data-state="done"] { box-shadow: 6px 6px 0 var(--acid); }
+.card[data-state="off"] { border-color: var(--rule); box-shadow: none; opacity: .62; }
+
+.card > h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+  font-family: var(--display);
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+}
+.card > h2 .num {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .12em;
+  color: var(--faint);
+}
+.card > .sub {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  max-width: 68ch;
+}
+
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 620px) { .row-2 { grid-template-columns: 1fr; } }
+
+.field input[type="text"], .field input[type="number"], .field select, .field textarea {
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.field textarea { min-height: 74px; resize: vertical; line-height: 1.5; word-break: break-all; }
+.field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--acid); outline-offset: 1px; }
+
+.amount-row { display: flex; align-items: center; gap: 10px; }
+.amount-row input { max-width: 180px; }
+.amount-row .unit { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+
+.btn-line { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  padding: 7px 12px;
+  border: 1px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--acid); }
+
+dl.kv { margin: 14px 0 0; border-top: 1px solid var(--rule); }
+dl.kv > div { display: flex; gap: 14px; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+dl.kv dt { color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+dl.kv dd { margin: 0; font-family: var(--mono); font-size: 12.5px; text-align: right; word-break: break-all; }
+dl.kv dd.strong { font-weight: 500; }
+dl.kv dd.acid { color: #5d7a00; }
+
+.code-box {
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px dashed var(--ink);
+  background: #fff;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  word-break: break-all;
+  max-height: 132px;
+  overflow: auto;
+}
+.code-box[hidden] { display: none; }
+
+.log {
+  margin: 14px 0 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log[data-tone="bad"] { color: var(--coral); }
+.log[data-tone="good"] { color: #3f5c00; }
+
+.pill {
+  display: inline-block;
+  padding: 3px 9px;
+  border: 1px solid var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.pill[data-tone="good"] { background: var(--acid); }
+.pill[data-tone="bad"] { background: var(--coral); color: #fff; border-color: var(--coral); }
+
+.addr {
+  font-family: var(--mono);
+  font-size: 12px;
+  word-break: break-all;
+  color: var(--ink);
+}
+
+.links-inline { display: flex; flex-wrap: wrap; gap: 16px; margin: 14px 0 0; font-size: 13px; }
+.links-inline a { color: var(--ink); }
+
+.peer-foot {
+  margin: 34px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.peer-foot a { color: var(--ink); }

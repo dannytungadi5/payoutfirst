@@ -1,0 +1,601 @@
+/* PayoutFirst - the machinery behind the two peer pages.
+ *
+ * send.html and receive.html run in two different browsers, with two different wallets and no
+ * shared storage. The escrow contract is the only thing both sides trust: it asks the sender and
+ * the recipient to sign the lock, and it pays only the destination and the legs that were locked.
+ *
+ * The one thing that travels between the two pages is a signed Soroban authorization entry. It
+ * carries the whole lock - sender, recipient, amount, channel, quote hash, deadline, legs and
+ * destination - so the side that receives it can show exactly what it is agreeing to, and the side
+ * that sends it never hands over a secret. A signature is not a key: it can only authorise this one
+ * invocation.
+ *
+ * Nothing in this file holds anyone else's key, and nothing here talks to a server of ours.
+ */
+
+export const CFG = {
+  escrow: "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  token: "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+  account: "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+  tokenCode: "PFT",
+  tokenIssuer: "GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
+  horizon: "https://horizon-testnet.stellar.org",
+  rpc: "https://soroban-testnet.stellar.org",
+  friendbot: "https://friendbot.stellar.org",
+  sdkUrl: "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js",
+  passphrase: "Test SDF Network ; September 2015",
+  // a funded account this demo only ever reads from: a simulation needs a source account, and it
+  // must not be one of the two parties, so that a read can never be mistaken for their action
+  readSource: "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK",
+  routes: ["bank", "ewallet", "cash", "usdc"],
+  routeNames: { bank: "Bank transfer", ewallet: "E-wallet", cash: "Cash pickup", usdc: "Keep as PFT" },
+  // how long a request stays open, in seconds, and how long a signature stays valid
+  requestSeconds: 1800,
+  signatureLedgers: 720,
+};
+
+/* The escrow's own error numbers, in the order the contract declares them. A number is only ever
+ * read through the map of the contract that refused it. */
+const ESCROW_ERRORS = {
+  1: "the amount must be greater than zero",
+  2: "the deadline must be in the future",
+  3: "a payment needs at least one payout leg",
+  4: "the legs must add up to exactly 10000 bps",
+  5: "no payment with that id on this contract",
+  6: "this payment was already claimed or already reclaimed",
+  7: "the deadline has passed, so the recipient can no longer claim",
+  8: "the deadline has not been reached, so the sender cannot reclaim yet",
+  9: "the caller is not the recipient recorded at lock time",
+  10: "the caller is not the sender recorded at lock time",
+  11: "the quoted net is larger than the amount being locked",
+  12: "the fee is above the ceiling the contract allows",
+  13: "the claim asked to pay somewhere other than the destination locked at lock time",
+  14: "the claim's quote hash, net, fee or expiry does not match what was locked",
+  15: "an amount calculation overflowed",
+  16: "that payout channel is not one the contract knows, so it has no agreed fee",
+  17: "the legs carried by the settlement are not the legs agreed at lock time",
+};
+const ACCOUNT_ERRORS = {
+  3: "the destination is not one this account allows",
+  4: "the account's limit for this period would be exceeded",
+  9: "the account does not allow this operation in this context",
+};
+
+export function readableError(e, knownOrigin) {
+  const text = String((e && (e.message || e)) || e);
+  const m = text.match(/(?:Error\()?Contract,?\s*#(\d+)/i);
+  if (!m) return text;
+  const n = Number(m[1]);
+  const origin = knownOrigin
+    || (CFG.account && text.includes(CFG.account) ? "account" : text.includes(CFG.escrow) ? "escrow" : null);
+  const named = origin ? { escrow: ESCROW_ERRORS, account: ACCOUNT_ERRORS }[origin] : null;
+  if (named && named[n]) return named[n] + " (" + origin + " contract error " + n + ")";
+  if (named) return "the " + origin + " contract refused with error " + n + ", and this page has no sentence for that number (contract error " + n + ")";
+  const a = ESCROW_ERRORS[n];
+  const b = ACCOUNT_ERRORS[n];
+  if (a && b) return "a contract refused with error " + n + ", which means different things in the escrow (" + a + ") and in the account (" + b + "); this message does not say which refused";
+  return (a || b || "a contract refused") + " (contract error " + n + ")";
+}
+
+/* ------------------------------------------------------------------ basics */
+
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const units = (stroops) => Number(stroops) / 1e7;
+export const stroops = (amount) => Math.floor(Number(amount) * 1e7);
+export const short = (a) => (a ? String(a).slice(0, 5) + "..." + String(a).slice(-4) : "-");
+export const txLink = (hash) => "https://stellar.expert/explorer/testnet/tx/" + hash;
+export const hex = (bytes) => Array.from(bytes || []).map((b) => Number(b).toString(16).padStart(2, "0")).join("");
+export const bytesFromHex = (s) => Uint8Array.from(String(s).match(/../g) || [], (h) => parseInt(h, 16));
+export const pft = (stroopsValue) => units(stroopsValue).toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
+
+/* The Stellar SDK, loaded once. In a browser it comes from the CDN as a plain script; a harness
+ * that already has it can put it on globalThis and this function will use that instead. */
+let cachedSdk = null;
+export async function sdk() {
+  if (cachedSdk) return cachedSdk;
+  if (globalThis.StellarSdk) { cachedSdk = globalThis.StellarSdk; return cachedSdk; }
+  cachedSdk = await new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = CFG.sdkUrl;
+    s.onload = () => (globalThis.StellarSdk ? resolve(globalThis.StellarSdk) : reject(new Error("the Stellar SDK did not load")));
+    s.onerror = () => reject(new Error("the Stellar SDK could not be loaded; check the network and reload"));
+    document.head.appendChild(s);
+  });
+  return cachedSdk;
+}
+
+export function sdkSync() {
+  if (cachedSdk) return cachedSdk;
+  if (globalThis.StellarSdk) { cachedSdk = globalThis.StellarSdk; return cachedSdk; }
+  throw new Error("the Stellar SDK is still loading");
+}
+
+export function rpcServer() { return new (sdkSync().rpc.Server)(CFG.rpc); }
+export function horizon() { return new (sdkSync().Horizon.Server)(CFG.horizon); }
+
+/* A read-only call: simulate and take the contract's answer. No signing, no state change. */
+export async function readCall(method, args, contractId = CFG.escrow) {
+  const S = sdkSync();
+  const server = rpcServer();
+  const source = await server.getAccount(CFG.readSource);
+  const contract = new S.Contract(contractId);
+  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: CFG.passphrase })
+    .addOperation(contract.call(method, ...args)).setTimeout(60).build();
+  const sim = await server.simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(sim)) throw new Error(readableError(sim.error));
+  return S.scValToNative(sim.result.retval);
+}
+
+export async function latestLedger() {
+  const head = await rpcServer().getLatestLedger();
+  return { sequence: Number(head.sequence), time: Number(head.closeTime || head.close_time) || null };
+}
+
+/* One transaction, signed by whoever the contract requires.
+ *
+ * Only the source account's signature belongs in the envelope; every other required signer has to
+ * be attached to its own authorization entry, or the network rejects the envelope for carrying a
+ * signature it was not asked for. */
+export async function submit(method, args, signers, contractId = CFG.escrow) {
+  const S = sdkSync();
+  const server = rpcServer();
+  const source = await server.getAccount(signers[0].publicKey());
+  const contract = new S.Contract(contractId);
+  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: CFG.passphrase })
+    .addOperation(contract.call(method, ...args)).setTimeout(180).build();
+  const prepared = await server.prepareTransaction(tx);
+  const op = prepared.operations[0];
+  if (op.auth) {
+    const latest = await server.getLatestLedger();
+    for (let i = 0; i < op.auth.length; i++) {
+      const who = entryAddress(op.auth[i]);
+      if (!who) continue;                                  // source-account credentials
+      const kp = signers.find((k) => k.publicKey() === who);
+      if (kp && who !== signers[0].publicKey()) {
+        op.auth[i] = await S.authorizeEntry(op.auth[i], kp, latest.sequence + CFG.signatureLedgers, CFG.passphrase);
+      }
+    }
+  }
+  prepared.sign(signers[0]);
+  return sendSigned(prepared);
+}
+
+export async function sendSigned(prepared) {
+  const S = sdkSync();
+  const server = rpcServer();
+  const sent = await server.sendTransaction(prepared);
+  if (sent.status === "ERROR") throw new Error(readableError(JSON.stringify(sent.errorResult || sent.status)));
+  let got = await server.getTransaction(sent.hash);
+  for (let i = 0; i < 40 && got.status === "NOT_FOUND"; i++) {
+    await sleep(1000);
+    got = await server.getTransaction(sent.hash);
+  }
+  if (got.status !== "SUCCESS") {
+    const err = new Error("the transaction landed on chain and failed: " + txLink(sent.hash));
+    err.hash = sent.hash;
+    throw err;
+  }
+  let returned = null;
+  try { if (got.returnValue) returned = S.scValToNative(got.returnValue); } catch (e) { returned = null; }
+  return { hash: sent.hash, returned };
+}
+
+/* ------------------------------------------------------------------ wallets */
+
+export const walletKey = (role) => "pf.peer.wallet." + role;
+
+export function loadWallet(role) {
+  try {
+    const raw = localStorage.getItem(walletKey(role));
+    if (!raw) return null;
+    const w = JSON.parse(raw);
+    return w && w.publicKey && w.secret ? w : null;
+  } catch (e) { return null; }
+}
+
+export function saveWallet(role, wallet) {
+  try { localStorage.setItem(walletKey(role), JSON.stringify(wallet)); } catch (e) { /* storage full: the page still works for this tab */ }
+}
+
+export async function createWallet(role) {
+  const S = sdkSync();
+  const kp = S.Keypair.random();
+  const wallet = { publicKey: kp.publicKey(), secret: kp.secret() };
+  saveWallet(role, wallet);
+  return wallet;
+}
+
+export async function balanceOf(publicKey) {
+  try {
+    const acct = await horizon().loadAccount(publicKey);
+    const native = acct.balances.find((b) => b.asset_type === "native");
+    const line = acct.balances.find((b) => b.asset_code === CFG.tokenCode && b.asset_issuer === CFG.tokenIssuer);
+    return { xlm: native ? Number(native.balance) : 0, pft: line ? Number(line.balance) : 0, trustline: !!line };
+  } catch (e) {
+    return { xlm: 0, pft: 0, trustline: false, missing: true };
+  }
+}
+
+/* Friendbot for the account, a trustline so it can hold PFT, and - only when asked - the demo
+ * faucet for a starting balance. The faucet sends 5 PFT once per address and rate-limits by IP, so
+ * a refusal is reported as a refusal and never retried in a loop. */
+export async function ensureFunded(keypair, { withPft = false, say = () => {} } = {}) {
+  const S = sdkSync();
+  const publicKey = keypair.publicKey();
+  let acct = null;
+  try { acct = await horizon().loadAccount(publicKey); } catch (e) { acct = null; }
+
+  if (!acct) {
+    say("asking the testnet friendbot for XLM...");
+    const res = await fetch(CFG.friendbot + "?addr=" + encodeURIComponent(publicKey));
+    say("friendbot answered " + res.status);
+    for (let i = 0; i < 20 && !acct; i++) {
+      await sleep(1500);
+      try { acct = await horizon().loadAccount(publicKey); } catch (e) { acct = null; }
+    }
+    if (!acct) throw new Error("the new account is not visible on Horizon yet; wait a few seconds and press the button again");
+  }
+
+  const hasLine = () => acct.balances.some((b) => b.asset_code === CFG.tokenCode && b.asset_issuer === CFG.tokenIssuer);
+  if (!hasLine()) {
+    const tx = new S.TransactionBuilder(acct, { fee: "100000", networkPassphrase: CFG.passphrase })
+      .addOperation(S.Operation.changeTrust({ asset: new S.Asset(CFG.tokenCode, CFG.tokenIssuer), limit: "1000000" }))
+      .setTimeout(60).build();
+    tx.sign(keypair);
+    const sent = await horizon().submitTransaction(tx);
+    say("trustline for " + CFG.tokenCode + " - tx " + sent.hash.slice(0, 10) + "...");
+    for (let i = 0; i < 20; i++) {
+      await sleep(1500);
+      acct = await horizon().loadAccount(publicKey);
+      if (hasLine()) break;
+    }
+  }
+
+  const line = acct.balances.find((b) => b.asset_code === CFG.tokenCode);
+  if (withPft && (!line || Number(line.balance) <= 0)) {
+    say("asking the demo faucet for " + CFG.tokenCode + "...");
+    const r = await fetch("/api/faucet", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address: publicKey }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      say("the faucet refused with " + r.status + " " + (body.error || "") + (body.detail ? " (" + body.detail + ")" : ""));
+    } else {
+      say("faucet sent " + body.sent + " " + CFG.tokenCode + " - tx " + String(body.hash || "").slice(0, 10) + "...");
+      await sleep(3000);
+    }
+  }
+  return balanceOf(publicKey);
+}
+
+/* ----------------------------------------------------------------- contract */
+
+export async function readPayment(id) {
+  const S = sdkSync();
+  const p = await readCall("payment_view", [u64(Number(id))]);
+  return {
+    id: String(p.id),
+    status: String(p.status || "").toUpperCase(),
+    sender: String(p.sender),
+    recipient: String(p.recipient),
+    amount: Number(p.amount),
+    net: Number(p.net_amount),
+    fee: Number(p.fee),
+    route: String(p.route || ""),
+    quoteHash: hex(p.quote_hash),
+    expiry: Number(p.expiry),
+    dest: String(p.dest),
+    legs: (p.legs || []).map((l) => ({ to: String(l.to), bps: Number(l.bps) })),
+  };
+}
+
+export async function paymentCount() {
+  return Number(await readCall("count", []));
+}
+
+export async function channelBps(route) {
+  return Number(await readCall("channel_bps", [sym(route)]));
+}
+
+export async function feeFor(net, route) {
+  return Number(await readCall("fee_for", [i128(net), sym(route)]));
+}
+
+export async function totalFor(net, route) {
+  return Number(await readCall("total_for", [i128(net), sym(route)]));
+}
+
+export async function contractNow() {
+  return Number(await readCall("now", []));
+}
+
+/* The newest payments that carry this quote hash. The quote hash is the request's own random id,
+ * so a match is proof that this payment is the one the two sides agreed on, without either side
+ * having to trust the other's message. */
+export async function findPaymentByQuote(quoteHex, { sender = null, lookback = 12 } = {}) {
+  const count = await paymentCount();
+  if (!count) return null;
+  const from = Math.max(1, count - lookback + 1);
+  for (let id = count; id >= from; id--) {
+    let p;
+    try { p = await readPayment(id); } catch (e) { continue; }
+    if (p.quoteHash !== quoteHex) continue;
+    if (sender && p.sender !== sender) continue;
+    return p;
+  }
+  return null;
+}
+
+/* --------------------------------------------------------------- encoding */
+
+const i128 = (n) => sdkSync().nativeToScVal(BigInt(n), { type: "i128" });
+const u64 = (n) => sdkSync().nativeToScVal(BigInt(n), { type: "u64" });
+const sym = (s) => sdkSync().nativeToScVal(String(s), { type: "symbol" });
+export const addr = (a) => sdkSync().nativeToScVal(String(a), { type: "address" });
+export const bytes32 = (bytes) => sdkSync().nativeToScVal(bytes, { type: "bytes" });
+
+export function legsScVal(legs) {
+  const S = sdkSync();
+  return S.xdr.ScVal.scvVec(legs.map(([to, bps]) => S.xdr.ScVal.scvMap([
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(Number(bps), { type: "u32" }) }),
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: S.nativeToScVal(String(to), { type: "address" }) }),
+  ])));
+}
+
+export function randomBytes(n = 32) {
+  const b = new Uint8Array(n);
+  (globalThis.crypto || {}).getRandomValues ? globalThis.crypto.getRandomValues(b) : b.fill(0);
+  return b;
+}
+
+/* The nine arguments of lock(), in the order the contract declares them. Both pages build them
+ * from the same function, and the recipient's page rebuilds them from the request, so the two
+ * sides cannot disagree about a single byte. */
+export function lockArgs({ sender, recipient, net, route, quoteHash, deadline, legs, dest }) {
+  return [
+    addr(sender),
+    addr(recipient),
+    addr(CFG.token),
+    i128(net),
+    sym(route),
+    bytes32(quoteHash),
+    u64(deadline),
+    legsScVal(legs || [[recipient, 10000]]),
+    addr(dest || recipient),
+  ];
+}
+
+/* ------------------------------------------------------------- auth entries */
+
+/* The SDK exposes a parsed authorization entry in two shapes depending on where it came from: the
+ * entry the network hands back in a simulation, and the entry that was decoded from XDR. These
+ * readers take either, and never guess. */
+function arm(obj, ...names) {
+  for (const n of names) {
+    if (obj && obj[n] !== undefined && obj[n] !== null) return obj[n];
+  }
+  return undefined;
+}
+
+export function entryAddress(entry) {
+  const S = sdkSync();
+  const creds = entry && entry.credentials;
+  if (!creds) return null;
+  const node = arm(creds, "address", "addressV2");
+  if (!node) return null;                                    // source-account credentials: no address
+  const a = node.address;
+  if (typeof a === "string") return a;
+  try { return S.Address.fromScAddress(a).toString(); } catch (e) { return null; }
+}
+
+export function entryExpiry(entry) {
+  const creds = entry && entry.credentials;
+  const node = arm(creds, "address", "addressV2");
+  if (!node) return null;
+  const v = arm(node, "signatureExpirationLedger", "signature_expiration_ledger");
+  return v === undefined ? null : Number(v);
+}
+
+export function entryNonce(entry) {
+  const node = arm(entry && entry.credentials, "address", "addressV2");
+  if (!node) return null;
+  const v = arm(node, "nonce");
+  return v === undefined || v === null ? null : BigInt(v);
+}
+
+/* A signature made somewhere else carries its own nonce, and the host only lets a transaction touch
+ * the nonce keys its footprint declares. The simulation that built this transaction declared the
+ * nonce it invented, not the one the other side signed, so the other side's key is added here, at
+ * the XDR level where the footprint is a plain list. Nothing else about the footprint changes: a
+ * signature entry touches no other storage of its own. */
+function coverNonce(prepared, address, nonce) {
+  const S = sdkSync();
+  if (nonce === null || nonce === undefined) return null;
+  const envelope = S.xdr.TransactionEnvelope.fromXDR(prepared.toXDR(), "base64");
+  const footprint = envelope.v1.tx.ext.sorobanData.resources.footprint;
+  const key = S.xdr.LedgerKey.contractData(new S.xdr.LedgerKeyContractData({
+    contract: new S.Address(String(address)).toScAddress(),
+    key: S.xdr.ScVal.scvLedgerKeyNonce(new S.xdr.ScNonceKey({ nonce })),
+    durability: S.xdr.ContractDataDurability.temporary,
+  }));
+  const enc = (k) => k.toXDR("base64");
+  const wanted = enc(key);
+  const list = footprint.readWrite;
+  if (!Array.isArray(list)) return null;
+  const has = () => list.some((k) => { try { return enc(k) === wanted; } catch (e) { return false; } });
+  if (!has()) list.push(key);
+  if (!has()) return null;
+  return S.TransactionBuilder.fromXDR(envelope.toXDR("base64"), CFG.passphrase);
+}
+
+export function entryInvocation(entry) {
+  const S = sdkSync();
+  const root = entry.rootInvocation || entry.root_invocation;
+  const fn = root.function;
+  const cf = arm(fn, "contractFn", "contract_fn") || fn.value;
+  if (!cf) throw new Error("this code does not carry a contract call");
+  const contractId = typeof cf.contractAddress === "string" ? cf.contractAddress
+    : S.Address.fromScAddress(arm(cf, "contractAddress", "contract_address")).toString();
+  const method = String(arm(cf, "functionName", "function_name") || "");
+  return { contractId, method, args: cf.args || [] };
+}
+
+/* What the entry actually authorises, read out of the entry itself rather than out of a message
+ * that claims to describe it. */
+export function describeLock(entry) {
+  const S = sdkSync();
+  const inv = entryInvocation(entry);
+  const nat = inv.args.map((a) => S.scValToNative(a));
+  const legList = (nat[7] || []).map((l) => ({ to: String(l.to), bps: Number(l.bps) }));
+  return {
+    contractId: inv.contractId,
+    method: inv.method,
+    args: inv.args,
+    sender: String(nat[0]),
+    recipient: String(nat[1]),
+    token: String(nat[2]),
+    net: Number(nat[3]),
+    route: String(nat[4]),
+    quoteHash: hex(nat[5]),
+    deadline: Number(nat[6]),
+    legs: legList,
+    dest: String(nat[8]),
+    signer: entryAddress(entry),
+    expiresAtLedger: entryExpiry(entry),
+  };
+}
+
+export function entryToCode(entry) {
+  const b64 = entry.toXDR("base64");
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function codeToEntry(code) {
+  const S = sdkSync();
+  const clean = String(code || "").trim().replace(/\s+/g, "");
+  const b64 = clean.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+  return S.xdr.SorobanAuthorizationEntry.fromXDR(padded, "base64");
+}
+
+/* A signature from one side over the lock, with no simulation and no other party's help: the
+ * invocation is built here from the same nine arguments, and the signature is valid for a window
+ * of ledgers that the other side can check. */
+export async function signLockEntry({ keypair, args, validForLedgers = CFG.signatureLedgers }) {
+  const S = sdkSync();
+  const head = await latestLedger();
+  const invocation = new S.xdr.SorobanAuthorizedInvocation({
+    function: S.xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+      new S.xdr.InvokeContractArgs({
+        contractAddress: new S.Address(CFG.escrow).toScAddress(),
+        functionName: "lock",
+        args,
+      })
+    ),
+    subInvocations: [],
+  });
+  const nonce = new DataView(randomBytes(8).buffer).getBigUint64(0) & 0x7fffffffffffffffn;
+  const credentials = S.xdr.SorobanCredentials.sorobanCredentialsAddress(new S.xdr.SorobanAddressCredentials({
+    address: new S.Address(keypair.publicKey()).toScAddress(),
+    nonce,
+    signatureExpirationLedger: head.sequence + validForLedgers,
+    signature: S.xdr.ScVal.scvVec([]),
+  }));
+  const entry = new S.xdr.SorobanAuthorizationEntry({ credentials, rootInvocation: invocation });
+  const signed = await S.authorizeEntry(entry, keypair, head.sequence + validForLedgers, CFG.passphrase);
+  return { entry: signed, expiresAtLedger: head.sequence + validForLedgers, signedAtLedger: head.sequence };
+}
+
+/* The lock itself, sent by the sender: the recipient's signed entry arrives from the other
+ * browser, the sender signs its own, and only then does any money move. */
+export async function submitLock({ args, recipientEntry, senderKeypair }) {
+  const S = sdkSync();
+  const server = rpcServer();
+  const contract = new S.Contract(CFG.escrow);
+  const source = await server.getAccount(senderKeypair.publicKey());
+  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: CFG.passphrase })
+    .addOperation(contract.call("lock", ...args)).setTimeout(180).build();
+  const prepared = await server.prepareTransaction(tx);
+  const op = prepared.operations[0];
+  const head = await server.getLatestLedger();
+  const senderAddress = senderKeypair.publicKey();
+  const recipientAddress = entryAddress(recipientEntry);
+  if (!recipientAddress) throw new Error("that code carries no address signature");
+  if (entryExpiry(recipientEntry) !== null && entryExpiry(recipientEntry) <= head.sequence) {
+    throw new Error("the recipient's signature has expired; ask for a fresh answer from their page");
+  }
+  let placed = false;
+  for (let i = 0; i < (op.auth || []).length; i++) {
+    const who = entryAddress(op.auth[i]);
+    if (who === recipientAddress) { op.auth[i] = recipientEntry; placed = true; }
+    else if (who === senderAddress) {
+      op.auth[i] = await S.authorizeEntry(op.auth[i], senderKeypair, head.sequence + CFG.signatureLedgers, CFG.passphrase);
+    }
+  }
+  if (!placed) throw new Error("this lock does not ask for the recipient's signature, so that code cannot be used here");
+  const covered = coverNonce(prepared, recipientAddress, entryNonce(recipientEntry));
+  if (!covered) throw new Error("this transaction could not declare the recipient's signature nonce, so the network would refuse it");
+  covered.sign(senderKeypair);
+  return sendSigned(covered);
+}
+
+export async function claimPayment({ id, keypair }) {
+  const p = await readPayment(id);
+  const args = [
+    u64(Number(p.id)),
+    addr(p.dest),
+    bytes32(bytesFromHex(p.quoteHash)),
+    i128(p.net),
+    i128(p.fee),
+    u64(p.expiry),
+    legsScVal(p.legs.map((l) => [l.to, l.bps])),
+  ];
+  return submit("claim_to", args, [keypair]);
+}
+
+export async function reclaimPayment({ id, keypair }) {
+  return submit("reclaim", [u64(Number(id))], [keypair]);
+}
+
+/* -------------------------------------------------------------- the request */
+
+/* A payment request is the sender's half of the agreement, made before the recipient chooses
+ * anything: who is paying, how much, which quote hash, and by when. It carries no secret. */
+export function encodeRequest(req) {
+  const json = JSON.stringify(req);
+  const b64 = btoa(unescape(encodeURIComponent(json)));
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function decodeRequest(code) {
+  const clean = String(code || "").trim().replace(/\s+/g, "");
+  const b64 = clean.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+  const json = decodeURIComponent(escape(atob(padded)));
+  const req = JSON.parse(json);
+  if (!req || !req.sender || !req.net) throw new Error("that is not a payment request from this demo");
+  return req;
+}
+
+export function splitLegs(dest, split) {
+  if (split === "60") return [[dest, 6000], [dest, 4000]];
+  if (split === "50") return [[dest, 5000], [dest, 5000]];
+  return [[dest, 10000]];
+}
+
+/* Reads a code, or a link that carries one, out of whatever was pasted. */
+export function codeFromPasted(text, param) {
+  const raw = String(text || "").trim();
+  if (!raw) return "";
+  const hashAt = raw.indexOf("#");
+  if (hashAt >= 0) {
+    const frag = raw.slice(hashAt + 1);
+    const params = new URLSearchParams(frag);
+    const value = params.get(param);
+    if (value) return value;
+    if (!frag.includes("=")) return frag;
+  }
+  return raw;
+}
