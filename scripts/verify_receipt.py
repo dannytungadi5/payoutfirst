@@ -61,13 +61,58 @@ def http_json(url):
         return json.load(fh)
 
 
-def http_post_json(url, payload):
+# A read from the public network is not always an answer. A 5xx, a dropped connection or a
+# timeout is the network, not the receipt, so these reads retry a few times with a short
+# backoff. When the retries run out the error names the upstream that never answered, so a red
+# run says "soroban-testnet answered 520" instead of looking like a wrong receipt.
+RETRY_ATTEMPTS = 4
+RETRY_BACKOFF = (1, 2, 4)
+
+
+class UpstreamError(RuntimeError):
+    """A public network read failed after every retry."""
+
+
+def _is_transient(exc):
+    import urllib.error
+    if isinstance(exc, urllib.error.HTTPError):
+        return 500 <= int(exc.code) < 600 or exc.code in (408, 429)
+    return isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, OSError))
+
+
+def with_retry(call, label, *args, **kwargs):
+    import time
+    last = None
+    for attempt in range(RETRY_ATTEMPTS):
+        try:
+            return call(*args, **kwargs)
+        except Exception as exc:  # noqa: BLE001 - the class decides whether it is worth retrying
+            if not _is_transient(exc):
+                raise
+            last = exc
+            if attempt + 1 < RETRY_ATTEMPTS:
+                time.sleep(RETRY_BACKOFF[min(attempt, len(RETRY_BACKOFF) - 1)])
+    raise UpstreamError("%s did not answer after %d attempts: %s" % (label, RETRY_ATTEMPTS, short(last)))
+
+
+def _fetch_json(url, payload=None):
     import urllib.request
-    body = json.dumps(payload).encode()
-    req = urllib.request.Request(url, data=body, headers={
-        "User-Agent": "Mozilla/5.0", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as fh:
-        return json.load(fh)
+
+    def once():
+        if payload is None:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        else:
+            body = json.dumps(payload).encode()
+            req = urllib.request.Request(url, data=body, headers={
+                "User-Agent": "Mozilla/5.0", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as fh:
+            return json.load(fh)
+
+    return with_retry(once, url)
+
+
+def http_post_json(url, payload):
+    return _fetch_json(url, payload)
 
 
 def short(exc):
@@ -107,10 +152,10 @@ def sim_read(contract, function_name, args):
             function_name=X.SCSymbol(function_name.encode()),
             args=list(args),
         )))
-    account = server.load_account(SIM_SOURCE)
+    account = with_retry(server.load_account, "soroban-testnet (load account)", SIM_SOURCE)
     tx = (TransactionBuilder(account, base_fee=1000, network_passphrase=NPASS)
           .append_operation(op).set_timeout(60).build())
-    sim = server.simulate_transaction(tx)
+    sim = with_retry(server.simulate_transaction, "soroban-testnet (simulate transaction)", tx)
     if getattr(sim, "error", None):
         raise RuntimeError(short(sim.error))
     return sc.to_native(X.SCVal.from_xdr(sim.results[0].xdr))
