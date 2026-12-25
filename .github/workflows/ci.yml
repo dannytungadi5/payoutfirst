@@ -1,0 +1,160 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    name: Contract tests (${{ matrix.crate }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [escrow, account]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: cargo test in contracts/${{ matrix.crate }}
+        working-directory: contracts/${{ matrix.crate }}
+        run: cargo test --all-targets
+
+  verifier:
+    name: Receipt verifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      # The verifier reads the escrow record and the settlement transaction from the testnet
+      # itself, so this job needs network access and fails if the network cannot answer.
+      - name: The canonical receipt must verify as VALID
+        run: |
+          set -uo pipefail
+          receipt=evidence/receipt-8-v2.json
+          for attempt in 1 2 3; do
+            if out="$(python scripts/verify_receipt.py "$receipt" 2>&1)"; then
+              code=0
+            else
+              code=$?
+            fi
+            echo "attempt $attempt: exit $code"
+            echo "$out"
+            case "$out" in
+              VALID:*)
+                exit 0
+                ;;
+            esac
+            case "$out" in
+              INVALID:*)
+                echo "::error::$receipt did not verify as VALID"
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "::error::$receipt produced no verdict after 3 attempts"
+          exit 1
+
+      # Every other receipt in evidence/ must get a definite verdict rather than a traceback,
+      # and the two forgeries must stay refused. The older v1 receipts are expected to be
+      # refused by the v2 verifier, so their verdict is not pinned to VALID or INVALID.
+      - name: Other receipts get a verdict, and the forgeries are refused
+        run: |
+          set -uo pipefail
+          status=0
+          for f in evidence/receipt-8.json evidence/receipt-9.json \
+                   evidence/receipt-9-tampered.json evidence/receipt-9-forged-anytx.json; do
+            if out="$(python scripts/verify_receipt.py "$f" 2>&1)"; then
+              code=0
+            else
+              code=$?
+            fi
+            echo "$f -> exit $code"
+            echo "$out"
+            if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
+              echo "::error::$f exited $code instead of printing a verdict"
+              status=1
+              continue
+            fi
+            case "$out" in
+              VALID:*|INVALID:*) ;;
+              *)
+                echo "::error::$f produced no verdict"
+                status=1
+                continue
+                ;;
+            esac
+            case "$f" in
+              *tampered*|*forged*)
+                case "$out" in
+                  INVALID:*) ;;
+                  *)
+                    echo "::error::$f is a forgery and must be refused"
+                    status=1
+                    ;;
+                esac
+                ;;
+            esac
+          done
+          exit $status
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ruff
+        run: python -m pip install ruff==0.17.8
+
+      - name: Ruff, errors only
+        run: ruff check --select E9,F63,F7,F82 scripts functions
+
+      - name: Byte-compile every Python file
+        run: python -m compileall -q scripts functions
+
+      - name: Evidence files must be valid JSON
+        run: |
+          python - <<'PY'
+          import glob, json, sys
+          bad = 0
+          for path in sorted(glob.glob("evidence/*.json")):
+              try:
+                  json.load(open(path))
+              except Exception as exc:
+                  print("::error file=%s::%s" % (path, exc))
+                  bad += 1
+          print("%d evidence file(s) parsed, %d broken" % (len(glob.glob("evidence/*.json")), bad))
+          sys.exit(1 if bad else 0)
+          PY
