@@ -27,6 +27,24 @@
     if (ar.left < br.left || ar.right > br.right) bar.scrollLeft += (ar.left - br.left) - 12;
   }
 
+  /* the header and the tab bar are sticky, so a panel that starts at the
+     viewport top has its heading hidden behind them. Put the panel top just
+     below the pair, and only when the bar is already stuck. */
+  function alignToPanel(id) {
+    var head = document.querySelector(".topbar");
+    var bar = document.querySelector(".tabbar-wrap");
+    var panel = document.getElementById(id);
+    if (!head || !bar || !panel) return;
+    if (bar.getBoundingClientRect().top > head.offsetHeight + 1) return;
+    var stick = head.offsetHeight + bar.offsetHeight;
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var top = panel.getBoundingClientRect().top + window.scrollY - stick - 6;
+    var target = Math.max(0, Math.min(Math.round(top), max));
+    if (Math.abs(window.scrollY - target) > 2) {
+      window.scrollTo({ top: target, behavior: reduce ? "auto" : "smooth" });
+    }
+  }
+
   function activate(id, moveFocus, updateHash) {
     if (IDS.indexOf(id) < 0) return false;
     tabs.forEach(function (t) {
@@ -71,9 +89,7 @@
       t.addEventListener("click", function (e) {
         e.preventDefault();
         activate(t.getAttribute("aria-controls"), false);
-        if (wrap && window.scrollY > wrap.offsetTop - 80) {
-          window.scrollTo({ top: Math.max(0, wrap.offsetTop - 72), behavior: reduce ? "auto" : "smooth" });
-        }
+        alignToPanel(t.getAttribute("aria-controls"));
       });
       t.addEventListener("keydown", function (e) {
         var k = e.key, next = null;
@@ -92,7 +108,7 @@
     activate(IDS.indexOf(initial) >= 0 ? initial : IDS[0], false, false);
     window.addEventListener("hashchange", function () {
       var id = (location.hash || "").replace("#", "");
-      if (IDS.indexOf(id) >= 0) activate(id, false, false);
+      if (IDS.indexOf(id) >= 0) { activate(id, false, false); alignToPanel(id); }
     });
   }
 
@@ -220,3 +236,43 @@
     if (stage.getBoundingClientRect().top < window.innerHeight) start();
   });
 })();
+
+  /* --------------------------------------------------- the live flow slots
+     Nothing here touches the chain yet. When the flow module lands, its
+     callbacks call payoutFlow.update({...}) and the page keeps its shape:
+     only the source of these five values changes. */
+  var flowBox = document.getElementById("liveFlow");
+  var flowEls = {
+    wallet: document.getElementById("lfWallet"),
+    route: document.getElementById("lfRoute"),
+    hash: document.getElementById("lfHash"),
+    status: document.getElementById("lfStatus"),
+    explorer: document.getElementById("lfExplorer")
+  };
+
+  function shortHash(h) { return h ? h.slice(0, 10) + "\u2026" + h.slice(-6) : "\u2014"; }
+
+  function updateFlow(next) {
+    next = next || {};
+    if (next.state && flowBox) flowBox.dataset.state = next.state;
+    if (next.note && flowBox) {
+      var note = flowBox.querySelector(".sub-k");
+      if (note) note.textContent = next.note;
+    }
+    if (next.wallet && flowEls.wallet) flowEls.wallet.textContent = next.wallet;
+    if (next.route && flowEls.route) flowEls.route.textContent = next.route;
+    if (next.status && flowEls.status) flowEls.status.textContent = next.status;
+    if (next.hash) {
+      if (flowEls.hash) flowEls.hash.textContent = shortHash(next.hash);
+      if (flowEls.explorer) {
+        flowEls.explorer.textContent = shortHash(next.hash);
+        if (next.explorer) {
+          flowEls.explorer.href = next.explorer;
+          flowEls.explorer.target = "_blank";
+          flowEls.explorer.rel = "noopener noreferrer";
+        }
+      }
+    }
+  }
+
+  window.payoutFlow = { update: updateFlow };

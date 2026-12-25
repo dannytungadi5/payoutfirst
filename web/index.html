@@ -158,7 +158,7 @@
       <p class="how-cap" id="howCap">Sender locks a quote for 200.00 USDC</p>
     </div>
     <ol class="how-steps" id="howSteps">
-      <li data-phase="1"><span class="hs-i">01</span><h3>Sender locks</h3><p>The quote is agreed and hashed. 200.00 USDC sits in a claimable balance on Stellar testnet, bound to the quote the recipient already saw.</p></li>
+      <li data-phase="1"><span class="hs-i">01</span><h3>Sender locks</h3><p>The quote is agreed and hashed. 200.00 USDC is locked in an escrow contract on Stellar testnet, bound to the quote the recipient already saw.</p></li>
       <li data-phase="2"><span class="hs-i">02</span><h3>Recipient chooses</h3><p>Four routes, each with its own cost. The 1% fee sits on top of the amount and the sender pays it, so none of it comes out of the net. Cash pickup is dashed because its cost goes past the sender's cap, and the page says why instead of hiding it.</p></li>
       <li data-phase="3"><span class="hs-i">03</span><h3>Money lands</h3><p>The chosen route pays out the net amount. The lock memo and the recomputed quote hash still match, on the screen and in the explorer.</p></li>
     </ol>
@@ -172,7 +172,7 @@
     <article class="feat"><span class="feat-n">02</span><h3>Recipient picks the route</h3><p>Bank transfer, e-wallet, cash pickup, or keep it as USDC. Four routes, chosen on the receiving side.</p></article>
     <article class="feat"><span class="feat-n">03</span><h3>The sender pays the fee, on top</h3><p>1% of the amount, paid by the sender and added on top, never taken out of what the recipient receives. The sender also sets a cap, and a route whose cost goes past it cannot be locked.</p></article>
     <article class="feat"><span class="feat-n">04</span><h3>Net floor from the recipient</h3><p>The recipient sets the least they will accept. If the rate drops under it, the app shows the gap and refuses to lock.</p></article>
-    <article class="feat"><span class="feat-n">05</span><h3>Escrow with a deadline</h3><p>The money sits in a claimable balance with an expiry. Before it, only the recipient can claim. After it, only the sender can take it back.</p></article>
+    <article class="feat"><span class="feat-n">05</span><h3>Escrow with a deadline</h3><p>The money is locked in an escrow contract with a deadline. Before it, only the recipient can claim. After it, only the sender can take it back.</p></article>
     <article class="feat"><span class="feat-n">06</span><h3>Two endings, both provable</h3><p>Claimed and reclaimed are both recorded on the ledger, and both can be checked in an explorer.</p></article>
   </div>
     </div>
@@ -183,7 +183,7 @@
       <ol class="ts-list">
         <li><span>01</span><b>Press Try it now. A session wallet is created in your browser, no extension and no faucet to run by hand.</b></li>
         <li><span>02</span><b>Pick a channel and the amount you want to receive. The net updates before anything is signed.</b></li>
-        <li><span>03</span><b>Lock the quote. The money sits in a claimable balance and the quote hash goes into the transaction memo.</b></li>
+        <li><span>03</span><b>Lock the quote. The money is locked in the escrow contract and the quote hash goes into the transaction memo.</b></li>
         <li><span>04</span><b>Open the recipient link in another tab and claim. Wait past the deadline instead and the sender can reclaim.</b></li>
       </ol>
       <p class="ts-cta"><a class="btn-solid" href="https://landing.payoutfirst.pages.dev/#demo" data-try>Try it now</a></p>
@@ -284,7 +284,7 @@
                   <span class="leg-note" id="legBNote">40%</span>
                 </div>
               </div>
-              <p class="fine">Two claimable balances, created in one transaction.</p>
+              <p class="fine">Two escrow legs, locked in one transaction.</p>
             </div>
           </div>
 

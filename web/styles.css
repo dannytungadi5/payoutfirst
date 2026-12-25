@@ -830,7 +830,11 @@ input[type="range"]::-moz-range-thumb {
 }
 .navlinks a:hover { color: var(--paper); border-bottom-color: var(--acid); }
 
-main > section[id] { scroll-margin-top: 88px; }
+/* the sticky stack is the header plus the tab bar; every anchor jump and
+   tab switch has to clear both, or the heading lands under the bar */
+main > section[id], main > div.panel[id] { scroll-margin-top: 136px; }
+@media (max-width: 900px) { main > section[id], main > div.panel[id] { scroll-margin-top: 116px; } }
+#reconcile { scroll-margin-top: 136px; }
 
 .land-hero {
   display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 44px; align-items: start;
