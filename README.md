@@ -1,15 +1,25 @@
 # PayoutFirst
 
-PayoutFirst is an escrow payout rail on Stellar. The recipient picks the payout channel and sees the net amount before the sender locks anything. The sender locks funds against that quote. The recipient settles it before the deadline, and the sender can take the funds back afterwards if it was never settled. Every step is a public testnet transaction.
+PayoutFirst is an escrow payout rail on Stellar testnet: the recipient, not the sender, picks the payout channel and signs the net, the channel fee and the sender's total before any money moves, and the sender's lock is refused if the contract's terms no longer match that signature.
 
-**Testnet only.** The amounts below are test tokens issued on testnet. Nothing here is real money, and there is no anchor integration.
+**Canonical URL: https://main.payoutfirst-staging.pages.dev/** · testnet only, no real money, no anchor integration.
 
-- [Live testnet demo](https://main.payoutfirst-staging.pages.dev/)
-- [Landing page](https://landing.payoutfirst.pages.dev/)
-- [Source repository](https://github.com/dannytungadi5/payoutfirst)
-- [MIT License](LICENSE)
+- [The judge path](https://main.payoutfirst-staging.pages.dev/judge) — seven steps, two browsers, two wallets, one payment, ending in a receipt checked against the chain
+- [A receipt that verifies](https://main.payoutfirst-staging.pages.dev/receipt#r=%7B%22kind%22%3A%22payoutfirst.receipt.chain.v1%22%2C%22network%22%3A%22testnet%22%2C%22escrow%22%3A%22CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3%22%2C%22payment_id%22%3A60%2C%22quote_hash%22%3A%2255fa69c585f2fda20e28c62a1fdfed423430c879428ff61f576c77720bec4732%22%2C%22sender%22%3A%22GBIJPPZWBPVIHQZUXE2KL6KLRJZMJWXS6NR5V6IJ7KMDFR52TOKAE6NE%22%2C%22recipient%22%3A%22GAWA62TVAXWF7ZJHHRBEM2U6DEFXCL3P3DHJZRPIBLR4TFUDDVGB7WEN%22%2C%22account%22%3A%22GAWA62TVAXWF7ZJHHRBEM2U6DEFXCL3P3DHJZRPIBLR4TFUDDVGB7WEN%22%2C%22net%22%3A%22500000%22%2C%22fee%22%3A%226250%22%2C%22deadline%22%3A%221798212969%22%2C%22payout_address%22%3A%22GAWA62TVAXWF7ZJHHRBEM2U6DEFXCL3P3DHJZRPIBLR4TFUDDVGB7WEN%22%2C%22legs%22%3A%5B%7B%22to%22%3A%22GAWA62TVAXWF7ZJHHRBEM2U6DEFXCL3P3DHJZRPIBLR4TFUDDVGB7WEN%22%2C%22bps%22%3A10000%7D%5D%2C%22channel%22%3A%22bank%22%2C%22asset%22%3A%22PFT%3AGD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ%22%2C%22token%22%3A%22CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN%22%2C%22settlement_kind%22%3A%22reclaim%22%2C%22settlement_tx%22%3A%22239995ba596dd02e5a275b10de7f1a476479bf6785fb0b87ae76b902a7e25522%22%2C%22settlement_ledger%22%3A6437870%2C%22claim_closed_at%22%3A%222026-12-25T15%3A36%3A49Z%22%2C%22lock_tx%22%3A%2276ffbf19fdf4b152b36c1970208de2c9399ab281c2047034d7feb270b04af236%22%2C%22lock_ledger%22%3A6437846%7D) · [a receipt that does not](https://main.payoutfirst-staging.pages.dev/receipt#r=%7B%22kind%22%3A%22payoutfirst.receipt.chain.v1%22%2C%22network%22%3A%22testnet%22%2C%22escrow%22%3A%22CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3%22%2C%22payment_id%22%3A60%2C%22quote_hash%22%3A%2255fa69c585f2fda20e28c62a1fdfed423430c879428ff61f576c77720bec4732%22%2C%22sender%22%3A%22GBIJPPZWBPVIHQZUXE2KL6KLRJZMJWXS6NR5V6IJ7KMDFR52TOKAE6NE%22%2C%22recipient%22%3A%22GAWA62TVAXWF7ZJHHRBEM2U6DEFXCL3P3DHJZRPIBLR4TFUDDVGB7WEN%22%2C%22account%22%3A%22GAWA62TVAXWF7ZJHHRBEM2U6DEFXCL3P3DHJZRPIBLR4TFUDDVGB7WEN%22%2C%22net%22%3A%22500001%22%2C%22fee%22%3A%226250%22%2C%22deadline%22%3A%221798212969%22%2C%22payout_address%22%3A%22GAWA62TVAXWF7ZJHHRBEM2U6DEFXCL3P3DHJZRPIBLR4TFUDDVGB7WEN%22%2C%22legs%22%3A%5B%7B%22to%22%3A%22GAWA62TVAXWF7ZJHHRBEM2U6DEFXCL3P3DHJZRPIBLR4TFUDDVGB7WEN%22%2C%22bps%22%3A10000%7D%5D%2C%22channel%22%3A%22bank%22%2C%22asset%22%3A%22PFT%3AGD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ%22%2C%22token%22%3A%22CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN%22%2C%22settlement_kind%22%3A%22reclaim%22%2C%22settlement_tx%22%3A%22239995ba596dd02e5a275b10de7f1a476479bf6785fb0b87ae76b902a7e25522%22%2C%22settlement_ledger%22%3A6437870%2C%22claim_closed_at%22%3A%222026-12-25T15%3A36%3A49Z%22%2C%22lock_tx%22%3A%2276ffbf19fdf4b152b36c1970208de2c9399ab281c2047034d7feb270b04af236%22%2C%22lock_ledger%22%3A6437846%7D) · [reconciliation](https://main.payoutfirst-staging.pages.dev/reconcile) · [track a payment](https://main.payoutfirst-staging.pages.dev/track.html)
+- [Pilot design, pricing and proof panel](https://main.payoutfirst-staging.pages.dev/pilot) · [the policy account as a reusable primitive](docs/policy-account.md) · [source](https://github.com/dannytungadi5/payoutfirst) · [MIT](LICENSE)
 
-The live demo above serves the settlement v2 build in this repository's `staging/` folder, the same build the transactions in this file were made with. The transactions are the source of truth for what the contract does.
+Both receipt links carry the receipt inside the link and re-check it against the contract and two testnet transactions in your browser: the first returns CHAIN-VERIFIED, the second returns INVALID because one number was changed after the fact.
+
+| Criterion | Where the proof is |
+| --- | --- |
+| It runs end to end, two parties, two wallets | [judge path](https://main.payoutfirst-staging.pages.dev/judge), [run log](evidence/judge-run.json) |
+| The recipient's terms are the ones locked | fee binding in `staging/send.html` (`termsAgainstLock`, `verifyTerms`), tested in the run log |
+| A settlement cannot be redirected | `claim_to` in `contracts/escrow/src/lib.rs`, receipts checked by `scripts/verify_receipt.py` |
+| The receipt is checkable without us | [receipt page](https://main.payoutfirst-staging.pages.dev/receipt), verdicts CHAIN-VERIFIED / INVALID / COULD NOT FINISH |
+| Pricing comes from the contract | [pilot page](https://main.payoutfirst-staging.pages.dev/pilot), `fee_for` and `channel_bps` |
+| The account policy is reusable | [docs/policy-account.md](docs/policy-account.md), `scripts/policy_read.py` |
+
+`staging/` is the app: the live deployment serves exactly that folder. `web/` is the older build, kept for reference only and not part of what is submitted or deployed.
 
 ## What the contract enforces
 
@@ -140,7 +150,7 @@ Prerequisites, in the versions this was run with:
 Clone the branch that carries the contracts, not the default branch:
 
 ```
-git clone --branch feat/settlement-v2 https://github.com/dannytungadi5/payoutfirst
+git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
 ```
 
@@ -183,10 +193,31 @@ The testnet regression scripts (`scripts/escrow_cases.py`, `escrow_demo_round.py
 
 ## Security: what is covered, what is open, what is not claimed
 
-**Covered by design.** Funds only move through the escrow contract, and every settlement is bound to the quote that was locked: `claim_to` refuses a destination, net, fee, expiry or leg set that differs from the record, so a settlement cannot be redirected after the fact. The recipient account is a contract account whose `__check_auth` verifies a WebAuthn P-256 assertion and then applies its payout policy to the same call, so the allowlist and the period limit are enforced by the account, not by the page. Receipts are checked against the chain, never against themselves: the signer is read from the account contract, the payment from `payment_view`, and the settlement transaction from the ledger, and a receipt that cannot be proven reads INVALID.
+Every function named below exists in `contracts/escrow/src/lib.rs` in this commit; the check is `grep "pub fn <name>" contracts/escrow/src/lib.rs`.
 
-**Open, and stated rather than hidden.** The paid-quote endpoint keeps used transactions in Workers KV, which has no compare-and-set, so two requests carrying the same payment at the same instant can both pass the replay check; sequential reuse is refused. The demo's session wallet holds its secret in the browser's localStorage, which is what makes it a demo wallet and not a custody product. The reconciliation page reads a public RPC endpoint and says on the page when it could not finish a ledger.
+**Covered by design.**
 
-The paid-quote endpoint is not enabled in this deployment: the page that described it is not served, and the key that signs a quote is not set, so nothing here offers it.
+- **Destination, quote, net, fee, expiry and legs are pinned.** `claim_to` compares all of them against the record `lock` wrote and refuses any difference, so a settlement cannot be redirected after the fact.
+- **The split is pinned.** The legs written at `lock` are the legs paid, each at its basis-point share, with the last leg taking the remainder so the payout is exact to the stroop.
+- **Double settlement is refused.** The payment is marked settled before the first transfer, so a second call in the same ledger cannot pass the guard.
+- **Both parties sign the lock.** `lock` requires the sender and the recipient, so a payment cannot be created to a destination the recipient never agreed to.
+- **The fee is pinned at lock and cannot be moved quietly.** `fee_for` and `total_for` derive the fee from `channel_bps`; `set_channel_bps` requires the treasury's authorisation and refuses anything above 250 bps, and a change cannot alter a payment that is already locked. In the app, the recipient signs the fee and the sender's total, and the lock is refused if the contract's numbers no longer match that signature.
+- **The account enforces its own policy.** The recipient account's `__check_auth` verifies a WebAuthn P-256 assertion and then applies the allowlist and the per-period limit to the same call; it allows only `lock` and `claim_to` on the escrow, and refuses a `lock` in which the account would be the sender, so the limit cannot be bypassed.
+- **No admin and no pause in the escrow.** There is no owner, no upgrade entry and no pause switch in `contracts/escrow`; the only privileged function is `set_channel_bps`, and it is bounded and treasury-authorised.
+- **The faucet is rate-limited.** It pays once per address and applies an IP limit.
 
-**Not claimed.** There has been no external security audit and no fuzzing of these contracts. The testing in this repository is unit tests plus recorded testnet transactions. Nothing here is a promise of safety for real funds, and no real funds are involved: the asset is a self-issued test token on testnet.
+**Open, and stated rather than hidden.**
+
+- **No external audit and no fuzzing.** The testing in this repository is unit tests plus recorded testnet transactions. This is the largest gap between this build and a live rail.
+- **The paid-quote endpoint is not enabled in this deployment.** The page is not served and the signing key is not set, so nothing here offers it; the code that keeps used transactions in Workers KV has no compare-and-set, so two simultaneous requests carrying the same payment could both pass a replay check.
+- **The demo wallet is a demo wallet.** The session wallet keeps its secret in the browser's localStorage. It is not a custody product and does not claim to be.
+- **Reconciliation reads a public RPC endpoint** and says on the page when it could not finish a ledger.
+
+**Not claimed.** No real funds, no anchor integration, no partner, no users, no volume. The asset is a self-issued test token on testnet, and the payout channels are fee schedules in the contract rather than integrations with a bank or an e-wallet.
+
+## Glossary
+
+- **muxed id** — an optional 64-bit sub-address carried alongside a Stellar account address, so one account can stand for many recipients. A receipt names it as `payout_id`; the escrow refuses a claim whose muxed id differs from the one locked.
+- **legs** — the payout split. Each leg is an address and a share in basis points, and the legs must add up to exactly 10000.
+- **bps** — basis points, one hundredth of a percent. A channel rate of 125 bps is 1.25%, and every fee in this build is set that way.
+- **payment_view** — the escrow's read-only view of a payment: status, quote hash, net, fee, expiry, destination, payout id and legs. It is the only status the contract guarantees, because `status` does not report EXPIRED.
