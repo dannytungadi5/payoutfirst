@@ -7,10 +7,10 @@
  */
 
 const HORIZON = "https://horizon-testnet.stellar.org";
-const CONTRACT_ASSET = "USDC:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC";
+const CONTRACT_ASSET = "PFT:GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ";
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
-const FAUCET_PUBLIC = "GDTSYRDQGEDNXC2VGWDIFALZVLTREQNUFI6Z62DDLNNTWR46443MOZZ7";
-const AMOUNT = "5.0000000";
+const FAUCET_PUBLIC = "GDKOACSXAVHY43OLMUPU4MGQD3K5N3A7BPIGCD2Q4R77B2M7LXLGFRBW";
+const AMOUNT = "5.0000000";  // PFT, per address, once
 const PER_IP_PER_HOUR = 5;
 const ADDRESS_TTL = 60 * 60 * 24 * 365;
 const IP_TTL = 60 * 60;
@@ -172,8 +172,8 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "asset mismatch",
       detail: `ASSET is ${configured} but the escrow contract uses ${CONTRACT_ASSET}; refusing to send a different asset` }, 503);
   }
-  if (!env.FAUCET_SECRET) {
-    return json({ error: "faucet not configured", detail: "the operator has not set FAUCET_SECRET yet" }, 503);
+  if (!env.PFT_FAUCET_SECRET) {
+    return json({ error: "faucet not configured", detail: "the operator has not set PFT_FAUCET_SECRET yet" }, 503);
   }
   if (!env.USED) {
     return json({ error: "faucet not configured", detail: "the USED KV binding is missing, so limits cannot be enforced" }, 503);
@@ -214,7 +214,7 @@ export async function onRequestPost({ request, env }) {
   await env.USED.put(ipKey, String(used + 1), { expirationTtl: IP_TTL });
 
   try {
-    const sent = await sendPayment({ secret: env.FAUCET_SECRET, publicKey: FAUCET_PUBLIC, destination: address, code, issuer, amount: AMOUNT });
+    const sent = await sendPayment({ secret: env.PFT_FAUCET_SECRET, publicKey: FAUCET_PUBLIC, destination: address, code, issuer, amount: AMOUNT });
     return json({ sent: AMOUNT, asset: configured, to: address, hash: sent.hash, ledger: sent.ledger,
       explorer: `https://stellar.expert/explorer/testnet/tx/${sent.hash}` }, 200);
   } catch (e) {
