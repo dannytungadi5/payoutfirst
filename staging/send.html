@@ -135,6 +135,7 @@ import * as PF from "./pf-peer.js";
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
 const LS_REQUEST = "pf.peer.request";
+const LS_PAYMENT = "pf.peer.payment";
 
 const state = {
   wallet: null,
@@ -167,12 +168,20 @@ async function showWallet() {
   if (!state.wallet) { $("addr").textContent = "no wallet yet"; $("wallet-kv").hidden = true; return; }
   $("addr").textContent = state.wallet.publicKey;
   $("wallet-kv").hidden = false;
+  // an empty cell is not an answer: say the balance is being read, and say when the read failed
+  $("w-xlm").textContent = "reading...";
+  $("w-pft").textContent = "reading...";
+  $("w-line").textContent = "reading...";
   try {
     const b = await PF.balanceOf(state.wallet.publicKey);
     $("w-xlm").textContent = b.missing ? "not on chain yet" : b.xlm.toFixed(2);
     $("w-pft").textContent = b.missing ? "—" : b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
     $("w-line").textContent = b.trustline ? "yes" : "no";
-  } catch (e) { /* the address is still shown */ }
+  } catch (e) {
+    $("w-xlm").textContent = "could not be read";
+    $("w-pft").textContent = "could not be read";
+    $("w-line").textContent = "could not be read";
+  }
 }
 
 async function createWallet() {
@@ -250,7 +259,12 @@ async function readAnswer() {
   const raw = PF.codeFromPasted($("ans-paste").value, "choice");
   if (!raw) { say($("ans-log"), "paste the answer you were sent first", "bad"); return; }
   try {
-    const entry = PF.codeToEntry(raw);
+    let entry;
+    try {
+      entry = PF.codeToEntry(raw);
+    } catch (e) {
+      throw new Error("that answer is not a complete signature. A link or code that was cut off when it was copied cannot be read; ask the recipient to send the whole link again");
+    }
     const terms = PF.describeLock(entry);
     if (terms.contractId !== PF.CFG.escrow) throw new Error("this answer is signed for a different escrow contract");
     if (terms.method !== "lock") throw new Error("this answer does not authorise a lock");
@@ -311,6 +325,9 @@ async function lock() {
     const res = await PF.submitLock({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
     const id = String(res.returned);
     state.payment = { id };
+    // the id is the only way back to this payment, so it is written down before anything else can
+    // fail: a reload with no parameters must still find the money
+    try { localStorage.setItem(LS_PAYMENT, JSON.stringify({ id, at: Date.now() })); } catch (e) { /* the page still works */ }
     $("pay-kv").hidden = false;
     $("p-id").textContent = "#" + id;
     $("p-net").textContent = PF.pft(state.answer.terms.net) + " " + PF.CFG.tokenCode;
@@ -343,7 +360,9 @@ async function refreshPayment() {
     $("p-id").textContent = "#" + p.id;
     $("p-status").textContent = p.status;
     $("p-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
-    $("p-deadline").textContent = fmtTime(p.expiry) + " (" + countdown(p.expiry) + ")";
+    // a settled payment has no clock left to run: the deadline only matters while the money is held
+    const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
+    $("p-deadline").textContent = fmtTime(p.expiry) + (settled ? " (settled)" : " (" + countdown(p.expiry) + ")");
     $("p-claim").textContent = location.origin + "/receive.html#claim=" + p.id;
     $("pay-links").hidden = false;
     $("l-track").href = "./track.html?id=" + p.id;
@@ -376,6 +395,11 @@ async function reclaim() {
     const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
     const res = await PF.reclaimPayment({ id: state.payment.id, keypair: kp });
     say($("pay-log"), "reclaimed - tx " + res.hash, "good");
+    // the reclaim is a transaction too: give it the same link the lock gets, or the hash is lost
+    $("pay-links").hidden = false;
+    $("l-tx").href = PF.txLink(res.hash);
+    $("l-tx").textContent = "Reclaim transaction";
+    $("l-tx").hidden = false;
     await refreshPayment();
     await showWallet();
   } catch (e) {
@@ -410,6 +434,9 @@ async function boot() {
     state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
     await showWallet();
   }
+  let contractClock = null;
+  try { contractClock = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
+
   try {
     const raw = localStorage.getItem(LS_REQUEST);
     if (raw) {
@@ -418,7 +445,14 @@ async function boot() {
         state.request = req;
         $("req-out").value = location.origin + "/receive.html#req=" + PF.encodeRequest(req);
         $("req-out-wrap").hidden = false;
-        say($("req-log"), "an earlier request is still open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " until " + fmtTime(req.deadline) + ". Create a new one to replace it.");
+        // the deadline is the ledger's, so the page asks the contract whether the request still
+        // stands instead of trusting the clock in this browser or a stored status
+        const now = contractClock === null ? Math.floor(Date.now() / 1000) : contractClock;
+        if (req.deadline - now > 0) {
+          say($("req-log"), "an earlier request is still open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " until " + fmtTime(req.deadline) + " (" + countdown(req.deadline) + "). Create a new one to replace it.");
+        } else {
+          say($("req-log"), "the request you made expired at " + fmtTime(req.deadline) + ": the contract refuses a lock whose deadline has passed, so this link can no longer be paid. Create a new request.", "bad");
+        }
         card("c-request", "done");
       }
     }
@@ -430,7 +464,20 @@ async function boot() {
   const choice = frag.get("choice");
   if (choice) { $("ans-paste").value = location.href; readAnswer(); }
   const payment = frag.get("payment");
-  if (payment) { state.payment = { id: payment }; await refreshPayment(); watch(); }
+  if (payment) {
+    state.payment = { id: payment };
+  } else {
+    // no id in the URL: the payment this browser locked is still this browser's to look after
+    try {
+      const stored = JSON.parse(localStorage.getItem(LS_PAYMENT) || "null");
+      if (stored && stored.id) state.payment = { id: String(stored.id) };
+    } catch (e) { /* a broken entry must not break the page */ }
+  }
+  if (state.payment) {
+    $("check").hidden = false;
+    await refreshPayment();
+    watch();
+  }
 }
 
 boot();

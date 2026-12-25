@@ -135,6 +135,8 @@ import * as PF from "./pf-peer.js";
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
 
+const LS_PAYMENT = "pf.peer.recipient.payment";
+
 const state = {
   wallet: null,
   keypair: null,
@@ -335,6 +337,8 @@ async function signLock() {
 
 function renderPayment(p) {
   state.payment = p;
+  // the payment id is the way back to this card after a plain reload, so it is kept with the wallet
+  try { localStorage.setItem(LS_PAYMENT, JSON.stringify({ id: String(p.id), at: Date.now() })); } catch (e) { /* the page still works */ }
   $("claim-kv").hidden = false;
   $("claim-paste-wrap").hidden = true;
   $("claim-read").hidden = true;
@@ -342,7 +346,8 @@ function renderPayment(p) {
   $("cl-status").textContent = p.status;
   $("cl-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
   $("cl-fee").textContent = PF.pft(p.fee) + " " + PF.CFG.tokenCode;
-  $("cl-deadline").textContent = fmtTime(p.expiry) + " (" + countdown(p.expiry) + ")";
+  const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
+  $("cl-deadline").textContent = fmtTime(p.expiry) + (settled ? " (settled)" : " (" + countdown(p.expiry) + ")");
   $("cl-hash").textContent = p.quoteHash.slice(0, 16) + "…";
   $("cl-legs").textContent = p.legs.map((l) => (l.bps / 100) + "% to " + PF.short(l.to)).join(", ");
   $("cl-dest").textContent = PF.short(p.dest);
@@ -497,7 +502,16 @@ async function boot() {
   unlockFlow();
 
   const claimParam = new URLSearchParams(location.hash.slice(1)).get("claim");
-  if (claimParam) { $("claim-id").value = claimParam; readClaimById(claimParam); }
+  if (claimParam) {
+    $("claim-id").value = claimParam;
+    readClaimById(claimParam);
+  } else {
+    // no id in the URL: come back to the payment this browser was already looking at
+    try {
+      const stored = JSON.parse(localStorage.getItem(LS_PAYMENT) || "null");
+      if (stored && stored.id) { $("claim-id").value = stored.id; readClaimById(stored.id); }
+    } catch (e) { /* a broken entry must not break the page */ }
+  }
   if (!applyRequestFromUrl() && state.request === null) {
     // nothing in the URL: leave the paste box open
   }
