@@ -1,0 +1,120 @@
+{
+  "kind": "payoutfirst.testnet-state-manifest.v1",
+  "network": "testnet",
+  "network_passphrase": "Test SDF Network ; September 2015",
+  "read_at_utc": "2026-12-25T17:13:30.511Z",
+  "read_at_ledger": 6439030,
+  "escrow_contract": {
+    "id": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+    "wasm_sha256": "4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67",
+    "deployed": "the contract the live pages call and the one every receipt and refusal in evidence/ names"
+  },
+  "account_contract": {
+    "id": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "wasm_sha256": "834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9",
+    "note": "the recipient account contract that holds a passkey signer; it authorises a claim by policy, not by a secret key in a browser"
+  },
+  "token_contract": {
+    "id": "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+    "code": "PFT",
+    "issuer": "GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
+    "wasm_sha256": "built-in (stellar asset contract)",
+    "note": "self-issued test asset on testnet; there is no issuer-backed asset in this build"
+  },
+  "treasury": {
+    "address": "GCTVOHYHKIMZPFFS3R7MGWB5ZEBXSJTV7RFQUOLB3INPA347TMIKLX77",
+    "note": "receives the channel fee at settlement, read from the contract with treasury()"
+  },
+  "policy_account": {
+    "address": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "origin": "https://payoutfirst.pages.dev",
+    "note": "see docs/policy-account.md for the signer, the spend limit and the period; read it with scripts/policy_read.py"
+  },
+  "transactions": [
+    {
+      "what": "a claim to a destination the lock does not name",
+      "tx": "608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b",
+      "ledger": 6438567,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b",
+      "detail": "claim_to · Error(Contract, #13) DestinationMismatch"
+    },
+    {
+      "what": "the same claim, to the destination the lock names",
+      "tx": "0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08",
+      "ledger": 6438568,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08",
+      "detail": "claim_to · allowed"
+    },
+    {
+      "what": "a second claim on an escrow that is already settled",
+      "tx": "a03cde9a3fd6d2ca9d6fcd84f8b8f1b31bcd4e333b4edfb4f652856b5868ebd2",
+      "ledger": 6438569,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/a03cde9a3fd6d2ca9d6fcd84f8b8f1b31bcd4e333b4edfb4f652856b5868ebd2",
+      "detail": "claim_to · Error(Contract, #6) AlreadySettled"
+    },
+    {
+      "what": "the reclaim, after the deadline",
+      "tx": "99621951b2973cc21673a1dc6ccb5ed0bb1ad09ce34931a706ea9c4129fb9593",
+      "ledger": 6438620,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/99621951b2973cc21673a1dc6ccb5ed0bb1ad09ce34931a706ea9c4129fb9593",
+      "detail": "reclaim · allowed"
+    },
+    {
+      "what": "a reclaim before the deadline",
+      "tx": "ba5375fe6f0a09bcad468c60fe6a7061985af9b36b654949a33f37278e204682",
+      "ledger": 6438621,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/ba5375fe6f0a09bcad468c60fe6a7061985af9b36b654949a33f37278e204682",
+      "detail": "reclaim · Error(Contract, #8) DeadlineNotReached"
+    },
+    {
+      "what": "payment 60 lock",
+      "tx": "76ffbf19fdf4b152b36c1970208de2c9399ab281c2047034d7feb270b04af236",
+      "ledger": 6437846,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/76ffbf19fdf4b152b36c1970208de2c9399ab281c2047034d7feb270b04af236",
+      "detail": "lock"
+    },
+    {
+      "what": "payment 60 reclaim",
+      "tx": "239995ba596dd02e5a275b10de7f1a476479bf6785fb0b87ae76b902a7e25522",
+      "ledger": 6437870,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/239995ba596dd02e5a275b10de7f1a476479bf6785fb0b87ae76b902a7e25522",
+      "detail": "reclaim"
+    },
+    {
+      "what": "payment 8 settlement",
+      "tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+      "ledger": 6431727,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
+      "detail": "claim on the account contract"
+    },
+    {
+      "what": "payment 94 lock (two-address split)",
+      "tx": "9081756216fdebaa3f1ef1542ea28ad94a39d1fd98d84ef95074f2cfdf9092c7",
+      "ledger": 6438760,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/9081756216fdebaa3f1ef1542ea28ad94a39d1fd98d84ef95074f2cfdf9092c7",
+      "detail": "lock, 60% and 40% to two different addresses"
+    },
+    {
+      "what": "payment 94 claim (two-address split)",
+      "tx": "81d11d377963ebeac7c87debba89ebeb78b0510e9d5f2c72ad08ac1a131374d1",
+      "ledger": 6438764,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/81d11d377963ebeac7c87debba89ebeb78b0510e9d5f2c72ad08ac1a131374d1",
+      "detail": "claim, pays both legs"
+    },
+    {
+      "what": "judge run payment 61",
+      "tx": "d83502229d074ef1aa61bbef4f496554be65189c37dd2f6a00ca98b205b17a15",
+      "ledger": 6438100,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/d83502229d074ef1aa61bbef4f496554be65189c37dd2f6a00ca98b205b17a15",
+      "detail": "judge path step"
+    },
+    {
+      "what": "judge run payment 61",
+      "tx": "3b2497f409c1c5afec3a281777fc7bae981475be43107b2d7d623652e90c3d52",
+      "ledger": 6438130,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/3b2497f409c1c5afec3a281777fc7bae981475be43107b2d7d623652e90c3d52",
+      "detail": "judge path step"
+    }
+  ],
+  "how_to_check": "Every hash here is on Stellar testnet: open the explorer link, or read it from Horizon at https://horizon-testnet.stellar.org/transactions/<hash>. The wasm sha256 is the hash the network itself records for the deployed contract instance, read with getLedgerEntries, so it is the deployed code and not a local build."
+}
