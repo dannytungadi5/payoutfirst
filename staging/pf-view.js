@@ -7,13 +7,13 @@
  */
 
 const fmt = (units, max = 7) => {
-  if (units === null || units === undefined || !isFinite(Number(units))) return "—";
+  if (units === null || units === undefined || !isFinite(Number(units))) return "â";
   const n = Number(units);
   if (n === 0) return "0";
   return n.toFixed(max).replace(/0+$/, "").replace(/\.$/, "");
 };
 
-const short = (a) => (a ? String(a).slice(0, 5) + "…" + String(a).slice(-4) : "—");
+const short = (a) => (a ? String(a).slice(0, 5) + "â¦" + String(a).slice(-4) : "â");
 
 const ROUTE_NAMES = { bank: "bank transfer", ewallet: "e-wallet", cash: "cash pickup", usdc: "keep as PFT" };
 
@@ -58,13 +58,13 @@ export function createView(root) {
     const total = quote ? quote.total : net;
 
     set("[data-pay-total]", quote ? fmt(total) : fmt(net));
-    set("[data-pay-net]", quote ? fmt(net) + " PFT" : net > 0 ? fmt(net) + " PFT (fee not read yet)" : "—");
-    set("[data-pay-fee]", quote ? fmt(fee) + " PFT · " + quote.bps + " bps" : "—");
+    set("[data-pay-net]", quote ? fmt(net) + " PFT" : net > 0 ? fmt(net) + " PFT (fee not read yet)" : "â");
+    set("[data-pay-fee]", quote ? fmt(fee) + " PFT Â· " + quote.bps + " bps" : "â");
     set("[data-fee-cap]", fmt(state.feeCap) + " PFT");
     set("[data-pay-sub]", quote
       ? fmt(net) + " to the recipient, plus " + fmt(fee) + " for the route"
       : "the route fee comes from the contract, so it appears once a route is chosen");
-    set("[data-sender-balance]", state.sender && state.sender.pft !== null ? fmt(state.sender.pft) + " PFT · " + fmt(state.sender.xlm, 2) + " XLM" : "—");
+    set("[data-sender-balance]", state.sender && state.sender.pft !== null ? fmt(state.sender.pft) + " PFT Â· " + fmt(state.sender.xlm, 2) + " XLM" : "â");
 
     /* ------------------------------------------------------- recipient side */
     set("[data-net-amount]", fmt(net));
@@ -76,7 +76,7 @@ export function createView(root) {
     const rate = state.rates ? state.rates[state.route] : null;
     if (net > 0 && rate) {
       idr.hidden = false;
-      idr.textContent = "≈ " + (net * rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+      idr.textContent = "â " + (net * rate).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         + " IDR at the simulated " + rate.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
         + " IDR per PFT for this channel";
     } else if (net > 0 && state.rates) {
@@ -94,7 +94,7 @@ export function createView(root) {
       el.disabled = !state.walletsReady || state.busy || state.settled;
       if (!info) {
         el.removeAttribute("data-blocked");
-        el.querySelector("[data-route-fee]").textContent = state.walletsReady ? "reading…" : "—";
+        el.querySelector("[data-route-fee]").textContent = state.walletsReady ? "readingâ¦" : "â";
         el.querySelector("[data-route-note]").textContent = "";
         return;
       }
@@ -102,10 +102,10 @@ export function createView(root) {
       const note = el.querySelector("[data-route-note]");
       if (info.blocked) {
         el.setAttribute("data-blocked", "true");
-        note.textContent = "sender pays " + fmt(info.total) + " · above the sender's " + fmt(state.feeCap) + " cap, so it cannot be locked";
+        note.textContent = "sender pays " + fmt(info.total) + " Â· above the sender's " + fmt(state.feeCap) + " cap, so it cannot be locked";
       } else {
         el.removeAttribute("data-blocked");
-        note.textContent = "sender pays " + fmt(info.total) + " · you receive " + fmt(net);
+        note.textContent = "sender pays " + fmt(info.total) + " Â· you receive " + fmt(net);
       }
     });
 
@@ -130,7 +130,7 @@ export function createView(root) {
     const wallets = !!state.walletsReady;
     startBtn.hidden = wallets;
     startBtn.disabled = state.busy;
-    startBtn.textContent = state.busy && state.phase === "funding" ? "Creating and funding…" : "Create two testnet wallets";
+    startBtn.textContent = state.busy && state.phase === "funding" ? "Creating and fundingâ¦" : "Create two testnet wallets";
 
     lockBtn.hidden = !wallets;
     lockBtn.textContent = "Lock " + fmt(net) + " PFT" + (state.quote ? " + " + fmt(fee) + " fee" : "");
@@ -151,14 +151,14 @@ export function createView(root) {
     const meta = $("[data-lock-meta]");
     meta.hidden = !pay;
     if (pay) {
-      set("[data-lock-id]", "#" + pay.id + " · track it");
+      set("[data-lock-id]", "#" + pay.id + " Â· track it");
       const link = $("[data-lock-link]");
       link.hidden = false;
       link.href = "./track.html?id=" + encodeURIComponent(pay.id);
-      set("[data-lock-status]", payRead ? (pay.status || "—") : "reading…");
-      set("[data-lock-clock]", !payRead ? "—"
+      set("[data-lock-status]", payRead ? (pay.status || "â") : "readingâ¦");
+      set("[data-lock-clock]", !payRead ? "â"
         : pay.status === "CLAIMED" || pay.status === "RECLAIMED" ? pay.status.toLowerCase()
-        : state.clock === null ? "—" : state.clock > 0 ? state.clock + "s left" : "deadline passed");
+        : state.clock === null ? "â" : state.clock > 0 ? state.clock + "s left" : "deadline passed");
     }
 
     /* --------------------------------------------------------------- receipt */
@@ -166,7 +166,7 @@ export function createView(root) {
     const paid = payRead && pay.status === "CLAIMED";
     receipt.hidden = !paid;
     if (paid) {
-      set("[data-receipt-id]", "payment #" + pay.id + " · " + fmt(Number(pay.net) / 1e7) + " PFT to " + short(pay.dest));
+      set("[data-receipt-id]", "payment #" + pay.id + " Â· " + fmt(Number(pay.net) / 1e7) + " PFT to " + short(pay.dest));
     }
 
     /* ---------------------------------------------------------------- policy */
@@ -191,12 +191,12 @@ export function createView(root) {
     }
 
     /* ----------------------------------------------------------------- tape */
-    set("[data-tape-id]", pay ? "#" + pay.id : "—");
-    set("[data-tape-status]", payRead ? pay.status : pay ? "reading…" : "no payment yet");
-    set("[data-tape-hash]", payRead ? pay.quoteHash : "—");
+    set("[data-tape-id]", pay ? "#" + pay.id : "â");
+    set("[data-tape-status]", payRead ? pay.status : pay ? "readingâ¦" : "no payment yet");
+    set("[data-tape-hash]", payRead ? pay.quoteHash : "â");
     set("[data-tape-legs]", payRead
-      ? pay.legs.map((l) => (l.bps / 100) + "% → " + short(l.to)).join("  ·  ")
-      : "—");
+      ? pay.legs.map((l) => (l.bps / 100) + "% â " + short(l.to)).join("  Â·  ")
+      : "â");
 
     const txs = $("[data-tape-txs]");
     if (state.txs && state.txs.length) {
@@ -206,16 +206,20 @@ export function createView(root) {
         a.href = "https://stellar.expert/explorer/testnet/tx/" + tx.hash;
         a.target = "_blank";
         a.rel = "noreferrer";
-        a.textContent = tx.label + " " + tx.hash.slice(0, 10) + "…";
+        a.textContent = tx.label + " " + tx.hash.slice(0, 10) + "â¦";
         txs.appendChild(a);
       });
     } else {
-      txs.textContent = "—";
+      txs.textContent = "â";
     }
 
     /* ------------------------------------------------------------------ log */
-    set("[data-log]", state.log || "idle");
-    set("[data-claim-log]", state.claimLog || "idle");
+    // never "idle" once there is a payment: the line says what state the money is in
+    const stateLine = pay
+      ? "payment #" + pay.id + (payRead ? " is " + pay.status + " on the ledger" : " is being read from the contract")
+      : "no payment yet: both wallets are ready, the recipient picks a route first";
+    set("[data-log]", state.log && state.log !== "idle" ? state.log : stateLine);
+    set("[data-claim-log]", state.claimLog && state.claimLog !== "idle" ? state.claimLog : (pay ? stateLine : "idle"));
 
     if (amountInput.value !== state.amountText) amountInput.value = state.amountText;
   }
