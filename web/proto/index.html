@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PayoutFirst · five rounds (design prototype)</title>
+<meta name="robots" content="noindex" />
+<link rel="stylesheet" href="proto.css" />
+</head>
+<body>
+<header class="bar">
+  <span class="bar-k">Design prototype</span>
+  <span class="bar-n">not wired to the chain · nothing is signed</span>
+</header>
+
+<main class="wrap">
+  <ol class="steps" id="steps" aria-label="Rounds">
+    <li class="st" data-r="1"><span class="st-n">01</span><span class="st-t">Wallet</span></li>
+    <li class="st" data-r="2"><span class="st-n">02</span><span class="st-t">Fund</span></li>
+    <li class="st" data-r="3"><span class="st-n">03</span><span class="st-t">Quote</span></li>
+    <li class="st" data-r="4"><span class="st-n">04</span><span class="st-t">Claim</span></li>
+    <li class="st" data-r="5"><span class="st-n">05</span><span class="st-t">Receipt</span></li>
+  </ol>
+
+  <section class="round" id="round" aria-live="polite">
+    <div class="round-head">
+      <p class="round-of"><b id="roundOf">Round 1 of 5</b> <span id="roundName">Create wallet</span></p>
+      <h1 class="round-h" id="roundH">Create the wallet that will claim.</h1>
+      <p class="round-p" id="roundP">A passkey is created in this browser. The address it controls is shown as soon as it exists.</p>
+    </div>
+
+    <div class="result" id="result" hidden>
+      <span class="res-k" id="resK">Address</span>
+      <code class="res-v" id="resV">G…</code>
+      <button class="res-btn" id="copyBtn" type="button">Copy</button>
+      <a class="res-link" id="resLink" href="#" target="_blank" rel="noreferrer">Explorer</a>
+    </div>
+
+    <div class="choice" id="choice" hidden>
+      <p class="choice-k">Where the money lands</p>
+      <div class="choice-grid" id="choiceGrid"></div>
+    </div>
+
+    <div class="action">
+      <p class="note" id="note">The button stays disabled until this round's transaction is on the ledger.</p>
+      <button class="next" id="nextBtn" type="button" disabled>Create wallet</button>
+    </div>
+  </section>
+
+  <details class="log" id="logBox">
+    <summary>Show the raw log</summary>
+    <pre class="log-body" id="logBody"></pre>
+  </details>
+</main>
+<script src="proto.js"></script>
+</body>
+</html>
