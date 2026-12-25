@@ -38,7 +38,7 @@ jobs:
   verifier:
     name: Receipt verifier
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -51,74 +51,54 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
-      # The verifier reads the escrow record and the settlement transaction from the testnet
-      # itself, so this job needs network access and fails if the network cannot answer.
+      # The verifier and its regression suite read the escrow record and the settlement
+      # transaction from testnet itself, so this job needs network access and fails if the
+      # network cannot answer.
+      - name: Regression suite
+        run: python scripts/test_verify_receipt.py
+
+      # The verifier answers through its exit code: 0 VALID, 1 INVALID, anything else means it
+      # did not reach a verdict. Nothing here parses its output, so a note on stderr cannot be
+      # mistaken for the verdict.
       - name: The canonical receipt must verify as VALID
         run: |
-          set -uo pipefail
-          receipt=evidence/receipt-8-v2.json
+          set +e
           for attempt in 1 2 3; do
-            if out="$(python scripts/verify_receipt.py "$receipt" 2>&1)"; then
-              code=0
-            else
-              code=$?
-            fi
+            python scripts/verify_receipt.py evidence/receipt-8-v2.json
+            code=$?
             echo "attempt $attempt: exit $code"
-            echo "$out"
-            case "$out" in
-              VALID:*)
-                exit 0
-                ;;
-            esac
-            case "$out" in
-              INVALID:*)
-                echo "::error::$receipt did not verify as VALID"
-                exit 1
-                ;;
-            esac
+            if [ "$code" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$code" -eq 1 ]; then
+              echo "::error title=receipt verifier::evidence/receipt-8-v2.json came back INVALID"
+              exit 1
+            fi
             sleep 10
           done
-          echo "::error::$receipt produced no verdict after 3 attempts"
+          echo "::error title=receipt verifier::the verifier reached no verdict after 3 attempts (last exit $code)"
           exit 1
 
-      # Every other receipt in evidence/ must get a definite verdict rather than a traceback,
-      # and the two forgeries must stay refused. The older v1 receipts are expected to be
-      # refused by the v2 verifier, so their verdict is not pinned to VALID or INVALID.
-      - name: Other receipts get a verdict, and the forgeries are refused
+      - name: Every receipt gets a verdict, and the forgeries are refused
         run: |
-          set -uo pipefail
+          set +e
           status=0
           for f in evidence/receipt-8.json evidence/receipt-9.json \
                    evidence/receipt-9-tampered.json evidence/receipt-9-forged-anytx.json; do
-            if out="$(python scripts/verify_receipt.py "$f" 2>&1)"; then
-              code=0
-            else
-              code=$?
-            fi
+            python scripts/verify_receipt.py "$f"
+            code=$?
             echo "$f -> exit $code"
-            echo "$out"
             if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then
-              echo "::error::$f exited $code instead of printing a verdict"
+              echo "::error title=receipt verifier::$f exited $code instead of reaching a verdict"
               status=1
               continue
             fi
-            case "$out" in
-              VALID:*|INVALID:*) ;;
-              *)
-                echo "::error::$f produced no verdict"
-                status=1
-                continue
-                ;;
-            esac
             case "$f" in
               *tampered*|*forged*)
-                case "$out" in
-                  INVALID:*) ;;
-                  *)
-                    echo "::error::$f is a forgery and must be refused"
-                    status=1
-                    ;;
-                esac
+                if [ "$code" -ne 1 ]; then
+                  echo "::error title=receipt verifier::$f is a forgery and must be refused"
+                  status=1
+                fi
                 ;;
             esac
           done
@@ -149,12 +129,13 @@ jobs:
           python - <<'PY'
           import glob, json, sys
           bad = 0
-          for path in sorted(glob.glob("evidence/*.json")):
+          paths = sorted(glob.glob("evidence/*.json"))
+          for path in paths:
               try:
                   json.load(open(path))
               except Exception as exc:
                   print("::error file=%s::%s" % (path, exc))
                   bad += 1
-          print("%d evidence file(s) parsed, %d broken" % (len(glob.glob("evidence/*.json")), bad))
+          print("%d evidence file(s) parsed, %d broken" % (len(paths), bad))
           sys.exit(1 if bad else 0)
           PY
