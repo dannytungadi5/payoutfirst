@@ -1,15 +1,14 @@
 /* Landing: tabs, plus three moves that each carry a meaning. */
 (function () {
   /* one place to change when the end-to-end flow is live */
-  var TRY_URL = "https://landing.payoutfirst.pages.dev/#demo";
+  var REPLAY_URL = "https://landing.payoutfirst.pages.dev/#demo";
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) document.documentElement.classList.add("no-anim");
   requestAnimationFrame(function () { document.body.classList.add("ready"); });
 
-  /* every try button and the QR point at the same URL */
-  Array.prototype.forEach.call(document.querySelectorAll("[data-try]"), function (a) { a.setAttribute("href", TRY_URL); });
+  /* the replay stays on this page; the QR encodes the same address */
   var qr = document.querySelector(".qr-block");
-  if (qr && qr.getAttribute("data-url") !== TRY_URL) { qr.hidden = true; console.warn("QR hidden: it encodes a different URL than TRY_URL"); }
+  if (qr && qr.getAttribute("data-url") !== REPLAY_URL) { qr.hidden = true; console.warn("QR hidden: it encodes a different URL than the replay anchor"); }
 
   /* --------------------------------------------------------------- page map */
   var track = document.querySelector(".sm-track");
