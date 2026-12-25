@@ -161,39 +161,10 @@
     }
   }
 
-  /* ------------------------------------------- numbers count up once, on view */
-  var values = Array.prototype.slice.call(document.querySelectorAll(".num-v"));
-  function run(el) {
-    var to = Number(el.getAttribute("data-to"));
-    var dec = Number(el.getAttribute("data-dec"));
-    var start = null, dur = 900;
-    function frame(t) {
-      if (document.hidden) { el.dataset.started = ""; return; }
-      if (start === null) start = t;
-      var p = Math.min(1, (t - start) / dur);
-      el.textContent = (to * (1 - Math.pow(1 - p, 3))).toFixed(dec);
-      if (p < 1) requestAnimationFrame(frame); else el.textContent = to.toFixed(dec);
-    }
-    requestAnimationFrame(frame);
-  }
-  if (values.length) {
-    if (reduce) {
-      values.forEach(function (el) {
-        el.textContent = Number(el.getAttribute("data-to")).toFixed(Number(el.getAttribute("data-dec")));
-      });
-    } else {
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (e.isIntersecting && !e.target.dataset.done) {
-            e.target.dataset.done = "1";
-            run(e.target);
-            io.unobserve(e.target);
-          }
-        });
-      }, { threshold: 0.4 });
-      values.forEach(function (el) { io.observe(el); });
-    }
-  }
+  /* numbers print at their value; no counter runs through figures that are not the result */
+  Array.prototype.forEach.call(document.querySelectorAll(".num-v"), function (el) {
+    el.textContent = Number(el.getAttribute("data-to")).toFixed(Number(el.getAttribute("data-dec")));
+  });
 
   /* -------------------------------- the flow diagram, only while it is on screen */
   var stage = document.getElementById("howStage");
