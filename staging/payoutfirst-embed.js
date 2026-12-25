@@ -1,4 +1,4 @@
-/* PayoutFirst â two screens, one payment.
+/* PayoutFirst - two screens, one payment.
  *
  * The recipient picks the route and sees the net; the sender locks it; the escrow contract decides
  * every step after that. Two real testnet wallets live in this browser, and the lock is signed by
@@ -93,7 +93,7 @@ function readableError(e, knownOrigin) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const units = (stroops) => Number(stroops) / 1e7;
-const short = (a) => (a ? String(a).slice(0, 5) + "â¦" + String(a).slice(-4) : "â");
+const short = (a) => (a ? String(a).slice(0, 5) + "..." + String(a).slice(-4) : "-");
 const txLink = (hash) => "https://stellar.expert/explorer/testnet/tx/" + hash;
 
 function loadSdk(url) {
@@ -336,7 +336,7 @@ async function fundOne(role, say) {
   try { acct = await horizon().loadAccount(w.publicKey); } catch (e) { acct = null; }
 
   if (!acct) {
-    say(label + ": asking friendbot for testnet XLMâ¦");
+    say(label + ": asking friendbot for testnet XLM...");
     const res = await fetch(cfg.friendbot + "?addr=" + encodeURIComponent(w.publicKey));
     say(label + ": friendbot answered " + res.status);
     for (let i = 0; i < 20 && !acct; i++) {
@@ -354,7 +354,7 @@ async function fundOne(role, say) {
       .setTimeout(60).build();
     tx.sign(kp);
     const sent = await horizon().submitTransaction(tx);
-    say(label + ": trustline for " + cfg.tokenCode + " Â· tx " + sent.hash);
+    say(label + ": trustline for " + cfg.tokenCode + " - tx " + sent.hash);
     for (let i = 0; i < 20; i++) {
       await sleep(1500);
       acct = await horizon().loadAccount(w.publicKey);
@@ -364,7 +364,7 @@ async function fundOne(role, say) {
 
   const line = acct.balances.find((b) => b.asset_code === cfg.tokenCode);
   if (!line || Number(line.balance) <= 0) {
-    say(label + ": asking the demo faucet for " + cfg.tokenCode + "â¦");
+    say(label + ": asking the demo faucet for " + cfg.tokenCode + "...");
     const r = await fetch("/api/faucet", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -374,7 +374,7 @@ async function fundOne(role, say) {
     if (!r.ok) {
       say(label + ": faucet " + r.status + " " + (body.error || "failed") + (body.detail ? " (" + body.detail + ")" : ""));
     } else {
-      say(label + ": faucet sent " + body.sent + " " + cfg.tokenCode + " Â· tx " + body.hash);
+      say(label + ": faucet sent " + body.sent + " " + cfg.tokenCode + " - tx " + body.hash);
       await sleep(3000);
     }
   }
@@ -494,7 +494,7 @@ async function readPolicy() {
 async function start() {
   if (state.busy) return;
   state.busy = "funding";
-  state.log = "creating two session wallets in this browserâ¦";
+  state.log = "creating two session wallets in this browser...";
   paint();
   const say = (line) => { state.log = line; paint(); };
   try {
@@ -535,7 +535,7 @@ async function lock() {
   if (!state.quote) { state.log = "the route fee has not been read from the contract yet"; paint(); return; }
   if (state.quote.blocked) { state.log = "this route is above your fee cap, so it cannot be locked"; paint(); return; }
   state.busy = "locking";
-  state.log = "signing the lock with both walletsâ¦";
+  state.log = "signing the lock with both wallets...";
   paint();
   try {
     const fee = Number(await readCall("fee_for", [i128(net), sym(state.route)]));
@@ -558,7 +558,7 @@ async function lock() {
     state.payment = { id: String(res.returned) };
     localStorage.setItem(LS.payment, JSON.stringify({ id: String(res.returned) }));
     addTx("lock", res.hash);
-    state.log = "locked payment #" + res.returned + " Â· fee " + units(fee) + " " + cfg.tokenCode + " Â· tx " + res.hash.slice(0, 10) + "â¦";
+    state.log = "locked payment #" + res.returned + " - fee " + units(fee) + " " + cfg.tokenCode + " - tx " + res.hash.slice(0, 10) + "...";
     await refreshPayment();
     await refreshBalances();
     state.claimLog = "payment #" + res.returned + " is held; the recipient can claim it before the deadline";
@@ -573,7 +573,7 @@ async function claim() {
   if (state.busy || !held()) return;
   const S = await sdk();
   state.busy = "claiming";
-  state.claimLog = "signing the claim with the recipient walletâ¦";
+  state.claimLog = "signing the claim with the recipient wallet...";
   paint();
   try {
     const p = await readPayment(state.payment.id);
@@ -588,7 +588,7 @@ async function claim() {
       legsScVal(legs),
     ], [S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     addTx("claim", res.hash);
-    state.claimLog = "claimed " + units(p.net) + " " + cfg.tokenCode + " Â· tx " + res.hash.slice(0, 10) + "â¦";
+    state.claimLog = "claimed " + units(p.net) + " " + cfg.tokenCode + " - tx " + res.hash.slice(0, 10) + "...";
     await refreshPayment();
     await refreshBalances();
   } catch (e) {
@@ -602,12 +602,12 @@ async function reclaim() {
   if (state.busy || !held()) return;
   const S = await sdk();
   state.busy = "reclaiming";
-  state.log = "signing the reclaim with the sender walletâ¦";
+  state.log = "signing the reclaim with the sender wallet...";
   paint();
   try {
     const res = await submit("reclaim", [u64(Number(state.payment.id))], [S.Keypair.fromSecret(state.wallet.sender.secret)]);
     addTx("reclaim", res.hash);
-    state.log = "reclaimed payment #" + state.payment.id + " Â· tx " + res.hash.slice(0, 10) + "â¦";
+    state.log = "reclaimed payment #" + state.payment.id + " - tx " + res.hash.slice(0, 10) + "...";
     await refreshPayment();
     await refreshBalances();
   } catch (e) {
