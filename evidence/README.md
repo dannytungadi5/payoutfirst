@@ -18,6 +18,9 @@ You can check the split yourself:
 | `receipt-8.json` | A v1 receipt for payment 8 on the canonical escrow, signed by the recipient account's passkey. It proves the payment, the signer and the claim transaction; it does not name the asset or the settlement kind. |
 | `receipt-8-v2.json` | The v2 receipt for the same settlement, with the asset, the token contract and the settlement kind bound in. This is the receipt CI must accept. |
 | `receipt-60.json` | A chain receipt (`payoutfirst.receipt.chain.v1`) for payment 60 on the canonical escrow, a reclaim. It carries no signature by anyone: the receipt page re-reads every value from the contract and from the transactions it names. |
+| `testnet-state-manifest.json` | The deployment itself: the escrow and account contract ids with the wasm sha256 the network records for each, the network passphrase, the token contract, the treasury, and every transaction this submission relies on with its ledger and an explorer link. Start here if the question is which deployment is canonical. |
+| `refusals.json` | The contract's refusals as real failed transactions, each paired with the same call that went through, with the expected error code and the function that refused. |
+| `cost-model.json` | The price of each payout channel, read from the contract with `channel_bps`, `fee_for` and `total_for`; the pilot page renders its table from this file. |
 
 ## Historical: earlier deployments
 
