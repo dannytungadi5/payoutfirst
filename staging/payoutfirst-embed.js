@@ -43,6 +43,12 @@
   .pf-embed *{box-sizing:border-box}
   .pf-embed h3{font-size:13px;margin:0 0 8px;color:#c6f432;letter-spacing:.06em;text-transform:uppercase}
   .pf-embed .pf-step{border-top:1px solid #26331a;padding-top:12px;margin-top:12px}
+  .pf-embed .pf-lead{font-size:15px;color:#eaeaea;margin:10px 0 6px}
+  .pf-embed .pf-steps{margin:0 0 4px;padding-left:20px;color:#93a86a;font-size:13px}
+  .pf-embed .pf-steps li{margin:2px 0}
+  .pf-embed .pf-more{margin:8px 0}
+  .pf-embed .pf-more summary{cursor:pointer;font-size:12px;color:#93a86a}
+  .pf-embed .pf-more summary:hover{color:#c6f432}
   .pf-embed label{display:block;font-size:12px;color:#93a86a;margin:8px 0 3px}
   .pf-embed input,.pf-embed select{width:100%;padding:9px;border-radius:8px;border:1px solid #26331a;
     background:#0a0c08;color:#fff;font:inherit}
@@ -197,14 +203,19 @@
     root.className = "pf-embed";
     root.innerHTML = `
       <div class="pf-rate" data-rate>rate: loading…</div>
+      <p class="pf-lead">PayoutFirst pays a quoted amount from a sender to a recipient on Stellar testnet, and lets the sender take the money back if the payment is never settled.</p>
+      <ol class="pf-steps">
+        <li>Create a session wallet and fund it with test tokens.</li>
+        <li>Pick a payout route and lock the amount against the quote.</li>
+        <li>Claim before the deadline, or reclaim after it.</li>
+      </ol>
       <h3>1. Wallet</h3>
       <div class="pf-kv"><span>session wallet</span><span data-wallet>none</span></div>
       <div class="pf-kv"><span>XLM (testnet)</span><span data-xlm>—</span></div>
       <div class="pf-kv"><span data-tokenlabel>PFT balance</span><span data-tokenbal>—</span></div>
       <button data-start>Create a session wallet</button>
       <button class="pf-ghost" data-copy disabled>Copy wallet address</button>
-      <p class="pf-note">The wallet is created in this browser and funded from testnet friendbot and the demo faucet. It never leaves this page except as a signed testnet transaction.</p>
-      <pre class="pf-log" data-walletlog>idle</pre>
+      <p class="pf-note">A session wallet is a throwaway testnet key that exists only in this browser tab: it is created here, funded from friendbot and the demo faucet, and never leaves this page except as a signed testnet transaction.</p>
 
       <div class="pf-step">
         <h3>2. Choose a route, then lock</h3>
@@ -233,7 +244,9 @@
         <div class="pf-kv"><span>you pay</span><span data-totalq>—</span></div>
         <div class="pf-kv"><span>recipient receives</span><span data-netq>—</span></div>
         <div class="pf-kv"><span>in IDR (demo convention: 1 PFT = 1 USD)</span><span data-idr>—</span></div>
+        <details class="pf-more"><summary>Technical detail: legs, bps, muxed id</summary>
         <div class="pf-kv"><span>legs at lock</span><span data-legsq>—</span></div>
+        </details>
         <p class="pf-note">The IDR figure uses the live USD/IDR rate on the demo convention that 1 PFT counts as 1 USD. PFT is a self-issued test token; that is not a market price for it.</p>
         <p class="pf-warn" data-validate hidden></p>
         <button data-lock disabled>Lock</button>
@@ -249,13 +262,20 @@
         <div class="pf-kv"><span>fee paid by the sender</span><span data-fee>—</span></div>
         <div class="pf-kv"><span>net the recipient receives</span><span data-net>—</span></div>
         <div class="pf-kv"><span>paid to (from the contract)</span><span data-waddr>—</span></div>
+        <details class="pf-more"><summary>Technical detail: muxed id</summary>
         <div class="pf-kv"><span>muxed id (from the contract)</span><span data-muxedid>—</span></div>
+        </details>
         <div class="pf-kv"><span>fee goes to</span><span data-treasury>—</span></div>
         <div class="pf-kv"><span>time left</span><span data-clock>—</span></div>
         <button data-claim disabled>Claim</button>
         <button class="pf-ghost" data-reclaim disabled>Reclaim after the deadline</button>
         <button class="pf-ghost" data-reset>Start over</button>
         <pre class="pf-log" data-claimlog>idle</pre>
+      </div>
+      <div class="pf-step">
+        <h3>Transaction log</h3>
+        <p class="pf-note">Every step above writes here as it happens: wallet creation, funding, lock, claim, reclaim.</p>
+        <pre class="pf-log" data-walletlog>idle</pre>
       </div>
       <div class="pf-foot">
         <a data-contractlink target="_blank" rel="noreferrer">escrow ${cfg.contractId.slice(0, 6)}…${cfg.contractId.slice(-4)} on the explorer</a>
@@ -699,8 +719,19 @@
           } else {
             say("[data-walletlog]", "faucet sent " + result.sent + " " + cfg.tokenLabel
               + " · tx " + result.hash + " · " + (result.explorer || txLink(result.hash)));
-            await sleep(3000);
-            await readAccount();
+            // the faucet answers before Horizon shows the new balance: wait for it, and say that is
+            // what is happening rather than letting the page look like the wallet is unknown
+            say("[data-walletlog]", "waiting for the network to show the new balance…");
+            for (let i = 0; i < 12; i++) {
+              await sleep(2000);
+              await readAccount();
+              if (state.tokenBalance && state.tokenBalance > 0) break;
+            }
+            if (!state.tokenBalance) {
+              say("[data-walletlog]", "the faucet transaction is in, but this browser still cannot see the balance; press fund again in a moment");
+            } else {
+              say("[data-walletlog]", "balance is now visible: " + units(state.tokenBalance) + " " + cfg.tokenLabel);
+            }
           }
         } else {
           say("[data-walletlog]", "the wallet already holds " + units(state.tokenBalance) + " " + cfg.tokenLabel);
