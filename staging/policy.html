@@ -22,6 +22,7 @@
   .doc th, .doc td { overflow-wrap: anywhere; }
   .doc .box { border: 1px solid var(--ink); border-radius: 12px; padding: 14px 16px; margin: 18px 0; background: var(--card); }
   .doc code { font: 13px/1.5 ui-monospace, monospace; }
+  .doc .errname { white-space: nowrap; font: 13px/1.5 ui-monospace, monospace; }
   .doc pre { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); white-space: pre-wrap; word-break: break-all; }
   .doc pre code { font-size: 12px; }
   .doc ol, .doc ul { padding-left: 20px; }
@@ -201,12 +202,22 @@ try {
     const td1 = document.createElement("td");
     td1.textContent = c.case;
     const td2 = document.createElement("td");
-    const verdict = c.status === "SUCCESS" ? "SUCCESS" : "FAILED, " + (c.contract_error ? "contract error " + c.contract_error.code + " " + c.contract_error.name : "reason not decoded");
-    td2.textContent = verdict + ", ledger " + c.ledger + " · ";
+    const verdict = document.createElement("div");
+    verdict.textContent = c.status === "SUCCESS" ? "SUCCESS" : "FAILED · contract error " + (c.contract_error ? c.contract_error.code : "?");
+    td2.appendChild(verdict);
+    if (c.status !== "SUCCESS" && c.contract_error) {
+      const name = document.createElement("div");
+      name.className = "errname";
+      name.textContent = c.contract_error.name;
+      td2.appendChild(name);
+    }
+    const tail = document.createElement("div");
+    tail.textContent = "ledger " + c.ledger + " · ";
     const a = document.createElement("a");
     a.href = c.explorer;
     a.textContent = c.tx.slice(0, 12) + "..." + c.tx.slice(-6);
-    td2.appendChild(a);
+    tail.appendChild(a);
+    td2.appendChild(tail);
     tr.appendChild(td1);
     tr.appendChild(td2);
     caseRows.appendChild(tr);
