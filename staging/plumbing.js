@@ -197,8 +197,8 @@ export async function invokeContract(secret, contractId, method, args = []) {
 /* --------------------------------------------------- real contract adapter */
 
 export const ESCROW = {
-  contractId: "CDO3SYXJDIMMDRISA2Z2OET4LMRSITQX6BZUK2LSPLT2Y4ZCUHAGLWMG",
-  token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", // native XLM SAC on testnet
+  contractId: "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  token: "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN", // PFT:GD6HDZQ... asset contract
   networkPassphrase: PASSPHRASE,
 };
 
@@ -258,8 +258,19 @@ export function contractAdapter() {
         ],
       );
     },
+    /* claim_to is the only settlement path in escrow v2: the caller carries the destination,
+       the quote hash, the net, the fee, the expiry and the legs that were locked. */
     async claim({ secret, id }) {
-      return invokeContract(secret, ESCROW.contractId, "claim", [u64(id)]);
+      const publicKey = sdk().Keypair.fromSecret(secret).publicKey();
+      const p = await this.read({ publicKey, id });
+      const S = sdk();
+      const legVal = S.xdr.ScVal.scvVec(p.legs.map((leg) => S.xdr.ScVal.scvMap([
+        new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(leg.bps, { type: "u32" }) }),
+        new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: address(leg.to) }),
+      ])));
+      return invokeContract(secret, ESCROW.contractId, "claim_to", [
+        u64(id), address(p.dest), bytes32(p.quoteHash), i128(p.netAmount), i128(p.fee), u64(p.expiry), legVal,
+      ]);
     },
     async reclaim({ secret, id }) {
       return invokeContract(secret, ESCROW.contractId, "reclaim", [u64(id)]);
@@ -275,6 +286,8 @@ export function contractAdapter() {
         netAmount: String(payment.net_amount),
         route: payment.route,
         deadline: String(payment.deadline),
+        expiry: String(payment.deadline),
+        dest: payment.dest,
         quoteHash: Buffer.from(payment.quote_hash).toString("hex"),
         legs: payment.legs.map((l) => ({ to: l.to, bps: l.bps })),
         status: String(status),
