@@ -1,0 +1,74 @@
+{
+  "contract_id": "CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P",
+  "also_proven_on": "CA4R7VL4Q56VBMUKGCNIGIHKBKWWJE3MFPL6WQ67WCW7KETXGOMUSURT (the deployment before claim_to was added; the fee logic is the same)",
+  "network": "testnet",
+  "asset": "USDC:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
+  "asset_contract": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3",
+  "accounts": {
+    "sender": "GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN",
+    "recipient": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
+    "treasury": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR"
+  },
+  "fee_model": {
+    "who_pays": "the sender, on top of the amount, at lock time",
+    "when_taken": "at lock: the sender's balance drops by the amount plus the fee before anything else happens",
+    "when_kept": "only if the payment is claimed; the fee is paid to the treasury in the claim transaction",
+    "on_reclaim": "the sender gets the amount plus the fee back in full; the treasury receives nothing",
+    "recipient": "always receives exactly the amount that was locked and shown in the quote, never less",
+    "rounding": "the fee is floored to the smallest unit and held between 0.01 and 1.00 of a unit; whatever is not taken as fee stays with the recipient side",
+    "why_this_note_exists": "an earlier build took the fee out of the recipient's side at claim time; that is not the model any more and must not be read that way"
+  },
+  "cases": [
+    {
+      "case": "claim",
+      "step": "lock 50.00, then claim: the recipient gains exactly 50.00, the treasury gains the 0.50 fee, the sender paid 50.50 at lock",
+      "lock_tx": "198d773b8f044c1bf9d94cf90f62dea699e1410ed1de0620aaa4ede2b5a6db96",
+      "claim_tx": "5267d711559e48d8ec4be3aa7813701a8f5bd37ce4b1a7abb9698e2ca64db5be",
+      "balances_before": {
+        "recipient": "435.1150000",
+        "treasury": "0.5100000",
+        "sender": "1554.5000000"
+      },
+      "balances_after": {
+        "recipient": "485.1150000",
+        "treasury": "1.0100000",
+        "sender": "1504.0000000"
+      }
+    },
+    {
+      "case": "minimum-fee",
+      "step": "lock 0.50 where 1% is under the floor: the recipient still gains the full 0.50 and the treasury takes the 0.01 minimum from the sender",
+      "lock_tx": "0ecd7be8099e1bd91939f1309c48041efb9db5f2f584872a899f8aaea955491b",
+      "claim_tx": "e7d15f8036fa9da8aaab022349ec770e55f67309db5e6de13293cee2265c1e93",
+      "balances_before": {
+        "recipient": "485.1150000",
+        "treasury": "1.0100000"
+      },
+      "balances_after": {
+        "recipient": "485.6150000",
+        "treasury": "1.0200000"
+      }
+    },
+    {
+      "case": "reclaim",
+      "step": "lock 20.00 with a 25 second deadline, let it pass, reclaim: the sender gets 20.20 back (amount plus fee) and the treasury keeps nothing",
+      "lock_tx": "1f50897c89a2e2e7847be35884f72a7f77ecf2dc81fd3e06d9ea79286b71c1b1",
+      "reclaim_tx": "56c4023732bbe31abb78d119ad3fa84b13af37dfb35ba3dd53c9098b71f69397",
+      "balances_before": {
+        "sender": "1459.0500000",
+        "treasury": "1.2400000",
+        "recipient": "485.6150000"
+      },
+      "balances_after_lock": {
+        "sender": "1438.8500000",
+        "treasury": "1.2400000"
+      },
+      "balances_after_reclaim": {
+        "sender": "1459.0500000",
+        "treasury": "1.2400000",
+        "recipient": "485.6150000"
+      }
+    }
+  ],
+  "explorer": "https://stellar.expert/explorer/testnet/contract/CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P"
+}
