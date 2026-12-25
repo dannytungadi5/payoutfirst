@@ -15,7 +15,7 @@ const CHANNELS = [
 
 /* The exact quote object that was hashed and put into the lock transaction. */
 const REAL_QUOTE = {
-  asset: "USDC:GBSW2SWUGNVNT3OLCBQC4NPHCPT2R55D5FMTZMQ2PNKKSN2QCE5IX433",
+  asset: "PFT:GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
   channel: "bank_transfer",
   channel_label: "Bank transfer, 1-2 business days",
   expires_at: "2026-12-25T00:00:41Z",
@@ -27,31 +27,32 @@ const REAL_QUOTE = {
   net_usdc: "200.00",
   quote_ttl_hours: 6,
   rate_idr_per_usdc: "16120.50",
-  recipient: "GAJPTLOERWRFWCQVM2KG4I2V5BTR2OUGA644TXOJWXDFJZHRENKMSRS2",
+  recipient: "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
   recipient_min_net_idr: "3000000.00",
-  sender: "GAL2JMRMCWY2OAGEMILCJVRXHGPXCE7W5MLAEWXTEIKNH772XQGZUPZJ",
+  sender: "GDLI63FYUT34PJSMSW2PUCANHXVKNHMLZZ5GQS7UJG676UB7VJYS565I",
   sender_max_fee_usdc: "3.00",
 };
 
-const REAL_HASH = "a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e";
-const BALANCE_ID = "00000000a8cf0f6da4b94e096bee1e5ab1346ed6773c5b6a6ad5178cc6a186cc1c346814";
+const REAL_HASH = "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698";
 
-/* the regression run on the canonical contract, in ledger order. Each hash is
-   an invoke_host_function transaction; the two simulation rejections never
+/* the regression run on the final contract, in ledger order. Each hash is an
+   invoke_host_function transaction; the three simulation rejections never
    reached the network, so they carry a stated result instead of a hash. */
 const RUNS = [
-  { kind: "Lock", hash: "24ada49299e33db8e5cc3e2f73f142d82867a44481b8fe52c4fdc46b3e0be39c", ledger: "6430374" },
-  { kind: "Claim", hash: "565e0291bc077857c327172fa48c4e63faaa1974ac6dc2f7423d1dc49ead0f5c", ledger: "6430375" },
-  { kind: "Rejected", note: "a second claim on the same payment was rejected in simulation with contract error 6, no ledger hash" },
-  { kind: "Lock", hash: "ba6f388bc2a2920675f107ecacde416fb7908312862ac7a5c2293a89d7c52e16", ledger: "6430376" },
-  { kind: "Rejected", hash: "97c2ad834ce18b11ec318ca2e2d1308c626b0a498cba84edaaffa7e8e8a96b0e", ledger: "6430377",
-    note: "third party claim attempt, the transaction failed because the recipient did not authorise it" },
-  { kind: "Lock", hash: "9e912ebb81c3a164f391b9e819adbbe6ac21a0840c0666b045edf50cb69fd063", ledger: "6430378" },
-  { kind: "Reclaim", hash: "7a634a1e04d7a8d91c634d86f32e6047864029f9fda2e720b2811e5eb34f6661", ledger: "6430384" },
-  { kind: "Rejected", note: "a second reclaim was rejected in simulation with error 6, no ledger hash" },
-  { kind: "Lock", hash: "7adf9ee6f99970a7d5ea1de8959240baa429e5dc4b856d9cb4987447a9be101a", ledger: "6430385" },
-  { kind: "Claim", hash: "4f4b4ecd046ff34bd5e6dac7e325086d0844257df32ff58ef35001cbd7c23847", ledger: "6430386",
-    note: "paid a 95 / 5 split in one transaction" },
+  { kind: "Lock", hash: "bfd663d2b589755ce4c89d2a9496067942cef7e1b1f6cc0f01fb982201c1d2b7", ledger: "6431712" },
+  { kind: "Claim", hash: "8ad762202292ae7f64a8c88e228cdf77b9d4906065355f909cde9cfc4f8b80ca", ledger: "6431713" },
+  { kind: "Rejected", note: "a second claim on the same payment was rejected in simulation with AlreadySettled, no ledger hash" },
+  { kind: "Rejected", note: "a third-party claim was rejected in simulation because the recipient did not authorise it, no ledger hash" },
+  { kind: "Lock", hash: "efb31ac413cf8901ffc3fd25d1f8fdbdac0e87714d2b556b2d5000dfda26e0f7", ledger: "6431718" },
+  { kind: "Reclaim", hash: "55062a3637315baaa361e561b13a752970df64f5ae42f8c1d66a87b1bbe19ad7", ledger: "6431723",
+    note: "past the deadline, the sender took the money back" },
+  { kind: "Lock", hash: "34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b", ledger: "6431724" },
+  { kind: "Claim", hash: "f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398", ledger: "6431725",
+    note: "paid a 95 / 5 split in one transaction, two legs" },
+  { kind: "Lock", hash: "26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec", ledger: "6431726" },
+  { kind: "Claim", hash: "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a", ledger: "6431727",
+    note: "signed by a passkey signer on the recipient's account contract" },
+  { kind: "Rejected", note: "a lock without the recipient's signature was rejected in simulation, no ledger hash" },
 ];
 
 /* ------------------------------------------------------------- sha256 */
