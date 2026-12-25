@@ -176,12 +176,21 @@ async function showWallet() {
   if (!state.wallet) { $("addr").textContent = "no wallet yet"; $("wallet-kv").hidden = true; return; }
   $("addr").textContent = state.wallet.publicKey;
   $("wallet-kv").hidden = false;
+  // the same three states as the sender page: reading, could not be read, and an account that
+  // really is not on chain yet. An empty cell would hide all three.
+  $("w-xlm").textContent = "reading...";
+  $("w-pft").textContent = "reading...";
+  $("w-line").textContent = "reading...";
   try {
     const b = await PF.balanceOf(state.wallet.publicKey);
     $("w-xlm").textContent = b.missing ? "not on chain yet" : b.xlm.toFixed(2);
     $("w-pft").textContent = b.missing ? "—" : b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
     $("w-line").textContent = b.trustline ? "yes" : "no";
-  } catch (e) { /* the address is still shown */ }
+  } catch (e) {
+    $("w-xlm").textContent = "could not be read";
+    $("w-pft").textContent = "could not be read";
+    $("w-line").textContent = "could not be read";
+  }
 }
 
 async function createWallet() {

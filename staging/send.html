@@ -388,15 +388,32 @@ async function refreshPayment() {
     $("pay-links").hidden = false;
     $("l-track").href = "./track.html?id=" + p.id;
     showStoredTx(p.id);
-    $("reclaim").hidden = false;
-    // the contract reports EXPIRED once the deadline has passed and LOCKED before it, and the
-    // sender can take the money back in both of those states
-    $("reclaim").disabled = !((p.status === "LOCKED" || p.status === "EXPIRED") && p.expiry <= Date.now() / 1000);
+
+    // Two things decide whether this page may offer a reclaim: whether the wallet in this session
+    // is the sender the payment recorded, and whether the ledger's clock has passed the deadline.
+    // Neither the browser's clock nor the mere existence of a payment can answer either question.
+    const mine = !!state.wallet && p.sender === state.wallet.publicKey;
+    let ledgerNow = Math.floor(Date.now() / 1000);
+    try { ledgerNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
+    const held = p.status === "LOCKED" || p.status === "EXPIRED";
+    const pastDeadline = p.expiry <= ledgerNow;
+    $("reclaim").hidden = !mine;
+    $("reclaim").disabled = !(mine && held && pastDeadline);
+
     card("c-pay", p.status === "LOCKED" ? "waiting" : "done");
-    if (p.status === "CLAIMED") say($("pay-log"), "payment #" + p.id + " is CLAIMED: the recipient took it to their own wallet", "good");
-    else if (p.status === "RECLAIMED") say($("pay-log"), "payment #" + p.id + " is RECLAIMED: the money is back in your wallet", "good");
-    else if (p.expiry <= Date.now() / 1000) say($("pay-log"), "payment #" + p.id + " is still locked and past its deadline, so you can reclaim it", "bad");
-    else say($("pay-log"), "payment #" + p.id + " is held by the escrow; the recipient can claim it until the deadline", "good");
+    if (p.status === "CLAIMED") {
+      say($("pay-log"), "payment #" + p.id + " is CLAIMED: the recipient took it to their own wallet", "good");
+    } else if (p.status === "RECLAIMED") {
+      say($("pay-log"), "payment #" + p.id + " is RECLAIMED: the money is back in your wallet", "good");
+    } else if (!state.wallet) {
+      say($("pay-log"), "payment #" + p.id + " belongs to sender " + PF.short(p.sender) + ". This browser has no wallet, and only the sender can reclaim a payment.", "bad");
+    } else if (!mine) {
+      say($("pay-log"), "payment #" + p.id + " belongs to sender " + PF.short(p.sender) + ", and only that sender can reclaim it. This browser's wallet is " + PF.short(state.wallet.publicKey) + ".", "bad");
+    } else if (pastDeadline) {
+      say($("pay-log"), "payment #" + p.id + " is still locked and past its deadline on the ledger, so you can reclaim it", "bad");
+    } else {
+      say($("pay-log"), "payment #" + p.id + " is held by the escrow; the recipient can claim it until the deadline", "good");
+    }
   } catch (e) {
     say($("pay-log"), PF.readableError(e), "bad");
   }
