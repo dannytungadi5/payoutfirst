@@ -1,179 +1,148 @@
 {
   "network": "testnet",
-  "recorded_at": "2026-12-25T01:32:55Z",
-  "escrow_contract": "CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P",
-  "treasury": "GASUJ6FHEZWI24MSBULAC4FG7IBFWYPN5YW653QGPT4NLYKLACBQQ2TL",
+  "recorded_at": "2026-12-25T03:36:50Z",
+  "escrow_contract": "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA",
   "token_contract": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3",
   "origin": "https://payoutfirst.pages.dev",
   "rp_id": "payoutfirst.pages.dev",
-  "policy": {
-    "allowlist": [
-      "GB46VFNYQLKLV43XAGZX2XPW6DHSR4D6JHJVAI36UFWJUYU6ZISDYTB3"
-    ],
-    "limit": 2500000000,
-    "period_seconds": 120,
-    "reset_clock": "env.ledger().timestamp()"
-  },
-  "accounts": {
-    "relayer": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U",
-    "sender": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
-    "issuer": "GC4CIXXYA237FWR5CNF2MHOUEED5YULLGCQUHEPJ2WBXZVF2HJL3XPX3",
-    "dest_allowed": "GB46VFNYQLKLV43XAGZX2XPW6DHSR4D6JHJVAI36UFWJUYU6ZISDYTB3",
-    "dest_blocked": "GDKRCJ4T5L3R2JTQ52ZC3HDPJ2GHZ6O6ZLMQVMS5MB4JTKCKAKPVWDEU"
-  },
-  "cases": [
-    {
-      "case": "claim in accepted with a passkey signature",
-      "at": "2026-12-25T01:33:39Z",
-      "tx_hash": "f98e52340f79709f6c212d5ad881a1e25c40fa04283410859f0ba3202cadf837",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/f98e52340f79709f6c212d5ad881a1e25c40fa04283410859f0ba3202cadf837",
-      "ledger": 6427752,
-      "status": "GetTransactionStatus.SUCCESS",
-      "expected": "accepted",
-      "payment_id": 39,
-      "step": "escrow pays the account",
-      "successful": true,
-      "fee_charged": "111936",
-      "source_account": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U",
-      "fee_paid_by": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U"
-    },
-    {
-      "case": "payout accepted, destination allowlisted and inside the period limit",
-      "at": "2026-12-25T01:33:45Z",
-      "tx_hash": "cbdaa1c43794f11686155c2f278551dcede45895c9fbd84addfa75183948c595",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/cbdaa1c43794f11686155c2f278551dcede45895c9fbd84addfa75183948c595",
-      "ledger": 6427753,
-      "status": "GetTransactionStatus.SUCCESS",
-      "expected": "accepted",
-      "destination": "GB46VFNYQLKLV43XAGZX2XPW6DHSR4D6JHJVAI36UFWJUYU6ZISDYTB3",
-      "amount": 600000000,
-      "payment_id": 39,
-      "successful": true,
-      "fee_charged": "13490",
-      "source_account": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U",
-      "fee_paid_by": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U"
-    },
-    {
-      "case": "payout refused, destination outside the allowlist",
-      "at": "2026-12-25T01:33:50Z",
-      "tx_hash": "12a9c29d86d7cd5931d5a8bffed4999cd98dd285339e3cbe1f9668096c414c0f",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/12a9c29d86d7cd5931d5a8bffed4999cd98dd285339e3cbe1f9668096c414c0f",
-      "ledger": 6427754,
-      "status": "GetTransactionStatus.FAILED",
-      "expected": "contract error 3 DestinationNotAllowed",
-      "destination": "GDKRCJ4T5L3R2JTQ52ZC3HDPJ2GHZ6O6ZLMQVMS5MB4JTKCKAKPVWDEU",
-      "payment_id": 40,
-      "contract_error": 3,
-      "contract_error_name": "DestinationNotAllowed",
-      "successful": false,
-      "fee_charged": "11446",
-      "source_account": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U",
-      "fee_paid_by": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U"
-    },
-    {
-      "case": "payout refused, over the period limit",
-      "at": "2026-12-25T01:33:54Z",
-      "tx_hash": "8022a206d23fb4491f4f1f14e5c0a345c9ef3eceb2e26e0b5b5c6d40c9803944",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/8022a206d23fb4491f4f1f14e5c0a345c9ef3eceb2e26e0b5b5c6d40c9803944",
-      "ledger": 6427755,
-      "status": "GetTransactionStatus.FAILED",
-      "expected": "contract error 4 PeriodLimitExceeded",
-      "spent_so_far": 600000000,
-      "payment_id": 41,
-      "contract_error": 4,
-      "contract_error_name": "PeriodLimitExceeded",
-      "successful": false,
-      "fee_charged": "11446",
-      "source_account": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U",
-      "fee_paid_by": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U"
-    },
-    {
-      "case": "payout from an account with no XLM, fee paid by the relayer",
-      "at": "2026-12-25T01:34:05Z",
-      "tx_hash": "cec98ddc396614199b5e010432c02c8ef7cfd9a407006ea87fc86ffd017cf97a",
-      "explorer": "https://stellar.expert/explorer/testnet/tx/cec98ddc396614199b5e010432c02c8ef7cfd9a407006ea87fc86ffd017cf97a",
-      "ledger": 6427757,
-      "status": "GetTransactionStatus.SUCCESS",
-      "expected": "accepted",
-      "payment_id": 42,
-      "claim_in_tx": "bff333f7608eb083955917cf2b06309bcdf203a29d0fa028af2b7cd05f9b5cbd",
-      "account_xlm_before": null,
-      "account_xlm_after": null,
-      "relayer_xlm_before": "19995.0363275",
-      "relayer_xlm_after": "19995.0333353",
-      "successful": true,
-      "fee_charged": "13490",
-      "source_account": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U",
-      "fee_paid_by": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U"
-    }
-  ],
-  "token": {
-    "contract": "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3",
-    "kind": "the token the escrow cases already used",
-    "issuer": "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
-    "sender_balance": "4000000000"
-  },
-  "account_contract": "CC33A5ZEFTKABFVSM2HNOEYMRDFFRCHPTEK653JDZBMZURXHAZX7MPCO",
-  "deploy_tx": "1b47247a6e9ac8505082ada96354e4b2fd21725be94e584cab71fc30f9be9552",
-  "init_tx": "bf6d27f6fd1141e1a95c32d34ac67c8a596bb2490daf16f1660542ac42ac9ad1",
+  "account_contract": "CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667",
+  "deploy_tx": "a7e58e65ea7820065dd50e602b529ea154dd042fbd3d66f50f50800cfe60e8bb",
+  "init_tx": "f70e48fa218c9575f7452ad02c7eaa2fee21186d1cb16621ca32af27cbff3532",
   "passkey": {
     "credential_id": "uXsnnHC15pSRSN-cGeIxKg",
     "public_key_uncompressed": "044a9f4415d89cadd6135b5ac5963e84335cb87bde845c4207d9994a5affd58cc06448f2c83a69fc7fba4ff939442f68c91cb879a11aae3988a4fd23e403c1b25d",
     "curve": "secp256r1 (P-256)",
     "verified_by": "__check_auth: WebAuthn assertion, challenge = base64url(payload hash)"
   },
-  "account_xlm_balance": null,
-  "token_balance_sender": "4000000000",
-  "payments": {
-    "passkey_claim": 39,
-    "allowlist": 40,
-    "period_limit": 41,
-    "zero_xlm": 42
-  },
-  "lock_txs": {
-    "passkey_claim": "dc6924b5d692945e0d87235d1e52cfddff471eb4239c1f92077cc15fafa6c48f",
-    "allowlist": "a65b32be72ab42d726890f1c3c1406a95f296f984d36c84c413c97617485bd5a",
-    "period_limit": "1d2c70ed8eec2c928bedbcf1cabffc2bee2e8b67186d3900c9d66221c3a68404",
-    "zero_xlm": "dccc34a6ce2bec12fd7e949b581a89654c351c9b6e28380e50970c682608a9b1"
-  },
-  "summary": {
-    "account_contract": "CC33A5ZEFTKABFVSM2HNOEYMRDFFRCHPTEK653JDZBMZURXHAZX7MPCO",
-    "passkey_signer": {
-      "credential_id": "uXsnnHC15pSRSN-cGeIxKg",
-      "public_key_uncompressed": "044a9f4415d89cadd6135b5ac5963e84335cb87bde845c4207d9994a5affd58cc06448f2c83a69fc7fba4ff939442f68c91cb879a11aae3988a4fd23e403c1b25d",
-      "curve": "secp256r1 (P-256)",
-      "verified_by": "__check_auth: WebAuthn assertion, challenge = base64url(payload hash)"
-    },
-    "policy": {
-      "allowlist": [
-        "GB46VFNYQLKLV43XAGZX2XPW6DHSR4D6JHJVAI36UFWJUYU6ZISDYTB3"
-      ],
-      "limit": 2500000000,
-      "period_seconds": 120,
-      "reset_clock": "env.ledger().timestamp()"
-    },
-    "required_hashes": {
-      "claim_in_with_passkey": "f98e52340f79709f6c212d5ad881a1e25c40fa04283410859f0ba3202cadf837",
-      "payout_accepted_allowlisted": "cbdaa1c43794f11686155c2f278551dcede45895c9fbd84addfa75183948c595",
-      "refused_destination_not_allowed": "12a9c29d86d7cd5931d5a8bffed4999cd98dd285339e3cbe1f9668096c414c0f",
-      "refused_period_limit_exceeded": "8022a206d23fb4491f4f1f14e5c0a345c9ef3eceb2e26e0b5b5c6d40c9803944",
-      "payout_from_zero_xlm_account": "cec98ddc396614199b5e010432c02c8ef7cfd9a407006ea87fc86ffd017cf97a",
-      "claim_in_for_zero_xlm_case": "bff333f7608eb083955917cf2b06309bcdf203a29d0fa028af2b7cd05f9b5cbd"
-    },
-    "account_xlm_balance": "0.0000000 - the contract address has no account entry in Horizon and never signs a transaction",
-    "who_pays_the_fee": "the relayer GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U, source account of every transaction",
-    "why_two_steps": "Soroban allows one operation per transaction, and the passkey can only guard calls the account is not the invoker of. A payout is therefore two transactions: escrow.claim_to pays the account, then token.transfer moves the money out under the policy.",
-    "known_limits": [
-      "passkey rotation is not implemented. There is no admin entry point on the account: Soroban treats require_auth for the current contract as already satisfied, so any such entry point would be open to anyone.",
-      "the policy is enforced on the outgoing transfer; an incoming claim is never refused by the account."
+  "policy": {
+    "allowlist": [
+      "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY"
     ],
-    "without_the_passkey": {
-      "tx_hash": "18d4853aa5b38c34fd4c30fb8f4a7efe317b447e4573bca33c317afee7d0d49f",
+    "limit": 200000000,
+    "period_seconds": 120,
+    "reset_clock": "env.ledger().timestamp()"
+  },
+  "accounts": {
+    "relayer": "GCS4247SKKHZSDLNUN4DJT7XUKARGZKMWOGLJLH3K5SAFDUHQTDTOI2U",
+    "sender": "GB46VFNYQLKLV43XAGZX2XPW6DHSR4D6JHJVAI36UFWJUYU6ZISDYTB3",
+    "issuer": "GC4CIXXYA237FWR5CNF2MHOUEED5YULLGCQUHEPJ2WBXZVF2HJL3XPX3",
+    "dest_allowed": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
+    "dest_blocked": "GDKRCJ4T5L3R2JTQ52ZC3HDPJ2GHZ6O6ZLMQVMS5MB4JTKCKAKPVWDEU"
+  },
+  "locks": {
+    "passkey_claim": {
+      "payment_id": 9,
+      "tx": "0a9e18d8ea93b38ac655b3f99b15bc5a7e91fd2e7fdb6fe1e41fc75dbe738d51",
+      "destination": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
+      "payout_id": 2001,
+      "net": 100000000,
+      "error": null
+    },
+    "not_allowlisted": {
+      "payment_id": 10,
+      "tx": "e9580a354de2872a223bbcd31fe6e849efe8961c981aff5a8dfb398e38618140",
+      "destination": "GDKRCJ4T5L3R2JTQ52ZC3HDPJ2GHZ6O6ZLMQVMS5MB4JTKCKAKPVWDEU",
+      "payout_id": 2002,
+      "net": 20000000,
+      "error": null
+    },
+    "period_limit": {
+      "payment_id": 11,
+      "tx": "164746b321270a86db11e423aa5e287011d3d0b27a0af433adccee5a53abc35c",
+      "destination": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
+      "payout_id": 2003,
+      "net": 150000000,
+      "error": null
+    },
+    "zero_xlm": {
+      "payment_id": 12,
+      "tx": "859a8b782cb3fe4ea47be962421da7650d67680fc177d45036ef751f4bc08b45",
+      "destination": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
+      "payout_id": 2004,
+      "net": 30000000,
+      "error": null
+    }
+  },
+  "cases": [
+    {
+      "case": "claim accepted with a passkey signature",
+      "at": "2026-12-25T03:36:55Z",
+      "tx_hash": "039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10",
+      "ledger": 6429231,
+      "status": "GetTransactionStatus.SUCCESS",
+      "payment_id": 9,
+      "destination": "GDBIZL2JZ5KERNPASWKDPTGBUPPRALCBI45JZTSFU6FR73LQVHIURIBY",
+      "payout_id": 2001
+    },
+    {
+      "case": "claim refused by the account: the claim names a destination that is neither the locked one nor on the allowlist",
+      "at": "2026-12-25T03:37:00Z",
+      "tx_hash": "ccdd5434e5cc29199325cfbb8ccdc7bd78f8a13628848414aaf2f6da63a5187d",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/ccdd5434e5cc29199325cfbb8ccdc7bd78f8a13628848414aaf2f6da63a5187d",
+      "ledger": 6429232,
       "status": "GetTransactionStatus.FAILED",
-      "ledger": 6427770,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/18d4853aa5b38c34fd4c30fb8f4a7efe317b447e4573bca33c317afee7d0d49f",
-      "successful": false,
-      "note": "the same escrow.claim_to call submitted with no auth entry for the account is refused by the ledger, so the passkey is what authorises a payout"
+      "payment_id": 10,
+      "destination": "GDKRCJ4T5L3R2JTQ52ZC3HDPJ2GHZ6O6ZLMQVMS5MB4JTKCKAKPVWDEU",
+      "note": "the escrow accepted this destination because it is the one locked for the payment; the account refused it",
+      "simulation_error": "HostError: Error(Auth, InvalidAction)",
+      "contract_error": 3,
+      "contract_error_name": "DestinationNotAllowed"
+    },
+    {
+      "case": "claim refused over the period limit",
+      "at": "2026-12-25T03:37:05Z",
+      "tx_hash": "4b6e91b9c4d14b63905f97419a7a96b192c1324774a8c222ddadc57394e31c6e",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/4b6e91b9c4d14b63905f97419a7a96b192c1324774a8c222ddadc57394e31c6e",
+      "ledger": 6429233,
+      "status": "GetTransactionStatus.FAILED",
+      "payment_id": 11,
+      "spent_so_far": 100000000,
+      "note": "the on-chain transaction is the hash; the contract error code comes from simulation, because failed Soroban transactions do not carry diagnostic events",
+      "simulation_error": "HostError: Error(Auth, InvalidAction)",
+      "contract_error": 4,
+      "contract_error_name": "PeriodLimitExceeded"
+    },
+    {
+      "case": "claim from an account with no XLM, fee paid by the relayer",
+      "at": "2026-12-25T03:37:10Z",
+      "tx_hash": "0e08711d458a4338a423914292c60aa962a8ea0fe28de363be288a482852030d",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/0e08711d458a4338a423914292c60aa962a8ea0fe28de363be288a482852030d",
+      "ledger": 6429234,
+      "status": "GetTransactionStatus.SUCCESS",
+      "payment_id": 12,
+      "account_xlm_before": null,
+      "account_xlm_after": null,
+      "relayer_xlm_before": "19992.9234977",
+      "relayer_xlm_after": "19992.9214210"
+    },
+    {
+      "case": "claim refused by the account: the locked destination is not on the allowlist",
+      "at": "2026-12-25T03:38:50Z",
+      "tx_hash": "1a3c39c861e1a8b50915140bb7a686305e4b3a92be501a20aaef940a8ba2bd99",
+      "explorer": "https://stellar.expert/explorer/testnet/tx/1a3c39c861e1a8b50915140bb7a686305e4b3a92be501a20aaef940a8ba2bd99",
+      "ledger": 6429253,
+      "status": "GetTransactionStatus.FAILED",
+      "payment_id": 13,
+      "lock_tx": "bcf13551871bf67cf44e276a872bd4754d5d81bf04bea9a8ab8621dc0ef43e5d",
+      "locked_destination": "GDKRCJ4T5L3R2JTQ52ZC3HDPJ2GHZ6O6ZLMQVMS5MB4JTKCKAKPVWDEU",
+      "note": "the escrow accepts this claim, because that destination is the one locked for the payment; the account refuses it. This is the isolated proof that the policy is the account's.",
+      "simulation_error": "HostError: Error(Auth, InvalidAction)",
+      "contract_error": 3,
+      "contract_error_name": "DestinationNotAllowed"
+    }
+  ],
+  "receipt": {
+    "file": "evidence/receipt-9.json",
+    "checks": {
+      "original": {
+        "file": "evidence/receipt-9.json",
+        "result": "VALID: signature, escrow record and ledger all agree"
+      },
+      "tampered_net_plus_one": {
+        "file": "evidence/receipt-9-tampered.json",
+        "result": "INVALID: signature does not verify against the passkey public key in the receipt"
+      }
     }
   }
 }
