@@ -25,6 +25,9 @@
   .totals{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-top:10px}
   .totals b{color:#fff}
   .mono{font-family:ui-monospace,monospace;font-size:11.5px}
+  code{overflow-wrap:anywhere;word-break:break-word}
+  .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -2px}
+  @media (max-width:560px){ body{padding:12px} h1{font-size:18px} table{font-size:12px} th,td{padding:6px} .mono{font-size:10.5px} .disc{font-size:12px} }
   .s-LOCKED,.s-NO_MUXED_ID,.s-NON_MUXED{color:var(--dim)}.s-UNKNOWN{color:var(--warnc)}
 </style>
 </head>
@@ -48,14 +51,14 @@
 
 <section>
   <h2>Live payouts, grouped by to_muxed_id <span class="tag" id="sourceTag">LIVE SCAN NOT RUN</span></h2>
-  <table>
+  <div class="tablewrap"><table>
     <thead><tr>
-      <th>payout</th><th>muxed id</th><th>muxed contract address (W)</th><th class="num">net owed</th><th class="num">paid to the legs</th><th>legs, from the claim event</th><th>state</th><th>tx</th>
+      <th>payout</th><th>muxed id</th><th>muxed contract address (W)</th><th class="num">net</th><th class="num">paid to the legs</th><th>legs, from the claim event</th><th>state</th><th>tx</th>
     </tr></thead>
     <tbody id="rows"><tr><td colspan="8" style="color:var(--dim)">nothing reconciled yet</td></tr></tbody>
-  </table>
+  </table></div>
   <div class="totals" id="totals"></div>
-  <p class="disc">Each row is one payment: the net it locked, the transfers the settlement actually made to its legs, and the state those two agree on. A payment locked with a plain destination shows no muxed id.</p>
+  <p class="disc">Each row is one payment: the net it locked, the transfers the settlement actually made to its legs, and the state those two agree on. A payment locked with a plain destination shows no muxed id. The difference below is paid minus settled net, so it only counts payments that have already settled; payments still locked are counted separately and never as a shortfall.</p>
 </section>
 
 <section>
@@ -66,10 +69,10 @@
 <section>
   <h2>Historical recorded payouts <span class="tag" id="historicalTag">HISTORICAL · LEGACY CONTRACT</span></h2>
   <p class="disc">These three recorded rows belong to the earlier contract shown above. They are retained for reference, not mixed into the live canonical scan or totals.</p>
-  <table>
+  <div class="tablewrap"><table>
     <thead><tr><th>payout</th><th>muxed id</th><th>muxed contract address (W)</th><th class="num">net owed</th><th class="num">received</th><th>state</th><th>tx</th></tr></thead>
     <tbody id="historicalRows"><tr><td colspan="7" style="color:var(--dim)">loading historical evidence…</td></tr></tbody>
-  </table>
+  </table></div>
   <div class="totals" id="historicalTotals"></div>
   <h3>Historical events</h3>
   <pre id="historicalEvents">loading…</pre>
@@ -281,7 +284,10 @@ function render(events, escrow, treasury) {
   }
   const rows = [];
   const lines = [];
-  let owed = 0n, got = 0n, feePaid = 0n;
+  // settled net and what the settlements actually paid are the two numbers that must agree.
+  // Payments still locked, and payments already reclaimed, are counted on their own line and
+  // never folded into a shortfall: nothing is missing while a payment is simply not due yet.
+  let settledNet = 0n, paid = 0n, stillLocked = 0n, reclaimedTotal = 0n, feePaid = 0n;
 
   for (const [payoutId, lock] of locks) {
     const claim = claims.get(payoutId) || null;
@@ -291,24 +297,24 @@ function render(events, escrow, treasury) {
 
     if (reclaimed) {
       st = "RECLAIMED";
+      if (reclaimed.amount !== null) reclaimedTotal += BigInt(reclaimed.amount);
     } else if (!claim) {
       st = "LOCKED";
+      if (lock.net !== null) stillLocked += BigInt(lock.net);
     } else {
       shares = legShares(BigInt(claim.amount), legs);
       const inTx = byTx.get(claim.tx) || [];
       const legAddrs = new Set(legs.map((l) => l.to));
-      // every leg is paid by the escrow in the settlement transaction, one transfer each
       const toLegs = inTx.filter((t) => t.from === escrow && legAddrs.has(t.to));
       received = toLegs.reduce((a, t) => a + BigInt(t.amount), 0n);
       const want = BigInt(claim.amount);
+      settledNet += want;
+      paid += received;
       st = toLegs.length === 0 ? "MISSING" : received === want ? "MATCHED" : received < want ? "UNDERPAID" : "OVERPAID";
       if (treasury) {
         feePaid += inTx.filter((t) => t.from === escrow && t.to === treasury).reduce((a, t) => a + BigInt(t.amount), 0n);
       }
     }
-
-    if (lock.net !== null && !reclaimed) owed += BigInt(lock.net);
-    if (received !== null) got += received;
 
     const net = claim ? BigInt(claim.amount) : (lock.net === null ? null : BigInt(lock.net));
     const muxedId = claim ? claim.muxedId : lock.muxedId;
@@ -332,8 +338,12 @@ function render(events, escrow, treasury) {
       <td class="s-${r.st}">${r.st.replaceAll("_", " ")}</td>
       <td>${r.txs.length ? r.txs.map((h) => `<a class="mono" href="https://stellar.expert/explorer/testnet/tx/${h}" target="_blank" rel="noreferrer">${h.slice(0, 10)}…</a>`).join("<br>") : "—"}</td>
     </tr>`).join("") : '<tr><td colspan="8" style="color:var(--dim)">no lock events in this window</td></tr>';
-  $("totals").innerHTML = `<span>net owed <b>${XLM(owed)}</b></span><span>paid to the locked legs <b>${XLM(got)}</b></span>` +
-    `<span>difference <b>${XLM(got - owed)}</b></span>` +
+
+  $("totals").innerHTML = `<span>settled net <b>${XLM(settledNet)}</b></span>` +
+    `<span>paid to the legs <b>${XLM(paid)}</b></span>` +
+    `<span>difference <b>${XLM(paid - settledNet)}</b></span>` +
+    `<span>still locked, not due yet <b>${XLM(stillLocked)}</b></span>` +
+    `<span>reclaimed <b>${XLM(reclaimedTotal)}</b></span>` +
     (treasury ? `<span>fee to the treasury <b>${XLM(feePaid)}</b></span>` : "") +
     `<span>records <b>${rows.length}</b></span>`;
 
@@ -342,7 +352,7 @@ function render(events, escrow, treasury) {
   for (const [id, r] of reclaims) lines.push(`reclaim  ledger ${r.ledger}  payout ${id}  returned ${XLM(r.amount)}  tx ${r.tx}`);
   for (const t of transfers) lines.push(`transfer ledger ${t.ledger}  ${t.from} → ${t.to}  ${XLM(t.amount)}  tx ${t.tx}`);
   $("events").textContent = lines.join("\n") || "no events";
-  return { payouts: rows.length, states: rows.map((r) => r.st) };
+  return { payouts: rows.length, states: rows.map((r) => r.st), settledNet, paid, stillLocked };
 }
 
 async function reconcile() {
@@ -355,16 +365,23 @@ async function reconcile() {
     try { treasury = await readTreasury(escrow); } catch (e) { treasury = null; }
     const latest = await rpcCall("getLatestLedger", {});
     const startLedger = Math.max(1, latest.sequence - back);
-    const res = await rpcCall("getEvents", {
-      startLedger,
-      filters: [{ type: "contract", contractIds: [escrow, token] }],
-      limit: 200,
-    });
-    const events = (res.events || []).filter((e) => e.inSuccessfulContractCall !== false);
-    const summary = render(events, escrow, treasury);
+    // RPC answers one page at a time. Follow the cursor until it runs out, so a busy window is
+    // never silently truncated at the first 200 events.
+    let events = [], cursor = null, pages = 0;
+    do {
+      const params = cursor
+        ? { cursor, filters: [{ type: "contract", contractIds: [escrow, token] }], limit: 200 }
+        : { startLedger, filters: [{ type: "contract", contractIds: [escrow, token] }], limit: 200 };
+      const res = await rpcCall("getEvents", params);
+      events = events.concat(res.events || []);
+      cursor = res.cursor || null;
+      pages += 1;
+    } while (cursor && pages < 40);
+    const usable = events.filter((e) => e.inSuccessfulContractCall !== false);
+    const summary = render(usable, escrow, treasury);
     $("sourceTag").textContent = "LIVE SCAN";
     $("eventsTag").textContent = "LIVE FROM RPC";
-    $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${latest.sequence} · ${events.length} contract events · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
+    $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${latest.sequence} (${pages} page${pages === 1 ? "" : "s"}, ${events.length} contract events) · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
       (treasury ? ` · fee paid to ${treasury}` : " · the treasury address could not be read, so the fee line is left out");
   } catch (e) {
     $("log").textContent = "ERROR " + e.message;
