@@ -832,9 +832,23 @@ input[type="range"]::-moz-range-thumb {
 
 /* the sticky stack is the header plus the tab bar; every anchor jump and
    tab switch has to clear both, or the heading lands under the bar */
+html { scroll-padding-top: 136px; }
 main > section[id], main > div.panel[id] { scroll-margin-top: 136px; }
-@media (max-width: 900px) { main > section[id], main > div.panel[id] { scroll-margin-top: 116px; } }
-#reconcile { scroll-margin-top: 136px; }
+/* every block in the replay tab, not just the panel heading */
+#demo section[id], #demo .compare, #demo .rules, #demo .payments,
+#demo .recorded, #demo .recorded > *, #reconcile { scroll-margin-top: 136px; }
+@media (max-width: 900px) {
+  html { scroll-padding-top: 116px; }
+  main > section[id], main > div.panel[id],
+  #demo section[id], #demo .compare, #demo .rules, #demo .payments,
+  #demo .recorded, #demo .recorded > *, #reconcile { scroll-margin-top: 116px; }
+}
+.lf-live {
+  margin: 18px 0 0; font-size: 14px; line-height: 1.6; color: #a0a0aa; max-width: 720px;
+}
+.lf-live a { color: var(--acid); text-decoration: none; border-bottom: 1px solid rgba(204, 255, 0, 0.4); padding-bottom: 2px; }
+.lf-live a:hover { border-bottom-color: var(--acid); }
+.lf-live a:focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
 
 .land-hero {
   display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 44px; align-items: start;

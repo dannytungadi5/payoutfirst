@@ -253,44 +253,6 @@
   });
 })();
 
-  /* --------------------------------------------------- the live flow slots
-     Nothing here touches the chain yet. When the flow module lands, its
-     callbacks call payoutFlow.update({...}) and the page keeps its shape:
-     only the source of these five values changes. */
-  var flowBox = document.getElementById("liveFlow");
-  var flowEls = {
-    wallet: document.getElementById("lfWallet"),
-    route: document.getElementById("lfRoute"),
-    hash: document.getElementById("lfHash"),
-    status: document.getElementById("lfStatus"),
-    explorer: document.getElementById("lfExplorer")
-  };
-
-  function shortHash(h) { return h ? h.slice(0, 10) + "\u2026" + h.slice(-6) : "\u2014"; }
-
-  function updateFlow(next) {
-    next = next || {};
-    if (next.state && flowBox) flowBox.dataset.state = next.state;
-    if (next.note && flowBox) {
-      var note = flowBox.querySelector(".sub-k");
-      if (note) note.textContent = next.note;
-    }
-    if (next.wallet && flowEls.wallet) flowEls.wallet.textContent = next.wallet;
-    if (next.route && flowEls.route) flowEls.route.textContent = next.route;
-    if (next.status && flowEls.status) flowEls.status.textContent = next.status;
-    if (next.hash) {
-      if (flowEls.hash) flowEls.hash.textContent = shortHash(next.hash);
-      if (flowEls.explorer) {
-        flowEls.explorer.textContent = shortHash(next.hash);
-        if (next.explorer) {
-          flowEls.explorer.href = next.explorer;
-          flowEls.explorer.target = "_blank";
-          flowEls.explorer.rel = "noopener noreferrer";
-        }
-      }
-    }
-  }
-
   /* ---------------- keep the channel and the split across a reload -------- */
   (function rememberChoice() {
     var KEY = "pf-replay-choice";
@@ -333,4 +295,3 @@
     else window.addEventListener("load", restore);
   })();
 
-  window.payoutFlow = { update: updateFlow };
