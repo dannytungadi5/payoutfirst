@@ -256,7 +256,13 @@ async function run() {
       return;
     }
   } catch (e) {
-    line("info", "Account signer could not be read", String((e && e.message) || e).slice(0, 200));
+    // a receipt is only worth something if the key that signed it is the key the account records.
+    // If that cannot be read, the answer is INVALID, never a quiet pass.
+    line("fail", "Account signer could not be read", String((e && e.message) || e).slice(0, 200));
+    verdict(false, "INVALID",
+      "The signature is genuine, but the signer recorded by the account contract could not be read, so nothing ties this receipt to the account it names. Treat it as unproven.");
+    $("verify").disabled = false;
+    return;
   }
 
   // 2. the contract's own record
