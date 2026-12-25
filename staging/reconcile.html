@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PayoutFirst staging — reconciliation</title>
+<style>
+  :root{--bg:#0d0d0d;--ink:#c6f432;--dim:#93a86a;--line:#26331a;--card:#12160e;--bad:#ff7a59;--warnc:#ffc857}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eaeaea;font:15px/1.5 system-ui,sans-serif;padding:18px}
+  h1{font-size:20px;margin:0 0 6px;color:var(--ink)}
+  a{color:var(--ink)}
+  .disc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--dim);margin:0 0 14px}
+  section{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--card)}
+  h2{font-size:13px;margin:0 0 10px;color:var(--ink);letter-spacing:.06em;text-transform:uppercase}
+  label{display:block;font-size:12px;color:var(--dim);margin:8px 0 3px}
+  input{width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0a0c08;color:#fff;font:inherit}
+  button{margin-top:10px;padding:11px 14px;border-radius:9px;border:0;background:var(--ink);color:#0d0d0d;font:inherit;font-weight:700;cursor:pointer}
+  pre{white-space:pre-wrap;word-break:break-all;font-size:12px;color:#cfcfcf;background:#0a0c08;border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0 0}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--dim);font-weight:500;font-size:11px;letter-spacing:.05em;text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:8px;border-bottom:1px dashed #1b2413;vertical-align:top;word-break:break-all}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#1b2413;color:var(--ink);white-space:nowrap}
+  .s-MATCHED{color:var(--ink)}.s-RECLAIMED{color:var(--dim)}.s-UNDERPAID{color:var(--warnc)}.s-OVERPAID{color:var(--warnc)}.s-MISSING{color:var(--bad)}
+  .totals{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin-top:10px}
+  .totals b{color:#fff}
+  .mono{font-family:ui-monospace,monospace;font-size:11.5px}
+</style>
+</head>
+<body>
+<h1>PayoutFirst — reconciliation</h1>
+<p class="disc">
+  Reads contract events from Soroban RPC <code>getEvents</code>. Payouts come from the escrow contract's
+  <code>lock</code> events, the muxed contract address (W) for each payout comes from its <code>claimto</code> event,
+  and the money is counted from the token's <code>transfer</code> events that carry <code>to_muxed_id</code>,
+  grouped per id. Testnet only, no real money. <a href="./">back to staging</a>
+</p>
+
+<section>
+  <h2>Source</h2>
+  <label>Escrow contract</label><input id="escrow" spellcheck="false" />
+  <label>Token contract</label><input id="token" spellcheck="false" />
+  <label>Ledgers to scan back from the latest</label><input id="window" value="3000" />
+  <button id="run">Reconcile</button>
+  <pre id="log">idle</pre>
+</section>
+
+<section>
+  <h2>Payouts, grouped by to_muxed_id</h2>
+  <table>
+    <thead><tr>
+      <th>payout</th><th>muxed id</th><th>muxed contract address (W)</th><th class="num">net owed</th><th class="num">received</th><th>state</th><th>tx</th>
+    </tr></thead>
+    <tbody id="rows"><tr><td colspan="7" style="color:var(--dim)">nothing reconciled yet</td></tr></tbody>
+  </table>
+  <div class="totals" id="totals"></div>
+</section>
+
+<section>
+  <h2>Events read <span class="tag">LIVE FROM RPC</span></h2>
+  <pre id="events">none</pre>
+</section>
+
+<script src="sdk.js"></script>
+<script>
+const RPC = "https://soroban-testnet.stellar.org";
+const DEFAULTS = {
+  escrow: "CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P",
+  token: "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3",
+};
+const $ = (id) => document.getElementById(id);
+const XLM = (n) => (Number(n) / 1e7).toFixed(7);
+const S = window.StellarSdk;
+
+let rpcId = 0;
+async function rpcCall(method, params) {
+  const res = await fetch(RPC, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }),
+  });
+  const body = await res.json();
+  if (body.error) throw new Error(`${method}: ${body.error.message}`);
+  return body.result;
+}
+
+const native = (b64) => {
+  try { return S.scValToNative(S.xdr.ScVal.fromXDR(b64, "base64")); }
+  catch (e) { return { undecoded: b64 }; }
+};
+
+function big(v) { return typeof v === "bigint" ? v.toString() : String(v); }
+
+// contract events -> payouts, muxed addresses, transfers
+function readEvents(events) {
+  const locks = new Map(), claims = new Map(), transfers = [], reclaims = new Map();
+
+  for (const e of events) {
+    const topics = (e.topic || []).map(native);
+    const value = native(e.value);
+    const kind = topics[0];
+    const id = topics[1] !== undefined ? big(topics[1]) : null;
+
+    if (kind === "lock" && Array.isArray(value)) {
+      // [sender, recipient, token, amount, net, route, deadline, quote_hash, fee]
+      locks.set(id, {
+        payout: id,
+        amount: big(value[3]),
+        net: big(value[4]),
+        route: String(value[5]),
+        fee: value[8] !== undefined ? big(value[8]) : null,
+        tx: e.txHash,
+        ledger: e.ledger,
+      });
+    } else if (kind === "claimto" && Array.isArray(value)) {
+      // [muxed contract address (W), muxed id, amount]
+      claims.set(id, { payout: id, w: String(value[0]), muxedId: big(value[1]), amount: big(value[2]), tx: e.txHash, ledger: e.ledger });
+    } else if (kind === "reclaim" && Array.isArray(value)) {
+      reclaims.set(id, { payout: id, amount: big(value[1]), tx: e.txHash, ledger: e.ledger });
+    } else if (kind === "transfer" && value && typeof value === "object" && value.to_muxed_id !== undefined) {
+      // the token reports a transfer to a muxed contract address as {amount, to_muxed_id}
+      transfers.push({
+        muxedId: big(value.to_muxed_id),
+        amount: big(value.amount),
+        from: String(topics[1] || ""),
+        to: String(topics[2] || ""),
+        tx: e.txHash,
+        ledger: e.ledger,
+      });
+    }
+  }
+  return { locks, claims, transfers, reclaims };
+}
+
+function bucketTransfers(transfers) {
+  const buckets = new Map();
+  for (const t of transfers) {
+    const b = buckets.get(t.muxedId) || { muxedId: t.muxedId, total: 0n, count: 0, txs: [], ledgers: [] };
+    b.total += BigInt(t.amount);
+    b.count += 1;
+    b.txs.push(t.tx);
+    b.ledgers.push(t.ledger);
+    buckets.set(t.muxedId, b);
+  }
+  return buckets;
+}
+
+// strkey for a muxed contract address (W...): version byte 22<<3, then the 32 contract bytes,
+// then the muxed id as 8 big-endian bytes, then a CRC16-XModem checksum, base32 encoded.
+// Checked against stellar-sdk 17.5.0 encodeMuxedContractAddress for ids 1001 and 2002: same string.
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function crc16(bytes) {
+  let crc = 0;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}
+function base32enc(bytes) {
+  let bits = 0, val = 0, out = "";
+  for (const b of bytes) {
+    val = (val << 8) | b; bits += 8;
+    while (bits >= 5) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += B32[(val << (5 - bits)) & 31];
+  return out;
+}
+function base32dec(str) {
+  let bits = 0, val = 0; const out = [];
+  for (const ch of str) {
+    const i = B32.indexOf(ch);
+    if (i < 0) continue;
+    val = (val << 5) | i; bits += 5;
+    if (bits >= 8) { out.push((val >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  return Uint8Array.from(out);
+}
+function wAddress(muxedId, base) {
+  const contract = base || $("escrow").value.trim() || DEFAULTS.escrow;
+  if (typeof S.encodeMuxedContractAddress === "function") {
+    try { return S.encodeMuxedContractAddress(contract, String(muxedId)); } catch (e) { /* fall through */ }
+  }
+  try {
+    const body = base32dec(contract).subarray(1, 33);      // skip the version byte and the checksum
+    const payload = new Uint8Array(41);
+    payload[0] = 22 << 3;
+    payload.set(body, 1);
+    new DataView(payload.buffer).setBigUint64(33, BigInt(muxedId));
+    const crc = crc16(payload);
+    const full = new Uint8Array(43);
+    full.set(payload, 0);
+    full[41] = crc & 255;
+    full[42] = (crc >> 8) & 255;
+    return base32enc(full);
+  } catch (e) { return "W? " + e.message; }
+}
+
+function state(bucket, expected) {
+  if (!bucket) return "MISSING";
+  const got = bucket.total, want = BigInt(expected || "0");
+  if (got === want) return "MATCHED";
+  return got < want ? "UNDERPAID" : "OVERPAID";
+}
+
+function render(events) {
+  const { locks, claims, transfers, reclaims } = readEvents(events);
+  const buckets = bucketTransfers(transfers);
+
+  // every payout the escrow knows about, keyed by payment id, joined to its muxed id
+  const rows = [];
+  let owed = 0n, got = 0n;
+  for (const [payoutId, lock] of locks) {
+    const claim = claims.get(payoutId) || null;
+    const reclaimed = reclaims.get(payoutId) || null;
+    const muxedId = claim ? claim.muxedId : null;
+    const bucket = muxedId ? buckets.get(muxedId) : null;
+    const st = reclaimed ? "RECLAIMED" : muxedId ? state(bucket, lock.net) : "MISSING";
+    if (!reclaimed) owed += BigInt(lock.net);
+    if (bucket) got += bucket.total;
+    rows.push({
+      payout: payoutId, muxedId, w: muxedId ? wAddress(muxedId, claim.w) : "—",
+      expected: XLM(lock.net), received: bucket ? XLM(bucket.total) : "0.0000000",
+      st, txs: bucket ? bucket.txs : [], route: lock.route, fee: lock.fee ? XLM(lock.fee) : null,
+    });
+  }
+
+  $("rows").innerHTML = rows.length ? rows.map((r) => `<tr>
+      <td class="mono">${r.payout}</td>
+      <td class="mono">${r.muxedId || "—"}</td>
+      <td class="mono">${r.w}</td>
+      <td class="num">${r.expected}</td>
+      <td class="num">${r.received}</td>
+      <td class="s-${r.st}">${r.st}</td>
+      <td>${r.txs.length ? r.txs.map((h) => `<a class="mono" href="https://stellar.expert/explorer/testnet/tx/${h}" target="_blank" rel="noreferrer">${h.slice(0, 10)}…</a>`).join("<br>") : "—"}</td>
+    </tr>`).join("") : '<tr><td colspan="7" style="color:var(--dim)">no lock events in this window</td></tr>';
+
+  $("totals").innerHTML = `<span>net owed <b>${XLM(owed)}</b></span><span>received <b>${XLM(got)}</b></span>` +
+    `<span>difference <b>${XLM(got - owed)}</b></span><span>payouts <b>${rows.length}</b></span>`;
+
+  const lines = [];
+  for (const [id, l] of locks) lines.push(`lock     ledger ${l.ledger}  payout ${id}  net ${XLM(l.net)}  fee ${l.fee ? XLM(l.fee) : "—"}  route ${l.route}  tx ${l.tx}`);
+  for (const [id, r] of reclaims) lines.push(`reclaim  ledger ${r.ledger}  payout ${id}  returned ${XLM(r.amount)}  tx ${r.tx}`);
+  for (const [id, c] of claims) lines.push(`claimto  ledger ${c.ledger}  payout ${id}  muxed id ${c.muxedId}  W ${c.w}  amount ${XLM(c.amount)}  tx ${c.tx}`);
+  for (const t of transfers) lines.push(`transfer ledger ${t.ledger}  muxed id ${t.muxedId}  amount ${XLM(t.amount)}  to ${t.to}  tx ${t.tx}`);
+  $("events").textContent = lines.join("\n") || "no events";
+  return { payouts: rows.length, states: rows.map((r) => r.st) };
+}
+
+async function reconcile() {
+  const escrow = $("escrow").value.trim() || DEFAULTS.escrow;
+  const token = $("token").value.trim() || DEFAULTS.token;
+  const back = Number($("window").value || 3000);
+  $("log").textContent = "reading RPC…";
+  try {
+    const latest = await rpcCall("getLatestLedger", {});
+    const startLedger = Math.max(1, latest.sequence - back);
+    const res = await rpcCall("getEvents", {
+      startLedger,
+      filters: [{ type: "contract", contractIds: [escrow, token] }],
+      limit: 200,
+    });
+    const events = (res.events || []).filter((e) => e.inSuccessfulContractCall !== false);
+    const summary = render(events);
+    $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${latest.sequence} · ${events.length} contract events · ${summary.payouts} payout(s) · ${summary.states.join(", ")}`;
+  } catch (e) {
+    $("log").textContent = "ERROR " + e.message;
+  }
+}
+
+$("run").addEventListener("click", reconcile);
+$("escrow").value = DEFAULTS.escrow;
+$("token").value = DEFAULTS.token;
+reconcile();
+</script>
+</body>
+</html>
