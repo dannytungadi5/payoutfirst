@@ -534,7 +534,7 @@
       // after it, and reclaim is open to the sender from the deadline on. Both keep the action
       // available, including after a reload that lands past the deadline. The clock is the ledger's,
       // not this browser's, when the ledger time could be read.
-      const now = state.ledgerNow || Math.floor(Date.now() / 1000);
+      const now = Math.floor((Date.now() + (state.ledgerSkew || 0)) / 1000);
       const held = state.status !== null && state.status !== "CLAIMED" && state.status !== "RECLAIMED";
       $("[data-claim]").disabled = !(held && state.deadline && now < state.deadline) || state.busy;
       $("[data-reclaim]").disabled = !(held && state.deadline && now >= state.deadline) || state.busy;
@@ -545,7 +545,7 @@
       state.timer = setInterval(() => {
         const held = state.status !== null && state.status !== "CLAIMED" && state.status !== "RECLAIMED";
         if (!state.deadline || !held) { set("[data-clock]", "—"); return; }
-        const left = state.deadline - (state.ledgerNow || Math.floor(Date.now() / 1000));
+        const left = state.deadline - Math.floor((Date.now() + (state.ledgerSkew || 0)) / 1000);
         set("[data-clock]", left > 0 ? `${left}s left` : "expired");
         sync();
       }, 1000);
@@ -557,7 +557,9 @@
       try {
         const head = await new S.rpc.Server(cfg.rpcUrl).getLatestLedger();
         const t = Number(head && (head.closeTime || head.close_time));
-        if (t > 0) state.ledgerNow = t;
+        // keep the offset, not the instant: the ledger time must keep moving with the wall clock,
+        // or a frozen reading would hold the deadline open forever
+        if (t > 0) { state.ledgerNow = t; state.ledgerSkew = t * 1000 - Date.now(); }
       } catch (e) { /* the browser clock is the fallback; the contract still has the last word */ }
       const was = state.status;
       state.status = p.status; state.deadline = Number(p.deadline);
