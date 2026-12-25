@@ -42,7 +42,7 @@ The recipient receives the full quoted amount in every case. The sender pays the
 | Bank | 125 bps | 2.50 | 202.50 | 200.00 |
 | E-wallet | 90 bps | 1.80 | 201.80 | 200.00 |
 | Cash pickup | 225 bps | 4.50 | 204.50 | 200.00 |
-| Keep as USDC | 25 bps | 0.50 | 200.50 | 200.00 |
+| Keep as PFT (test token) | 25 bps | 0.50 | 200.50 | 200.00 |
 
 The contract accepts exactly `bank`, `ewallet`, `cash` and `usdc`. Any other channel symbol is refused with contract error 16.
 
@@ -67,7 +67,7 @@ Seven cases ran against the canonical contracts. Three of them are refusals: the
 | Second settlement on the same payment | none | | refused in simulation with contract error 6 (AlreadySettled) |
 | Settlement authorized by an account that is not the recipient | lock [38bdf9b269f8e5b7de11a59c31e05e6868fdc14e9a2c6eface54d4b117f9c147](https://stellar.expert/explorer/testnet/tx/38bdf9b269f8e5b7de11a59c31e05e6868fdc14e9a2c6eface54d4b117f9c147) | 6431714 | lock accepted, settlement refused in simulation with an authorization error |
 | Reclaim after the deadline | lock [efb31ac413cf8901ffc3fd25d1f8fdbdac0e87714d2b556b2d5000dfda26e0f7](https://stellar.expert/explorer/testnet/tx/efb31ac413cf8901ffc3fd25d1f8fdbdac0e87714d2b556b2d5000dfda26e0f7), reclaim [55062a3637315baaa361e561b13a752970df64f5ae42f8c1d66a87b1bbe19ad7](https://stellar.expert/explorer/testnet/tx/55062a3637315baaa361e561b13a752970df64f5ae42f8c1d66a87b1bbe19ad7) | 6431718, 6431723 | both accepted |
-| 95/5 split paid as two legs | lock [34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b](https://stellar.expert/explorer/testnet/tx/34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b), settle [f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398](https://stellar.expert/explorer/testnet/tx/f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398) | 6431724, 6431725 | both accepted, first leg +190.00 and second leg +10.00 on a 200.00 net |
+| 95/5 split paid as two legs | lock [34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b](https://stellar.expert/explorer/testnet/tx/34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b), settle [f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398](https://stellar.expert/explorer/testnet/tx/f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398) | 6431724, 6431725 | both accepted, 95/5 on a 20.00 net: first leg +19.00, second leg +1.00, fee 0.18 |
 | Settlement authorized by the recipient account's passkey | lock [26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec](https://stellar.expert/explorer/testnet/tx/26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec), settle [4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a](https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a) | 6431726, 6431727 | both accepted |
 | Lock without the recipient's signature | none | | refused in simulation with an authorization error |
 
