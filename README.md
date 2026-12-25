@@ -1,99 +1,78 @@
 # PayoutFirst
 
-**The recipient chooses. Then the sender pays.**
+PayoutFirst is an escrow payout rail on Stellar. A sender locks funds against a quoted payout; the recipient claims them, and the sender can reclaim after the deadline if the payment remains unclaimed.
 
-Cross-border money is decided by the sender: they pick the payout channel, and the recipient finds out later what actually landed after the rate was shaved in the middle. PayoutFirst reverses that. The sender sets a fee cap and puts the money behind a link. The recipient opens it, picks how they want the money, sees the exact net amount, and only then does the sender lock the funds on Stellar.
+**Testnet only.** The demo uses a self-issued USDC test token, not real USDC. There is no live anchor integration.
 
----
+- [Live testnet demo](https://payoutfirst-staging.pages.dev/)
+- [Landing page](https://landing.payoutfirst.pages.dev/)
+- [Source repository](https://github.com/dannytungadi5/payoutfirst)
+- [MIT License](LICENSE)
 
-## Judge path, 60 seconds
+## Four pillars
 
-1. **Open the page.** Pick a channel (bank transfer, e-wallet, cash pickup, keep as USDC). The net amount changes with the channel.
-   Cash pickup is blocked on purpose: its fee breaks the sender's cap, so the app refuses to lock it.
-2. **Agree to the quote.** The page shows the quote hash and the balance id.
-3. **Claim.** The recipient claims inside the window.
-4. **Open Proof.** The page hashes the quote it shows you in your own browser and compares that hash with the hash inside the transaction that locked the money. They match.
-5. **Open any transaction below in the explorer.** Nothing here asks you to trust the screen.
+- **Fraud less.** At lock, the contract stores a 32-byte hash of the agreed quote in the payment record. Anyone can read it with `payment_view(payment_id)` on the public network and compare it with a hash they compute over the quote. The contract does not verify the quote's contents; the hash is stored in contract state, not in a transaction memo.
+- **Fee less.** The contract sets a basis-point fee for each channel and adds it on top of the quoted amount, so the recipient receives the full quote. The test flow uses one fee rule per channel rather than a chain of payout hops.
+- **Faster than conventional.** The mechanism is one Stellar lock followed by a claim, rather than a chain of payout hops. This build reports testnet transactions, not a benchmark against a conventional settlement time.
+- **Noted on chain.** Each lock, claim, and reclaim is a public testnet transaction with its own hash.
 
-Live page: **https://payoutfirst.pages.dev**
+## Protocol
 
-The page is a read-only replay of the recorded testnet run: it signs nothing and holds no keys. The transactions in the table below were produced by the scripts in `scripts/`, and every hash opens in the explorer.
+1. The sender and recipient agree on a payout quote. The quote hash is stored with the payment; the contract does not inspect the quote itself.
+2. The sender authorizes `lock`. The contract records the amount, channel, deadline, quote hash, destination, and payout legs, and holds the amount plus the fee.
+3. The recipient account authorizes a claim before the deadline. The contract settles the agreed payout legs and fee.
+4. If the payment is still unclaimed after the deadline, the sender can reclaim it.
+5. Anyone can read the payment record on the public network. `payment_view(payment_id)` returns the fields used by the page; `read_payment(payment_id)` returns the full escrow record, including payout legs.
 
----
+The claim is authorized by the recipient account. The separate passkey-account path is described under [Innovation](#innovation).
 
-## What is actually on chain
+## Channel fees
 
-Everything ran on Stellar testnet. No real money, no KYC, no card. The asset is a self-issued test token shaped like USDC, **not real USDC**, and the rates are simulated. No anchor integration and no licence claim is made anywhere.
+The recipient gets the full quoted amount in every case. The sender pays the quoted amount plus the channel fee. Fees below are calculated on a 200.00 test-token quote; they do not come out of the recipient's 200.00.
 
-| Claim | Status | Where to check |
-| --- | --- | --- |
-| Recipient picks the channel and sees the net amount before the sender pays | **Real**, UI + quote hash | Proof screen; quote hash inside the lock transaction |
-| The agreed price cannot move afterwards | **Real** | `sha256` of the canonical quote equals the memo hash of the lock tx: `a8f8d4980ccaa5641236e236b27817ef16438b984bcf6c3880f2d37288ceb61e` |
-| Sender fee cap and recipient net floor | **Real**, enforced before locking | Cash pickup card is blocked with the gap shown; no balance is ever created for a refused quote |
-| Funds locked with a recipient-only window | **Real** | Balance `00000000a8cf0f6da4b94e096bee1e5ab1346ed6773c5b6a6ad5178cc6a186cc1c346814`, claimants carry opposite time predicates |
-| Recipient claims inside the window | **Real** | tx `4993c92519b23bbfc3479f276e02ef9a9c58ea694d78d8c7762b65d3ee6ff75e` |
-| Sender reclaims after the deadline, and cannot before it | **Real** | tx `dc7d5fdfcb9c02f00d92412cdd3e2d22b705895d1dc0270953efc85a0f99af30`; the early attempt was rejected with `op_cannot_claim` |
-| One shipment split into two legs | **Real** | two balances created in one tx `d1c3f7465c0fd1383e88231edd1b684836a26d79eeee10f28d6a79cf2b8502c2`, claimed in one tx |
-| Claim fee paid by someone else | **Real**, fee-bump | tx `ba7f21b8d107743b859bee91132edac5d54afd88b5b1f7906fd095eceb826823`, sponsor pays, recipient's XLM unchanged |
-| Claim with a passkey, no wallet | **Not built** | open risk: a classic claim is authorised by a G-account signature; whether a contract account can do it is untested |
-| USDC, rates, bank and cash payout | **Mock / sandbox** | labelled in the UI and inside the quote JSON |
-| Anchor integration, BI licence | **Not claimed** | — |
+| Channel | Contract rate | Fee on 200.00 | Sender pays | Recipient receives |
+| --- | ---: | ---: | ---: | ---: |
+| Bank | 125 bps | 2.50 | 202.50 | 200.00 |
+| E-wallet | 90 bps | 1.80 | 201.80 | 200.00 |
+| Cash pickup | 225 bps | 4.50 | 204.50 | 200.00 |
+| Keep as USDC | 25 bps | 0.50 | 200.50 | 200.00 |
 
-Full record of every step, tx hash and rejection: `evidence/testnet-evidence.md`.
+The contract accepts exactly `bank`, `ewallet`, `cash`, and `usdc`; any other channel symbol is rejected with contract error 16. Cash pickup is accepted by the contract. The demo page blocks it because the sender's fee cap is 3.00, below the 4.50 cash-pickup fee on 200.00.
 
----
+## Security checks
 
-## Run it
+- A second claim on a settled payment was rejected during simulation with contract error 6. The rejected attempt did not reach the ledger; see the [canonical regression record](evidence/escrow-canonical-regression.json).
+- A `claim_to` submitted by an account other than the recorded recipient failed on ledger 6430377: [transaction 97c2ad8](https://stellar.expert/explorer/testnet/tx/97c2ad834ce18b11ec318ca2e2d1308c626b0a498cba84edaaffa7e8e8a96b0e). The test used the other account to authorize the call; the recipient had not authorized it.
+- The sender reclaimed after the deadline in [transaction 7a634a1](https://stellar.expert/explorer/testnet/tx/7a634a1e04d7a8d91c634d86f32e6047864029f9fda2e720b2811e5eb34f6661). A second reclaim was rejected during simulation with contract error 6; see the [canonical regression record](evidence/escrow-canonical-regression.json).
+- A lock from a wallet without the token was rejected during simulation with contract error 13; it did not reach the ledger. See [`evidence/escrow-channel-fee.json`](evidence/escrow-channel-fee.json).
+- The deployed escrow WASM hash is `08c27a59bb55cc53bdaf3bf83f0015070317e533747f995d2cba09ecc02606c8`, 15,039 bytes, matching the rebuild. It is visible in the [live testnet contract explorer](https://lab.stellar.org/r/testnet/contract/CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA) and recorded in [`evidence/escrow-channel-fee.json`](evidence/escrow-channel-fee.json).
 
-```bash
-python3 -m http.server 8000 --directory web
-# open http://localhost:8000
-```
+## Innovation
 
-The page is static: no build step, no framework, no network calls. It also opens straight from the file system.
+The passkey-account path lets a recipient authorize a claim with a passkey rather than handling a seed phrase or installing a separate payout app; see [`evidence/auth-accounts.json`](evidence/auth-accounts.json). The payment record is readable from the public network, so the recipient's quote hash and payout state can be checked without relying on a provider screenshot. The channel fee is enforced by the contract in basis points rather than chosen by an intermediary at settlement.
 
-## Reproduce the chain proof
+## Market fit
 
-```bash
-pip install -r requirements.txt
-python3 scripts/pf.py stage1   # lock, read back, recipient claims, short-window balance
-python3 scripts/pf.py stage2   # wait out the deadline, reject a late claim, reclaim
-python3 scripts/pf.py stage3   # quote with limits, hash locked into the funding tx
-python3 scripts/pf.py stage4   # split payout, two legs, one transaction
-python3 scripts/pf.py stage5   # claim with a sponsored fee
-```
+The World Bank's *Remittance Prices Worldwide, Issue 54* (Q3 2025) reports an average total cost of 5.13% to send USD 200 to Indonesia ([report](https://remittanceprices.worldbank.org/sites/default/files/2026-04/RPW_main_report_and_annex_Q325.pdf)). PayoutFirst's figures above are the contract fee only; they are not a production total-cost quote. The sender pays the fee on top of the amount received. In a production model, a provider or anchor would operate the payout; this build runs on testnet and has no live anchor. No pilot user is named here.
 
-Each stage writes `evidence.json` and prints explorer links. Keys are generated locally and are never committed.
+## Comparison
 
----
+| Alternative | Fee | Settlement time | Who holds the funds | Fraud protection | On-chain proof |
+| --- | --- | --- | --- | --- | --- |
+| PayoutFirst, testnet | On a 200.00 test-token quote: bank fee 2.50 and sender pays 202.50; e-wallet 1.80 and 201.80; cash pickup 4.50 and 204.50; USDC 0.50 and 200.50. Recipient receives 200.00 in each case. | Lock followed by claim on testnet; no production-time benchmark is claimed. | The escrow contract while locked; the sender can reclaim after the deadline if unclaimed. | Recipient-account authorization, single settlement, and a stored public quote hash. The contract does not verify quote contents. | Public transaction hashes for lock, claim, and reclaim. See the evidence table. |
+| Conventional remittance to Indonesia | 5.13% average total cost for a USD 200 send, World Bank RPW Issue 54, Q3 2025. | Not stated by the cited corridor cost figure. | Varies by provider; the cited figure is a corridor average, not one provider. | Not specified by the cited corridor average. | Not specified by the cited corridor cost figure. |
 
-## Time, boundary and rounding
+The World Bank figure is a corridor-wide total-cost average, not a single provider's transfer fee. PayoutFirst's row is a testnet contract-fee example, not a production quote, so these figures are not a like-for-like service price.
 
-- **Authoritative clock:** the Stellar ledger close time, never the browser clock. The claimants carry absolute
-  unix-second predicates, so the deadline is enforced by the network.
-- **What T means:** before T the recipient may claim and the sender may not reclaim. From T on (ledger close time
-  `>= T`) the recipient may no longer claim and the sender may reclaim. Exactly one side is valid at any moment.
-- **Rounding:** asset amounts carry 7 decimals and are exact; the fiat figure in the quote is computed once, frozen
-  in the quote hash, and never recomputed at claim time.
+## Canonical contract evidence
 
-## Acceptance tests on testnet
+The following fresh regression ran against the canonical escrow contract `CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA`. Each link opens the transaction on Stellar Testnet.
 
-`evidence/acceptance-tests.json` holds the machine record of each case: one claim per payment (second claim rejected
-with `op_does_not_exist`), only the designated recipient may claim (`op_cannot_claim`), reclaim rules around the
-deadline, a deadline that moves nothing on its own, and a 95 + 5 split that pays exactly 100 across two legs in one
-transaction. A mismatched-amount claim is **not** listed as a ledger rejection: a classic claim operation carries no
-amount field, so the price binding is the quote hash in the funding transaction, not a rejected claim.
+| Case | Evidence |
+| --- | --- |
+| Lock and claim once | Lock, ledger 6430374: [24ada492](https://stellar.expert/explorer/testnet/tx/24ada49299e33db8e5cc3e2f73f142d82867a44481b8fe52c4fdc46b3e0be39c). Claim, ledger 6430375: [565e0291](https://stellar.expert/explorer/testnet/tx/565e0291bc077857c327172fa48c4e63faaa1974ac6dc2f7423d1dc49ead0f5c). A second claim was rejected in simulation with error 6. |
+| Third-party claim attempt | Lock, ledger 6430376: [ba6f388b](https://stellar.expert/explorer/testnet/tx/ba6f388bc2a2920675f107ecacde416fb7908312862ac7a5c2293a89d7c52e16). The unauthorized `claim_to` failed, ledger 6430377: [97c2ad8](https://stellar.expert/explorer/testnet/tx/97c2ad834ce18b11ec318ca2e2d1308c626b0a498cba84edaaffa7e8e8a96b0e). |
+| Reclaim after deadline | Lock, ledger 6430378: [9e912ebb](https://stellar.expert/explorer/testnet/tx/9e912ebb81c3a164f391b9e819adbbe6ac21a0840c0666b045edf50cb69fd063). Reclaim, ledger 6430384: [7a634a1e](https://stellar.expert/explorer/testnet/tx/7a634a1e04d7a8d91c634d86f32e6047864029f9fda2e720b2811e5eb34f6661). A second reclaim was rejected in simulation with error 6. |
+| 95/5 payout split | Lock, ledger 6430385: [7adf9ee6](https://stellar.expert/explorer/testnet/tx/7adf9ee6f99970a7d5ea1de8959240baa429e5dc4b856d9cb4987447a9be101a). Claim, ledger 6430386: [4f4b4ecd](https://stellar.expert/explorer/testnet/tx/4f4b4ecd046ff34bd5e6dac7e325086d0844257df32ff58ef35001cbd7c23847). The contract record returned legs of 9500 and 500 basis points. |
 
-## How the escrow works
-
-```
-sender            Stellar testnet            recipient
-  |                                            |
-  |-- lock 197.50 USDC, memo = quote hash ---->|
-  |   claimants: recipient before expiry,      |
-  |              sender from expiry on         |
-  |                                            |-- claim inside the window
-  |-- reclaim after expiry (only then) --------|
-```
-
-Exactly one side can claim at any moment: the recipient before the deadline, the sender after it. A refund is never blocked, and the money never sits with a middleman.
+The full regression data, including setup transaction checks, is in [`evidence/escrow-canonical-regression.json`](evidence/escrow-canonical-regression.json). A separate historical deployment, `CDO3SYXJDIMMDRISA2Z2OET4LMRSITQX6BZUK2LSPLT2Y4ZCUHAGLWMG`, has its own four-case evidence. It is not the canonical contract and none of its cases are attributed to CDXK.
