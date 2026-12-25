@@ -81,7 +81,7 @@
     },
     {
       "case": "claim",
-      "step": "claim: 198.20 net to the recipient, 1.80 to the treasury",
+      "step": "claim: 200.00 net to the recipient, with the sender paying the 1.80 fee on top",
       "expected": "accepted",
       "caller": "r1",
       "function": "claim_to",
