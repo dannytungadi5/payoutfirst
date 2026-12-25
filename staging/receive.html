@@ -9,6 +9,11 @@
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 <link rel="stylesheet" href="./app.css" />
 <link rel="stylesheet" href="./pf-peer.css" />
+<style>/* a claim link is one job: hide the request-and-sign steps for that visitor */
+  body.claim-only #c-request,
+  body.claim-only #c-choose,
+  body.claim-only #c-answer { display: none; }
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -27,7 +32,7 @@
   <div class="peer-head">
     <p class="eyebrow">Recipient · this browser, this wallet</p>
     <h1>Pick how it lands.<br /><span class="marker">Then claim it yourself.</span></h1>
-    <p class="lede">A sender asks you for a payment. You choose the channel, see the exact amount, and sign the lock from a wallet only this browser holds. The money sits in the escrow contract until you claim it, and it can only be paid to the address and the split you agreed to.</p>
+    <p class="lede">Someone is paying you. You choose how the money lands, see the exact amount, and sign the lock from a wallet only this browser holds. The money sits in the escrow contract until you claim it, and it can only be paid to the addresses and the split you agreed to.</p>
   </div>
 
   <p class="note"><strong>Testnet only.</strong> Every wallet, token and transaction on this page is on Stellar testnet. Nothing here is real money, and the payout channels are simulated: choosing a channel changes the fee the contract charges, not a real bank or e-wallet payout.</p>
@@ -109,12 +114,13 @@
     <dl class="kv" id="claim-kv" hidden>
       <div><dt>payment</dt><dd id="cl-id">—</dd></div>
       <div><dt>status</dt><dd id="cl-status">—</dd></div>
-      <div><dt>you receive</dt><dd id="cl-net" class="strong">—</dd></div>
-      <div><dt>fee</dt><dd id="cl-fee">—</dd></div>
+      <div><dt>net total, all legs</dt><dd id="cl-net" class="strong">—</dd></div>
+      <div><dt>your share, to this wallet</dt><dd id="cl-share">—</dd></div>
+      <div><dt>fee, and the channel it is charged on</dt><dd id="cl-fee">—</dd></div>
       <div><dt>deadline</dt><dd id="cl-deadline">—</dd></div>
       <div><dt>quote hash</dt><dd id="cl-hash">—</dd></div>
       <div><dt>legs</dt><dd id="cl-legs">—</dd></div>
-      <div><dt>destination</dt><dd id="cl-dest">—</dd></div>
+      <div><dt>destination recorded at lock time</dt><dd id="cl-dest">—</dd></div>
     </dl>
     <div class="field" id="claim-paste-wrap">
       <label class="cap" for="claim-id">Payment id, if you have one</label>
@@ -320,7 +326,7 @@ async function renderChoice() {
   let fee = null;
   try { fee = await PF.feeFor(net, state.route); } catch (e) { fee = bps === null || bps === undefined ? null : Math.floor(net * bps / 10000); }
   $("ch-net").textContent = PF.pft(net) + " " + PF.CFG.tokenCode;
-  $("ch-fee").textContent = (fee === null ? "—" : PF.pft(fee) + " " + PF.CFG.tokenCode + (bps === null || bps === undefined ? "" : " (" + (bps / 100).toFixed(2) + "%)"));
+  $("ch-fee").textContent = (fee === null ? "—" : PF.pft(fee) + " " + PF.CFG.tokenCode + " on " + (PF.CFG.routeNames[state.route] || state.route) + (bps === null || bps === undefined ? "" : " (" + bps + " bps, " + (bps / 100).toFixed(2) + "%)"));
   $("ch-total").textContent = fee === null ? "—" : PF.pft(net + fee) + " " + PF.CFG.tokenCode;
   $("choose-log").textContent = state.signed
     ? "you signed this channel and split; sign again if you change them"
@@ -411,7 +417,20 @@ function renderPayment(p) {
   $("cl-id").textContent = "#" + p.id;
   $("cl-status").textContent = p.status;
   $("cl-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
-  $("cl-fee").textContent = PF.pft(p.fee) + " " + PF.CFG.tokenCode;
+  // what lands in this browser's wallet is the leg that names it, which is not the net when the
+  // recipient split the payout to a second address: the two numbers have to be labelled apart
+  const mine = state.wallet ? state.wallet.publicKey : null;
+  const share = mine ? p.legs.filter((l) => l.to === mine).reduce((sum, l) => sum + Math.floor(Number(p.net) * l.bps / 10000), 0) : null;
+  const others = p.legs.filter((l) => l.to !== mine);
+  if (!mine) {
+    $("cl-share").textContent = "create a wallet to see which leg pays here";
+  } else if (!share) {
+    $("cl-share").textContent = "none of the legs pay to this wallet";
+  } else {
+    $("cl-share").textContent = PF.pft(share) + " " + PF.CFG.tokenCode + (others.length ? " · " + others.map((l) => (l.bps / 100) + "% to " + PF.short(l.to) + " as a separate payee").join(", ") : "");
+  }
+  const bpsNow = state.fees ? state.fees[p.route] : null;
+  $("cl-fee").textContent = PF.pft(p.fee) + " " + PF.CFG.tokenCode + " on " + (PF.CFG.routeNames[p.route] || p.route) + (bpsNow === null || bpsNow === undefined ? "" : " (" + bpsNow + " bps, " + (bpsNow / 100).toFixed(2) + "%)");
   const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
   $("cl-deadline").textContent = fmtTime(p.expiry) + (settled ? " (settled)" : " (" + countdown(p.expiry) + ")");
   $("cl-hash").textContent = p.quoteHash.slice(0, 16) + "…";
@@ -583,6 +602,9 @@ async function boot() {
   function applyUrlState() {
     const claimParam = new URLSearchParams(location.hash.slice(1)).get("claim");
     if (claimParam) {
+      // someone arriving from a claim link wants the payment, not a five step form: the steps that
+      // only make sense when you are answering a request are taken off the page
+      document.body.classList.add("claim-only");
       $("claim-id").value = claimParam;
       readClaimById(claimParam);
     } else {
