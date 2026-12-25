@@ -48,7 +48,8 @@
   <p class="lede">The recipient in this demo can be a contract account with a policy written into it: which destinations it will accept, and how much it will receive per period. The account checks that policy inside <code>__check_auth</code>, at the moment it checks the passkey signature, so a quote that would send the money anywhere else is refused before the escrow moves anything.</p>
   <p class="lede">Everything on this page is read from the account contract on Stellar testnet. Reading it needs no wallet, no key and no authorisation: every function below is a simulation.</p>
 
-  <h2>What the account says right now</h2>
+  <h2>The passkey account</h2>
+  <p class="fine">This is the account the demo's policy was written for. Its signing key is not in this repository, so this block shows its policy and the one settlement it authorised, not refusals.</p>
   <table>
     <tbody id="policy-rows">
       <tr><td colspan="2">Reading the policy from the contract...</td></tr>
@@ -76,17 +77,35 @@
     </tbody>
   </table>
 
-  <h2>What this page does not show</h2>
+  <h2>A second account, whose signing key this demo holds</h2>
+  <p class="lede">The block above has no refusals because that account's key is not here. This block does: the same account contract, deployed again on testnet with a P-256 key generated for this demo and kept outside the repository. The policy is the same shape, the numbers are smaller, and the three calls below are real transactions anyone can look up.</p>
+  <table>
+    <tbody id="policy2-rows">
+      <tr><td colspan="2">Reading the second account's policy from the contract...</td></tr>
+    </tbody>
+  </table>
+  <p class="fine" id="policy2-note">The numbers above are read from the contract, not typed by hand.</p>
+
+  <h3 style="font-size:15px;margin:22px 0 6px;letter-spacing:.02em">What the policy did with three calls</h3>
+  <table>
+    <thead><tr><th>call</th><th>what the network says</th></tr></thead>
+    <tbody id="policy2-cases">
+      <tr><td colspan="2">Reading the three transactions...</td></tr>
+    </tbody>
+  </table>
+  <p class="fine" id="policy2-cases-note"></p>
+
   <div class="box">
-    <p><strong>The passkey is not exercised in this browser.</strong> The claim the demo makes is signed by a test key, not by a passkey, and the landing page says so next to the button. Signing a claim with a real passkey needs a platform authenticator or a security key in the browser; this page does not fake one, so it shows the policy as a contract fact rather than as a browser flow.</p>
-    <p><strong>No over-limit and no non-allowlisted refusal has a transaction behind it.</strong> Producing one would need the account's P-256 signing key, which is not in this repository: <code>keys/</code> is gitignored and never committed. What is here instead is the rule, in the contract's own source (<code>contracts/account/src/lib.rs</code>), the live values above, and the one call the policy let through.</p>
-    <p>The escrow's own refusals are different, and those do have transactions: the <a href="./judge.html">judge walkthrough</a> lists five cases with the failed and the allowed transaction side by side.</p>
+    <p><strong>The signer on this second account is a software key, not a passkey.</strong> It was generated for this demo and stored outside the repository, so the two refusals above are real on chain and the key behind them is not a browser authenticator. The first block's account is the one configured for a passkey; this one exists so the policy's refusals have transactions instead of a promise.</p>
+    <p><strong>The allowlist is enforced when the lock is signed, not only at claim.</strong> The refused call above is a <code>lock</code>, because the account co-signs every payout leg and the contract refuses a leg that is not on the allowlist before any payment exists. That is why there is no "claim to a blocked destination" to show: the policy stops it one step earlier, and the page says so rather than showing a claim that could not happen.</p>
+    <p><strong>The escrow's own refusals are separate, and those have transactions too:</strong> the <a href="./judge.html">judge walkthrough</a> lists five cases with the failed and the allowed transaction side by side.</p>
   </div>
 
   <h2>Read it yourself</h2>
   <p>No key and no setup:</p>
-  <pre><code>python3 scripts/policy_read.py CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN</code></pre>
-  <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>.</p>
+  <pre><code>python3 scripts/policy_read.py CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN
+python3 scripts/policy_read.py CCL2NG555WC76OIIGR2H6AQ6TPEB3A4AFJ4543X3MAVITDDJ3DNAQNYA</code></pre>
+  <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>. The three transactions from the second account, with the error each one carried, are also in <code>evidence/policy-account.json</code>.</p>
 </main>
 
 <script type="module">
@@ -140,6 +159,69 @@ try {
   tr.appendChild(td);
   rows.appendChild(tr);
   note.textContent = "";
+}
+
+// ---------------------------------------------------------------- second account
+const rows2 = document.getElementById("policy2-rows");
+const note2 = document.getElementById("policy2-note");
+const caseRows = document.getElementById("policy2-cases");
+const caseNote = document.getElementById("policy2-cases-note");
+
+function add2(label, value, mono) {
+  const tr = document.createElement("tr");
+  const th = document.createElement("th");
+  th.textContent = label;
+  const td = document.createElement("td");
+  td.textContent = value;
+  if (mono) td.className = "mono";
+  tr.appendChild(th);
+  tr.appendChild(td);
+  rows2.appendChild(tr);
+}
+
+try {
+  const response = await fetch("./policy2.json", { cache: "no-store" });
+  if (!response.ok) throw new Error("policy2.json answered " + response.status);
+  const q = await response.json();
+  rows2.textContent = "";
+  add2("account", q.account, true);
+  add2("passkey signer", q.signer, true);
+  add2("escrow it may call", q.escrow, true);
+  add2("allowlist", q.allowlist.join(", "), true);
+  add2("limit per period", money(q.limit) + " PFT");
+  add2("period length", q.period_len + " seconds");
+  add2("spent this period", money(q.period.spent) + " PFT");
+  add2("last settlement it authorised", q.last_receipt ? "payment " + q.last_receipt.payment_id + ", " + money(q.last_receipt.net) + " PFT to " + short(q.last_receipt.destination) : "none yet");
+  note2.textContent = "Read from the second account contract at ledger " + q.read_at_ledger + " (" + q.read_at_utc + "). Rendered from policy2.json, a snapshot of the same read-only calls; no value here is typed by hand.";
+
+  const evidence = await (await fetch("./policy2-evidence.json", { cache: "no-store" })).json();
+  caseRows.textContent = "";
+  evidence.cases.forEach((c) => {
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td");
+    td1.textContent = c.case;
+    const td2 = document.createElement("td");
+    const verdict = c.status === "SUCCESS" ? "SUCCESS" : "FAILED, " + (c.contract_error ? "contract error " + c.contract_error.code + " " + c.contract_error.name : "reason not decoded");
+    td2.textContent = verdict + ", ledger " + c.ledger + " · ";
+    const a = document.createElement("a");
+    a.href = c.explorer;
+    a.textContent = c.tx.slice(0, 12) + "..." + c.tx.slice(-6);
+    td2.appendChild(a);
+    tr.appendChild(td1);
+    tr.appendChild(td2);
+    caseRows.appendChild(tr);
+  });
+  caseNote.textContent = "Every hash above is a transaction on Stellar testnet against escrow " + evidence.escrow + ", and each verdict is read back from the transaction's own diagnostic events, not from this page. Two earlier attempts at the over-limit call ran out of fuel inside the account's auth check and are listed in evidence/policy-account.json as discarded, because a failure for the wrong reason is not a refusal.";
+} catch (e) {
+  rows2.textContent = "";
+  const tr = document.createElement("tr");
+  const td = document.createElement("td");
+  td.colSpan = 2;
+  td.textContent = "The second account's files could not be read just now (" + e.message + "), so no value is shown. Reload, or read the account directly from the contract.";
+  tr.appendChild(td);
+  rows2.appendChild(tr);
+  note2.textContent = "";
+  caseNote.textContent = "";
 }
 </script>
 </body>

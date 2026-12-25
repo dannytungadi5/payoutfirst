@@ -1,0 +1,26 @@
+{
+  "account": "CCL2NG555WC76OIIGR2H6AQ6TPEB3A4AFJ4543X3MAVITDDJ3DNAQNYA",
+  "allowlist": [
+    "GABMJIU46A5GFLDNRAZDVAECAGNANKZYK27TWFUJ65Q3ZPASK5JVDC7W"
+  ],
+  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "last_receipt": {
+    "destination": "GABMJIU46A5GFLDNRAZDVAECAGNANKZYK27TWFUJ65Q3ZPASK5JVDC7W",
+    "fee": 375,
+    "ledger_time": 1798221864,
+    "net": 30000,
+    "payment_id": 97,
+    "quote_hash": "4e4c8c20636fc413b3328a81de17ff0aa7267aef0de1d15155400da0456d1263"
+  },
+  "limit": 50000,
+  "origin": "https://payoutfirst.pages.dev",
+  "period": {
+    "spent": 30000,
+    "started_at": 1798221814
+  },
+  "period_len": 600,
+  "read_at_ledger": 6439659,
+  "read_at_utc": "2026-12-25T18:05:54Z",
+  "rp_id_hash": "5a162ce6e7ff3575275af3a673a70172622ae48a21422dfc255c32f7a86d054f",
+  "signer": "0444cec20fedbc333888bde05f3a4d74076153c57bea270bb7f6fe47cabd84e59b1204871428720bbe0761aa6df50776dd4773674a6828d141a66e1f5beb978fc0"
+}

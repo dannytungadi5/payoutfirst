@@ -1,0 +1,65 @@
+{
+  "kind": "payoutfirst.policy-account.v1",
+  "network": "testnet",
+  "account": "CCL2NG555WC76OIIGR2H6AQ6TPEB3A4AFJ4543X3MAVITDDJ3DNAQNYA",
+  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "token": "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+  "origin": "https://payoutfirst.pages.dev",
+  "rp_id": "payoutfirst.pages.dev",
+  "cases": [
+    {
+      "status": "SUCCESS",
+      "ledger": 6439641,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/83a1c512ec1d34e8de73f412916d2882afcf9c3e599c4da5a167342019fbdb56",
+      "contract_error": null,
+      "case": "claim accepted, destination allowlisted and inside the period limit",
+      "function": "claim_to",
+      "expected": "accepted",
+      "tx": "83a1c512ec1d34e8de73f412916d2882afcf9c3e599c4da5a167342019fbdb56"
+    },
+    {
+      "status": "FAILED",
+      "ledger": 6439639,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/78915446321d50f65d676f7152ddf16e0b1a9af0a6eaec7e5cb8fa650a44527e",
+      "contract_error": {
+        "code": 3,
+        "name": "DestinationNotAllowed"
+      },
+      "case": "lock refused, destination outside the allowlist",
+      "function": "lock",
+      "expected": "refused",
+      "tx": "78915446321d50f65d676f7152ddf16e0b1a9af0a6eaec7e5cb8fa650a44527e"
+    },
+    {
+      "status": "FAILED",
+      "ledger": 6439657,
+      "explorer": "https://stellar.expert/explorer/testnet/tx/70af44ccfd8b5ee7e55e1c7536723dd54b84b597b494c24f3323e250946b7fc2",
+      "contract_error": {
+        "code": 4,
+        "name": "PeriodLimitExceeded"
+      },
+      "case": "claim refused, over the per-period limit",
+      "function": "claim_to",
+      "expected": "refused",
+      "tx": "70af44ccfd8b5ee7e55e1c7536723dd54b84b597b494c24f3323e250946b7fc2"
+    }
+  ],
+  "policy": {
+    "allowlist": [
+      "GABMJIU46A5GFLDNRAZDVAECAGNANKZYK27TWFUJ65Q3ZPASK5JVDC7W"
+    ],
+    "limit": 50000,
+    "period_seconds": 600
+  },
+  "signer_note": "the signer is a P-256 key generated locally for this demo and held in a gitignored file, not a passkey in a browser; the refusals are real on chain",
+  "discarded_attempts": [
+    {
+      "tx": "2535f368d03957a3ed6c5ce985e8e9f5e2f876b5229acf7260cc40259ece396b",
+      "why": "the first over-limit attempt ran out of fuel inside __check_auth, so it does not show the policy's answer"
+    },
+    {
+      "tx": "bfc0bdbf9ece6bf7f16ccd2a6fca652e0ab2d59060ff2448b67df6409721d7b3",
+      "why": "the same attempt with a bigger budget that still ran out of fuel; kept out of the case list"
+    }
+  ]
+}
