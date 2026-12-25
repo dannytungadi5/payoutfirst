@@ -71,12 +71,9 @@
   <p>The escrow contract charges the sender a fee in basis points of the net, per channel. These are the contract's own numbers, read from <code>channel_bps</code>, and the fee column is what <code>fee_for(200)</code> returns. Testnet token units are used as the unit of account; the US$ mapping below is a convention for this worked case, not an exchange rate.</p>
   <table>
     <tr><th>Channel</th><th>Contract bps</th><th>Rate</th><th>Fee on 200</th><th>Sender pays</th><th>Recipient receives</th></tr>
-    <tr><td>Bank transfer <span class="tag">simulated</span></td><td class="num">125</td><td class="num">1.25%</td><td class="num">2.50</td><td class="num">202.50</td><td class="num">200.00</td></tr>
-    <tr><td>E-wallet <span class="tag">simulated</span></td><td class="num">90</td><td class="num">0.90%</td><td class="num">1.80</td><td class="num">201.80</td><td class="num">200.00</td></tr>
-    <tr><td>Cash pickup <span class="tag">simulated</span></td><td class="num">225</td><td class="num">2.25%</td><td class="num">4.50</td><td class="num">204.50</td><td class="num">200.00</td></tr>
-    <tr><td>Keep as PFT <span class="tag">simulated</span></td><td class="num">25</td><td class="num">0.25%</td><td class="num">0.50</td><td class="num">200.50</td><td class="num">200.00</td></tr>
+    <tbody id="fee-rows"><tr><td colspan="6">reading the contract…</td></tr></tbody>
   </table>
-  <p class="fine">Recompute it yourself: <code>fee_for(2000000000, "bank")</code> returns 25000000 in the token's smallest unit, which is 2.50 at seven decimals. The treasury can change a channel rate, but only with the treasury's authorisation and never above 250 bps.</p>
+  <p class="fine" id="fee-note">These rows are rendered from <a href="./cost-model.json"><code>cost-model.json</code></a>, which is written by <code>scripts/cost_model.mjs</code> from <code>channel_bps</code>, <code>fee_for</code> and <code>total_for</code> on the deployed contract. No number in this table is typed by hand. The treasury can change a channel rate, but only with the treasury's authorisation and never above 250 bps.</p>
 
   <h2>4. Proof panel: what a third party can check without a wallet</h2>
   <p>Two payments settled on testnet in the frozen build. Everything in this table can be read from the public ledger and the escrow contract by anyone with a browser; nothing here needs a wallet or our site.</p>
@@ -137,5 +134,48 @@
 
   <p class="fine">Pages: <a href="./judge.html">the judge path</a> · <a href="./receipt.html">check a receipt</a> · <a href="./track.html">track a payment</a> · <a href="https://github.com/dannytungadi5/payoutfirst">source</a></p>
 </main>
+
+<script type="module">
+// The price table is not written into this page. It is read from cost-model.json, which the
+// contract itself produced, so a stale hardcoded figure cannot survive here: if the file cannot be
+// read, the table says so and shows no numbers rather than an old price.
+const rows = document.getElementById("fee-rows");
+const note = document.getElementById("fee-note");
+const money = (v) => Number(v).toFixed(2);
+try {
+  const res = await fetch("./cost-model.json", { cache: "no-store" });
+  if (!res.ok) throw new Error("cost-model.json answered " + res.status);
+  const model = await res.json();
+  if (!model || !Array.isArray(model.channels) || !model.channels.length) throw new Error("cost-model.json carries no channels");
+  rows.textContent = "";
+  for (const c of model.channels) {
+    const tr = document.createElement("tr");
+    const cells = [
+      c.label + " (simulated)",
+      String(c.bps),
+      Number(c.rate_percent).toFixed(2) + "%",
+      money(c.fee),
+      money(c.total),
+      money(c.net),
+    ];
+    cells.forEach((text, i) => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (i > 0) td.className = "num";
+      tr.appendChild(td);
+    });
+    rows.appendChild(tr);
+  }
+  note.textContent = "Read from the contract at ledger " + model.read_at_ledger + " (" + model.read_at_utc + "). These rows are rendered from cost-model.json, which scripts/cost_model.mjs writes from channel_bps, fee_for and total_for on the deployed contract; no number in this table is typed by hand. Recompute it yourself: " + model.how_to_recompute + ". The treasury can change a channel rate, but only with the treasury's authorisation and never above 250 bps.";
+} catch (e) {
+  rows.textContent = "";
+  const tr = document.createElement("tr");
+  const td = document.createElement("td");
+  td.colSpan = 6;
+  td.textContent = "The contract's price file could not be read just now, so no price is shown. A stale number is not a price: reload, or read channel_bps and fee_for on the contract yourself.";
+  tr.appendChild(td);
+  rows.appendChild(tr);
+}
+</script>
 </body>
 </html>
