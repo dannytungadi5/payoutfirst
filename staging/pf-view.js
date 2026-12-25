@@ -46,6 +46,14 @@ export function createView(root) {
     last = state;
     stage.dataset.phase = state.phase;
 
+    // Once a payment exists its terms are on the ledger and cannot move again, so the controls
+    // that would change them are off: a screen that still accepts a new amount would be offering
+    // to rewrite a locked quote.
+    const editable = state.editable !== false;
+    if (amountInput.disabled === editable) amountInput.disabled = !editable;
+    routeEls.forEach((el) => { if (el.disabled === editable) el.disabled = !editable; });
+    splitEls.forEach((el) => { if (el.disabled === editable) el.disabled = !editable; });
+
     /* ---------------------------------------------------------- sender side */
     // a wallet restored from this browser's storage carries its public key, not an "address"
     // field, so the header has to fall back to it instead of drawing a bare dash
@@ -63,7 +71,10 @@ export function createView(root) {
     set("[data-pay-total]", quote ? fmt(total) : fmt(net));
     set("[data-pay-net]", quote ? fmt(net) + " PFT" : net > 0 ? fmt(net) + " PFT (fee not read yet)" : "-");
     set("[data-pay-fee]", quote ? fmt(fee) + " PFT - " + quote.bps + " bps" : "-");
-    set("[data-fee-cap]", fmt(state.feeCap) + " PFT");
+    // the cap is an absolute number, so it also implies a ceiling on the amount for this route:
+    // say it, instead of letting a sender discover it by pressing a dead button
+    const capCeiling = quote && quote.bps ? (state.feeCap * 10000) / quote.bps : null;
+    set("[data-fee-cap]", fmt(state.feeCap) + " PFT" + (capCeiling ? " · up to " + fmt(capCeiling) + " PFT here" : ""));
     set("[data-pay-sub]", quote
       ? fmt(net) + " to the recipient, plus " + fmt(fee) + " for the route"
       : "the route fee comes from the contract, so it appears once a route is chosen");
@@ -156,7 +167,12 @@ export function createView(root) {
     if (wallets && !state.busy) {
       if (senderPft !== null && senderPft <= 0) lockWhy = "the sender wallet holds no PFT yet, so there is nothing to lock";
       else if (!state.quote) lockWhy = "reading the route fee from the contract";
-      else if (state.quote.blocked) lockWhy = "this route is above your fee cap";
+      else if (state.quote.blocked) {
+        const ceiling = state.quote.bps ? (state.feeCap * 10000) / state.quote.bps : null;
+        lockWhy = "this route's fee passes your cap of " + fmt(state.feeCap) + " PFT"
+          + (ceiling ? " above " + fmt(ceiling) + " PFT" : "")
+          + ", so lower the amount or pick another route";
+      }
       else if (senderPft !== null && state.quote.total > senderPft + 1e-9) {
         lockWhy = "the sender holds " + fmt(senderPft) + " PFT and this route needs " + fmt(state.quote.total) + " PFT";
       }

@@ -188,10 +188,13 @@ function paint() {
   const net = state.amount;
   const balance = state.wallet.sender ? state.wallet.sender.pft : null;
   const quote = state.quote;
+  // a quote is only usable for the amount and route it was read for: a quote left over from the
+  // previous keystroke would let the sender sign numbers that are no longer on the screen
+  const quoteFresh = !!quote && state.feeKey === state.amount;
   const canLock = walletsReady()
     && !state.busy
     && !state.payment
-    && !!quote
+    && quoteFresh
     && !quote.blocked
     && net > 0
     && (balance === null || quote.total <= balance + 1e-9);
@@ -220,6 +223,7 @@ function paint() {
     claimLog: state.claimLog,
     txs: state.txs,
     feeCap: cfg.feeCap,
+    editable: !state.payment,
   });
 }
 
@@ -402,7 +406,8 @@ async function readFees() {
   }));
   state.fees = out;
   state.feeKey = state.amount;
-  state.quote = out[state.route] || null;
+  // only publish a quote that was read for the amount on screen right now
+  state.quote = state.feeKey === state.amount ? (out[state.route] || null) : null;
   paint();
 }
 
@@ -438,6 +443,11 @@ async function refreshPayment() {
   const p = await readPayment(state.payment.id);
   const was = state.payment.status;
   state.payment = p;
+  // the payment's terms are the ledger's, not this browser's: show them, do not show the defaults
+  state.amount = units(p.net);
+  state.amountText = String(Number(state.amount.toFixed(7)));
+  state.route = p.route || state.route;
+  state.split = splitOfLegs(p.legs);
   if (was !== p.status && (p.status === "CLAIMED" || p.status === "RECLAIMED")) {
     state.claimLog = "payment #" + p.id + " is " + p.status + " on the ledger";
     await refreshBalances();
@@ -648,7 +658,20 @@ async function reclaim() {
   paint();
 }
 
+function splitOfLegs(legs) {
+  if (!legs || legs.length !== 2) return "off";
+  const a = legs[0].bps;
+  const b = legs[1].bps;
+  if (a === 6000 && b === 4000) return "60";
+  if (a === 5000 && b === 5000) return "50";
+  return "off";
+}
+
 function forget() {
+  const what = state.payment
+    ? "This clears the two wallets and payment #" + state.payment.id + " from this browser. The chain is not touched, and the keys are gone for good."
+    : "This clears the two wallets from this browser. The chain is not touched, and the keys are gone for good.";
+  if (!window.confirm(what + " Start a new round?")) return;
   for (const k of [LS.sender, LS.recipient, LS.payment, LS.txs]) localStorage.removeItem(k);
   state.wallet = { sender: null, recipient: null };
   state.payment = null;
@@ -669,18 +692,28 @@ async function boot() {
     state.amountText = raw;
     const v = Number(String(raw).trim().replace(",", "."));
     state.amount = isFinite(v) && v > 0 ? v : 0;
-    if (state.feeKey !== state.amount) state.quote = state.quote; // keep the last quote until the new one lands
-    quoteSoon();
+    // the old quote belongs to the old amount, so it goes now, not when the new one arrives
+    state.quote = null;
+    state.fees = {};
     paint();
+    quoteSoon();
   });
   view.onRoute((route) => {
     state.route = route;
-    state.quote = state.fees[route] || null;
+    state.quote = null;
     paint();
+    if (state.feeKey === state.amount && state.fees[route]) {
+      state.quote = state.fees[route];
+      paint();
+    } else {
+      quoteSoon();
+    }
   });
   view.onSplit((split) => {
     state.split = split;
+    state.quote = null;
     paint();
+    quoteSoon();
   });
   view.onAction("start", start);
   view.onAction("lock", lock);
