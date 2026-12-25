@@ -82,9 +82,10 @@
 <script src="sdk.js"></script>
 <script>
 const RPC = "https://soroban-testnet.stellar.org";
-// the ledger the escrow contract first appears in: a default scan starts here, not 3000 ledgers
-// back, so a demo left running for days cannot quietly lose its earliest payouts
-const FIRST_LEDGER = 6431712;
+// A default scan starts well before the escrow contract's first event, not 3000 ledgers back, so a
+// demo left running for days cannot quietly lose its earliest payouts. The page then reports the
+// earliest event it actually found and says so when that sits at the very start of the scan.
+const SCAN_FLOOR = 6430000;
 const DEFAULTS = {
   escrow: "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
   token: "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
@@ -421,10 +422,15 @@ async function reconcile() {
     if (cutLedger !== null) {
       cut.textContent = `INCOMPLETE: the RPC returned a full page of ${limit} events and would not advance past ledger ${cutLedger}, so any events after that point in that ledger were not read. The payouts and totals below can be lower than reality. Raise the ledger window or read that ledger directly before trusting them.`;
     }
-    const fullCoverage = startLedger <= FIRST_LEDGER;
-    const coverage = fullCoverage
-      ? ` · full coverage: every ledger of this contract from ${FIRST_LEDGER}`
-      : ` · partial coverage: a window of ${back} ledgers, the contract starts at ${FIRST_LEDGER}`;
+    // what the scan can honestly say about coverage: the earliest event it found, and whether that
+    // sits at the very first ledger it read (in which case earlier events may exist before it)
+    const firstEventLedger = events.length ? Math.min(...events.map((e) => Number(e.ledger) || 0)) : null;
+    const startedLate = firstEventLedger === null || firstEventLedger <= startLedger + 1;
+    const coverage = firstEventLedger === null
+      ? " · no contract events in this window"
+      : startedLate
+        ? ` · coverage may start late: the first event found is at ledger ${firstEventLedger}, the first ledger scanned`
+        : ` · full coverage: every event of this contract from its first at ledger ${firstEventLedger} (scan started at ${startLedger})`;
     $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events)${coverage}`
       + (cutLedger === null ? "" : ` · INCOMPLETE: stopped inside ledger ${cutLedger}`)
       + ` · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
@@ -445,7 +451,7 @@ renderRecorded();
   // the initial window is what makes the first scan cover the contract's whole life
   try {
     const latest = await rpcCall("getLatestLedger", {});
-    $("window").value = String(Math.max(1, latest.sequence - FIRST_LEDGER));
+    $("window").value = String(Math.max(1, latest.sequence - SCAN_FLOOR));
   } catch (e) { /* the scan below reports the failure itself */ }
   reconcile();
 })();
