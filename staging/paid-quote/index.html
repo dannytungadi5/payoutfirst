@@ -52,6 +52,8 @@ content-type: application/json
     <button data-copy="req2">Copy 402 response</button>
   </div>
 
+  <p><strong>One limit, stated plainly:</strong> the replay check keeps used transactions in Workers KV, which has no compare-and-set. Two requests that arrive with the same payment at the same instant can both pass the check before either writes, so one payment can, in that race, produce two quotes. Sequential reuse is refused ("replay: this transaction was already used"). Closing the race needs a Durable Object or a database with a unique constraint, not KV.</p>
+
   <h2>What comes back when the payment checks out</h2>
   <pre id="res1">{
   "quote": { "quoteId": "q-...", "pair": "USD/IDR", "rate": 18428.69,
