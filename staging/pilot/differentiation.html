@@ -19,6 +19,8 @@
   .doc table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 14px; }
   .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; overflow-wrap: normal; }
   .doc .scroll { overflow-x: auto; }
+  .doc .scrollnote { display: none; }
+  @media (max-width: 760px) { .doc .scrollnote { display: block; margin: 10px 0 0; font-size: 12px; color: var(--muted); } }
   .doc th { font: 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .doc td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .doc td.mono, .doc .mono { font: 12px/1.5 ui-monospace, monospace; word-break: break-all; }
@@ -51,7 +53,8 @@
   <p class="lede">A cross-border payout can run four ways. What separates them is not the fee table, it is what the person receiving the money knows before it moves and what the person paying holds afterwards. Each claim below names the function, event or verifier check in this repository that makes it true, so a reader can check it instead of believing it.</p>
 
   <h2>1. Four ways to move the same money</h2>
-  <div class="scroll"><table>
+  <p class="scrollnote">The table scrolls sideways.</p>
+<div class="scroll"><table>
     <thead>
       <tr><th>How the payout runs</th><th>What the recipient knows before money moves</th><th>What the payer holds afterwards</th><th>What enforces it in this build</th></tr>
     </thead>
@@ -95,7 +98,8 @@
 
   <h3>Who pays, and why not a spreadsheet and a bank transfer</h3>
   <p>Three parties pay for something in this flow, and each one pays a different part:</p>
-  <div class="scroll"><table>
+  <p class="scrollnote">The table scrolls sideways.</p>
+<div class="scroll"><table>
     <thead><tr><th>Who</th><th>Pays what</th><th>Where that number comes from</th></tr></thead>
     <tbody>
       <tr><td>The sender</td><td>The net, plus the channel fee on top. On the second policy account's settled payment that was 0.003 PFT net with a 0.0000375 PFT fee, the bank channel's 125 bps.</td><td><code>fee_for</code> and <code>total_for</code> on the escrow; the fee is charged on the net, never taken out of it.</td></tr>
@@ -108,7 +112,8 @@
 
   <h3>The boundary an operator integrates against</h3>
   <p class="fine">Proposed shapes, labelled as proposed: nothing in this build calls an operator's API yet, so these are the interface a pilot would agree on, not an integration that exists.</p>
-  <div class="scroll"><table>
+  <p class="scrollnote">The table scrolls sideways.</p>
+<div class="scroll"><table>
     <thead><tr><th>Direction</th><th>Shape</th></tr></thead>
     <tbody>
       <tr><td>Operator sends</td><td class="mono">{ recipient, net_amount, route, legs: [{ to, bps }], destination, deadline }</td></tr>
@@ -137,7 +142,8 @@
 
   <h3>Return on the fee at three amounts</h3>
   <p>The escrow charges the sender a fee in basis points of the net, per channel. This table is computed in the browser from <code>cost-model.json</code>, which is written from <code>channel_bps</code> on the deployed contract, so no number here is typed by hand.</p>
-  <div class="scroll"><table>
+  <p class="scrollnote">The table scrolls sideways.</p>
+<div class="scroll"><table>
     <thead><tr><th>Channel</th><th>Contract bps</th><th>Fee on 200</th><th>Fee on 2,000</th><th>Fee on 20,000</th></tr></thead>
     <tbody id="roi-rows"><tr><td colspan="5">Reading the contract's price file...</td></tr></tbody>
   </table></div>
