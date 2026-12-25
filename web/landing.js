@@ -1,7 +1,7 @@
 /* Landing: tabs, plus three moves that each carry a meaning. */
 (function () {
   /* one place to change when the end-to-end flow is live */
-  var TRY_URL = "https://landing.payoutfirst.pages.dev/";
+  var TRY_URL = "https://landing.payoutfirst.pages.dev/#demo";
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduce) document.documentElement.classList.add("no-anim");
   requestAnimationFrame(function () { document.body.classList.add("ready"); });

@@ -1354,3 +1354,14 @@ html.no-anim *, html.no-anim *::before, html.no-anim *::after { transition: none
 .hero-aside .qr-block { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); }
 .hero-aside .qr-code { width: 112px; height: 112px; }
 .hero-aside .qr-label { font-size: 13px; max-width: 150px; }
+
+/* phone: the hero keeps the number, one problem line, the buttons, the disclosure */
+.only-phone { display: none; }
+@media (max-width: 640px) {
+  .hero-solution, .hook-sub, .hero-tail { display: none; }
+  .only-phone { display: block; }
+  .why-lead { margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--grid); background: #0d0d0f; }
+  .why-lead p { margin: 0 0 10px; font-size: 16px; line-height: 1.6; color: var(--body); }
+  .why-lead p:last-child { margin-bottom: 0; }
+  .hero-aside .qr-block { display: none; }
+}
