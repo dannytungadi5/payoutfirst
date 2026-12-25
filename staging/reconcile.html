@@ -384,11 +384,12 @@ async function reconcile() {
     // starts at the last ledger this one returned (+1, or the same ledger again when the page came
     // back full and may have stopped in the middle of it). It stops when a round returns nothing.
     const filters = [{ type: "contract", contractIds: [escrow, token] }];
-    let events = [], seen = new Set(), pages = 0;
+    let events = [], seen = new Set(), pages = 0, assumed = false;
     let from = startLedger, scannedTo = startLedger - 1, cutLedger = null, prevFull = false, capped = false;
     while (pages < 60) {
       const res = await rpcCall("getEvents", { startLedger: from, filters, limit });
       const batch = res.events || [];
+      const batchSeen = new Map();
       pages += 1;
       if (!batch.length) break;
       let fresh = 0, top = from;
@@ -397,10 +398,16 @@ async function reconcile() {
         if (ledger > top) top = ledger;
         // several events can share one ledger, and a full page can stop in the middle of one, so
         // the identity of an event is what it says, not the token that points at it
-        // the event id is unique per event and stable across re-asks. Without it, two transfers in
-        // one transaction with the same destination and the same amount collapse into one, and a
-        // split paid in two equal legs reads as a single payment.
-        const key = e.id || [e.txHash, e.ledger, e.transactionIndex, e.operationIndex, (e.topic || []).join("|"), e.value].join("~");
+        // the event id is unique per event and stable across re-asks. When it is missing, fall back
+        // to what the event says plus its position in this page: two identical transfers in one
+        // transaction get different positions, and the same event read twice keeps its position,
+        // so nothing is merged into one and nothing is counted twice. When position is all the
+        // page gives us, the run says so rather than presenting the totals as certain.
+        const base = e.id || [e.txHash, e.ledger, e.transactionIndex, e.operationIndex, (e.topic || []).join("|"), e.value].join("~");
+        const nth = (batchSeen.get(base) || 0) + 1;
+        batchSeen.set(base, nth);
+        if (!e.id && (e.transactionIndex === undefined || e.operationIndex === undefined)) assumed = true;
+        const key = e.id ? e.id : base + "#" + nth;
         if (seen.has(key)) continue;
         seen.add(key); events.push(e); fresh += 1;
       }
@@ -446,6 +453,7 @@ async function reconcile() {
     $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events)${coverage}`
       + (cutLedger === null ? "" : ` · INCOMPLETE: stopped inside ledger ${cutLedger}`)
       + (capped ? " · INCOMPLETE: stopped at the round cap, the window is not fully read" : "")
+      + (assumed ? " · some events came without an id, so identical transfers were counted by their position in the page" : "")
       + ` · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
       (treasury ? ` · fee paid to ${treasury}` : " · the treasury address could not be read, so the fee line is left out");
   } catch (e) {
