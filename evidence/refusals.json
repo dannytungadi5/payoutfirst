@@ -1,0 +1,82 @@
+{
+  "kind": "payoutfirst.refusals.v1",
+  "network": "testnet",
+  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "generated_at": "2026-12-25T16:34:46.338Z",
+  "how_to_read": "Each case names the contract function, the error code the contract's own simulation returns for exactly these arguments, and the transaction that was submitted with those arguments. A case is only listed when the same call to what the lock names landed SUCCESS, so a FAILED hash cannot be a harness mistake: the only thing that differs is the argument the contract refuses. Failed Soroban transactions carry no diagnostic events, so the error code itself comes from the simulation of the same call, not from the ledger.",
+  "cases": [
+    {
+      "case": "a claim to a destination the lock does not name",
+      "function": "claim_to",
+      "payment": 85,
+      "expected_error": "Error(Contract, #13) DestinationMismatch",
+      "observed_simulation": "HostError: Error(Contract, #13)",
+      "hash": "608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b",
+      "status": "FAILED",
+      "ledger": 6438567
+    },
+    {
+      "case": "the same claim, to the destination the lock names",
+      "function": "claim_to",
+      "payment": 85,
+      "expected_error": null,
+      "observed_simulation": null,
+      "hash": "0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08",
+      "status": "SUCCESS",
+      "ledger": 6438568
+    },
+    {
+      "case": "a second claim on an escrow that is already settled",
+      "function": "claim_to",
+      "payment": 85,
+      "expected_error": "Error(Contract, #6) AlreadySettled",
+      "observed_simulation": "HostError: Error(Contract, #6)",
+      "hash": "a03cde9a3fd6d2ca9d6fcd84f8b8f1b31bcd4e333b4edfb4f652856b5868ebd2",
+      "status": "FAILED",
+      "ledger": 6438569
+    },
+    {
+      "case": "the reclaim, after the deadline",
+      "function": "reclaim",
+      "payment": 93,
+      "expected_error": null,
+      "observed_simulation": null,
+      "hash": "99621951b2973cc21673a1dc6ccb5ed0bb1ad09ce34931a706ea9c4129fb9593",
+      "status": "SUCCESS",
+      "ledger": 6438620
+    },
+    {
+      "case": "a reclaim before the deadline",
+      "function": "reclaim",
+      "payment": 92,
+      "expected_error": "Error(Contract, #8) DeadlineNotReached",
+      "observed_simulation": "HostError: Error(Contract, #8)",
+      "hash": "ba5375fe6f0a09bcad468c60fe6a7061985af9b36b654949a33f37278e204682",
+      "status": "FAILED",
+      "ledger": 6438621
+    }
+  ],
+  "control": {
+    "case": "a submission that failed before the contract's own check (control)",
+    "function": "claim_to",
+    "hash": "ee6a64a8a0fec795fcd401399dc7e65d012044b695f0976d493c8f322a5cc653",
+    "status": "FAILED",
+    "ledger": 6438466,
+    "why_it_is_here": "This is the first attempt at the ledger, kept on purpose. The authorization entry was attached to the transaction object after it was built, so it never reached the signed envelope, and the call failed on auth before the contract looked at anything. It shows that a FAILED hash from this harness is a real failed transaction, not something the harness only ever produces as a success; it is not used to prove any refusal."
+  },
+  "not_submitted": [
+    {
+      "case": "set_channel_bps without the treasury's authorization",
+      "function": "set_channel_bps",
+      "expected_error": "an auth failure: the treasury address did not sign",
+      "observed_simulation": "no error: simulation does not check signatures, so the call simulates clean and cannot be used to show the refusal",
+      "submitted": false,
+      "submission_attempt": {
+        "hash": "d4f69bf9bbd4601128c3df66545e013c06f664c1007d007228738bc5b88ad7d8",
+        "result": "the RPC returned status ERROR at submission: it will not accept the transaction, so it never reached a ledger and there is no failed ledger entry to cite"
+      },
+      "state_after": "channel_bps(bank) still returns 125: the table was not changed",
+      "why_it_is_here": "It is the one refusal in the brief that this harness cannot turn into a failed ledger transaction: the missing signature is caught before the transaction is accepted, and a footprint that would let it through can only be had by simulating a call the treasury would authorize. It is recorded as what it is, not as a hash that proves something else."
+    }
+  ]
+}
