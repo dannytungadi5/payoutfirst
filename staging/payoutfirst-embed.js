@@ -17,6 +17,8 @@
     contractId: "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
     // the asset contract for the classic test asset PFT:GD6HDZQ... (7 decimals)
     token: "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+    // the account contract the demo pays through: its error numbers are its own
+    accountContract: "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
     tokenAssetCode: "PFT",
     tokenIssuer: "GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
     tokenLabel: "PFT (test token)",
@@ -96,8 +98,10 @@
     return b;
   }
 
-  // the escrow's own error codes, so a rejected call reads as a sentence
-  const CONTRACT_ERRORS = {
+  // The escrow's own error codes. They are not the only numbering in this flow: the account
+  // contract numbers its own errors (3 DestinationNotAllowed, 4 PeriodLimitExceeded,
+  // 9 UnsupportedContext), so a number is only read through the map of the contract it came from.
+  const ESCROW_ERRORS = {
     1: "the amount must be greater than zero",
     2: "the deadline must be in the future",
     3: "a payment needs at least one payout leg",
@@ -117,11 +121,49 @@
     17: "the legs carried by the settlement are not the legs agreed at lock time",
   };
 
-  function readableError(e) {
+  const ACCOUNT_ERRORS = {
+    3: "the destination is not one this account allows",
+    4: "the account's limit for this period would be exceeded",
+    9: "the account does not allow this operation in this context",
+  };
+
+  // Which contract refused, when the message says so. Never guessed from the number alone.
+  function errorOrigin(text) {
+    if (cfg.accountContract && text.includes(cfg.accountContract)) return "account";
+    if (cfg.contractId && text.includes(cfg.contractId)) return "escrow";
+    return null;
+  }
+
+  function readableError(e, knownOrigin) {
     const text = String((e && (e.message || e)) || e);
     const m = text.match(/(?:Error\()?Contract,?\s*#(\d+)/i) || text.match(/Error\(Contract,\s*(\d+)\)/);
-    if (m && CONTRACT_ERRORS[m[1]]) return CONTRACT_ERRORS[m[1]] + " (contract error " + m[1] + ")";
-    return text;
+    if (!m) return text;
+    const n = Number(m[1]);
+    const origin = knownOrigin || errorOrigin(text);
+    const maps = { escrow: ESCROW_ERRORS, account: ACCOUNT_ERRORS };
+    const named = origin ? maps[origin] : null;
+
+    if (named && named[n]) return named[n] + " (" + origin + " contract error " + n + ")";
+    if (named) {
+      // the origin is certain but this page has no sentence for that number: say exactly that
+      return "the " + origin + " contract refused with error " + n
+        + ", and this page has no sentence for that number; check the amount, the destination and the account's policy ("
+        + origin + " contract error " + n + ")";
+    }
+    const inEscrow = ESCROW_ERRORS[n];
+    const inAccount = ACCOUNT_ERRORS[n];
+    if (inEscrow && inAccount && inEscrow !== inAccount) {
+      // the same number means two different things and the message does not say which contract
+      // refused: both readings are shown rather than one being picked
+      return "a contract refused with error " + n + ", and that number means different things: "
+        + "in the escrow, " + inEscrow + "; in the account contract, " + inAccount
+        + ". This message does not say which contract refused (contract error " + n + ")";
+    }
+    const single = inEscrow || inAccount;
+    if (single) return single + " (contract error " + n + ", the contract is not named in this message)";
+    return "a contract refused with error " + n
+      + ", and this page has no sentence for that number; check the amount, the destination and the account's policy (contract error "
+      + n + ")";
   }
 
   function loadSdk(url) {
