@@ -77,6 +77,11 @@
       <button class="chip" type="button" data-split="60" aria-pressed="false">60 / 40</button>
       <button class="chip" type="button" data-split="50" aria-pressed="false">50 / 50</button>
     </div>
+    <div class="field" id="leg2-wrap" hidden>
+      <label class="cap" for="leg2">Second address, for the other share</label>
+      <input id="leg2" type="text" spellcheck="false" autocomplete="off" placeholder="G… · leave it empty to pay both legs to your own wallet" />
+      <p class="log" id="leg2-log">optional</p>
+    </div>
     <dl class="kv" id="choose-kv">
       <div><dt>you receive</dt><dd id="ch-net" class="strong acid">—</dd></div>
       <div><dt>channel fee</dt><dd id="ch-fee">—</dd></div>
@@ -286,6 +291,29 @@ async function loadFees() {
 }
 
 async function renderChoice() {
+  // the split is a choice about where the money goes, so the second destination is offered as soon
+  // as a split is picked, before any request is read: it is the recipient's own address list
+  const second = $("leg2").value.trim();
+  $("leg2-wrap").hidden = state.split === "off";
+  if (state.split === "off") {
+    $("leg2-log").textContent = "";
+    $("leg2-log").removeAttribute("data-tone");
+  } else if (!second) {
+    $("leg2-log").textContent = "optional: leave it empty and both legs pay to your own wallet";
+    $("leg2-log").removeAttribute("data-tone");
+  } else if (PF.isAccountId(second)) {
+    $("leg2-log").textContent = "the other share pays to " + PF.short(second);
+    $("leg2-log").removeAttribute("data-tone");
+  } else {
+    $("leg2-log").textContent = "that is not a Stellar address (it starts with G and is 56 characters), so signing is blocked until it is fixed";
+    $("leg2-log").setAttribute("data-tone", "bad");
+  }
+  if (state.wallet) {
+    const legs = PF.splitLegs(state.wallet.publicKey, state.split, second);
+    $("ch-dest").textContent = legs.map(([to, bps]) => (bps / 100) + "% to " + PF.short(to)).join(", ");
+  } else {
+    $("ch-dest").textContent = "your wallet, once you create it";
+  }
   if (!state.request) return;
   const net = Number(state.request.net);
   const bps = state.fees[state.route];
@@ -294,7 +322,6 @@ async function renderChoice() {
   $("ch-net").textContent = PF.pft(net) + " " + PF.CFG.tokenCode;
   $("ch-fee").textContent = (fee === null ? "—" : PF.pft(fee) + " " + PF.CFG.tokenCode + (bps === null || bps === undefined ? "" : " (" + (bps / 100).toFixed(2) + "%)"));
   $("ch-total").textContent = fee === null ? "—" : PF.pft(net + fee) + " " + PF.CFG.tokenCode;
-  $("ch-dest").textContent = state.wallet ? PF.short(state.wallet.publicKey) : "your wallet, once you create it";
   $("choose-log").textContent = state.signed
     ? "you signed this channel and split; sign again if you change them"
     : "your choice is signed in the next step";
@@ -330,6 +357,13 @@ async function signLock() {
     }
     fee = Number(fee);
     total = Number(total);
+    // a payout destination cannot be undone once the money is locked, so a mistyped address stops
+    // the signature here instead of becoming a payment to a stranger
+    const second = $("leg2").value.trim();
+    if (state.split !== "off" && second && !PF.isAccountId(second)) {
+      throw new Error("the second address is not a Stellar address, so nothing was signed and nothing was sent. A payout to a mistyped address cannot be undone: fix it, or clear it to pay both legs to your own wallet.");
+    }
+    const legs = PF.splitLegs(state.wallet.publicKey, state.split, second);
     if (total !== net + fee) {
       throw new Error("the contract answered with a fee and a total that do not add up for " + (PF.CFG.routeNames[route] || route) + ". Nothing was signed and nothing was sent; try again in a moment, and if it keeps happening the contract's channel table is what needs a look.");
     }
@@ -340,7 +374,7 @@ async function signLock() {
       route: state.route,
       quoteHash: PF.bytesFromHex(state.request.quote),
       deadline: Number(state.request.deadline),
-      legs: PF.splitLegs(state.wallet.publicKey, state.split),
+      legs,
       dest: state.wallet.publicKey,
     });
     const { entry, expiresAtLedger } = await PF.signLockEntry({ keypair: kp, args });
@@ -354,7 +388,7 @@ async function signLock() {
     $("answer-link-wrap").hidden = false;
     const link = location.origin + location.pathname + "#choice=" + code;
     $("answer-link").value = link;
-    say($("answer-log"), "signed. You agreed to " + PF.pft(net) + " " + PF.CFG.tokenCode + " to you, a " + PF.pft(fee) + " " + PF.CFG.tokenCode + " channel fee, and " + PF.pft(total) + " " + PF.CFG.tokenCode + " paid by the sender. Your signature covers those numbers: if the contract's fee for this channel changes before the sender locks, their page refuses the lock and asks you to sign again. Send the link above to the sender. The signature is valid until ledger " + expiresAtLedger + " (about an hour).", "good");
+    say($("answer-log"), "signed. You agreed to " + PF.pft(net) + " " + PF.CFG.tokenCode + " to you" + (legs.length > 1 ? " (" + legs.map(([to, bps]) => (bps / 100) + "% to " + PF.short(to)).join(", ") + ")" : "") + ", a " + PF.pft(fee) + " " + PF.CFG.tokenCode + " channel fee, and " + PF.pft(total) + " " + PF.CFG.tokenCode + " paid by the sender. Your signature covers those numbers: if the contract's fee for this channel changes before the sender locks, their page refuses the lock and asks you to sign again. Send the link above to the sender. The signature is valid until ledger " + expiresAtLedger + " (about an hour).", "good");
     card("c-answer", "done");
     renderChoice();
     waitForLock();
@@ -532,6 +566,7 @@ async function boot() {
       renderChoice();
     });
   });
+  $("leg2").addEventListener("input", () => { renderChoice(); });
 
   state.wallet = PF.loadWallet("recipient");
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
