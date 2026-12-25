@@ -143,25 +143,30 @@ export function createView(root) {
 
     $("[data-start-hint]").hidden = wallets;
 
+    // a payment restored from storage carries only its id until the contract is read back, so the
+    // view must be able to draw that stub: reading state.payment.legs before it is filled in used
+    // to throw on the first paint and stop the whole boot.
+    const pay = state.payment;
+    const payRead = !!(pay && Array.isArray(pay.legs));
     const meta = $("[data-lock-meta]");
-    meta.hidden = !state.payment;
-    if (state.payment) {
-      set("[data-lock-id]", "#" + state.payment.id + " · track it");
+    meta.hidden = !pay;
+    if (pay) {
+      set("[data-lock-id]", "#" + pay.id + " · track it");
       const link = $("[data-lock-link]");
       link.hidden = false;
-      link.href = "./track.html?id=" + encodeURIComponent(state.payment.id);
-      set("[data-lock-status]", state.payment.status || "—");
-      set("[data-lock-clock]", state.payment.status === "CLAIMED" || state.payment.status === "RECLAIMED"
-        ? state.payment.status.toLowerCase()
+      link.href = "./track.html?id=" + encodeURIComponent(pay.id);
+      set("[data-lock-status]", payRead ? (pay.status || "—") : "reading…");
+      set("[data-lock-clock]", !payRead ? "—"
+        : pay.status === "CLAIMED" || pay.status === "RECLAIMED" ? pay.status.toLowerCase()
         : state.clock === null ? "—" : state.clock > 0 ? state.clock + "s left" : "deadline passed");
     }
 
     /* --------------------------------------------------------------- receipt */
     const receipt = $("[data-receipt]");
-    const paid = state.payment && state.payment.status === "CLAIMED";
+    const paid = payRead && pay.status === "CLAIMED";
     receipt.hidden = !paid;
     if (paid) {
-      set("[data-receipt-id]", "payment #" + state.payment.id + " · " + fmt(Number(state.payment.net) / 1e7) + " PFT to " + short(state.payment.dest));
+      set("[data-receipt-id]", "payment #" + pay.id + " · " + fmt(Number(pay.net) / 1e7) + " PFT to " + short(pay.dest));
     }
 
     /* ---------------------------------------------------------------- policy */
@@ -186,11 +191,11 @@ export function createView(root) {
     }
 
     /* ----------------------------------------------------------------- tape */
-    set("[data-tape-id]", state.payment ? "#" + state.payment.id : "—");
-    set("[data-tape-status]", state.payment ? state.payment.status : "no payment yet");
-    set("[data-tape-hash]", state.payment ? state.payment.quoteHash : "—");
-    set("[data-tape-legs]", state.payment
-      ? state.payment.legs.map((l) => (l.bps / 100) + "% → " + short(l.to)).join("  ·  ")
+    set("[data-tape-id]", pay ? "#" + pay.id : "—");
+    set("[data-tape-status]", payRead ? pay.status : pay ? "reading…" : "no payment yet");
+    set("[data-tape-hash]", payRead ? pay.quoteHash : "—");
+    set("[data-tape-legs]", payRead
+      ? pay.legs.map((l) => (l.bps / 100) + "% → " + short(l.to)).join("  ·  ")
       : "—");
 
     const txs = $("[data-tape-txs]");
