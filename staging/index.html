@@ -79,7 +79,10 @@
           <button class="btn" type="button" data-action="start">Create two testnet wallets</button>
           <button class="btn" type="button" data-action="lock" hidden disabled>Lock</button>
           <button class="btn ghost" type="button" data-action="reclaim" hidden disabled>Reclaim after the deadline</button>
+          <button class="btn ghost" type="button" data-action="fund" hidden>Retry funding</button>
         </div>
+
+        <p class="hint" data-lock-hint hidden></p>
 
         <p class="hint" data-start-hint>Creates a sender wallet and a recipient wallet in this browser, funds both from the testnet faucet and gives each a trustline. No extension, no real money.</p>
 
