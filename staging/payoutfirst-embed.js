@@ -155,7 +155,9 @@ function restoreWallets() {
 
 const walletsReady = () => !!(state.wallet.sender && state.wallet.recipient);
 const settled = () => !!(state.payment && (state.payment.status === "CLAIMED" || state.payment.status === "RECLAIMED"));
-const held = () => !!(state.payment && state.payment.status === "LOCKED");
+// the contract reports LOCKED until the deadline passes and EXPIRED after it, and the sender can
+// reclaim in both of those states, so both count as money still held by the escrow
+const held = () => !!(state.payment && (state.payment.status === "LOCKED" || state.payment.status === "EXPIRED"));
 
 function phase() {
   if (state.busy) return state.busy;
@@ -163,6 +165,7 @@ function phase() {
   if (state.payment) {
     if (state.payment.status === "CLAIMED") return "claimed";
     if (state.payment.status === "RECLAIMED") return "reclaimed";
+    if (state.payment.status === "EXPIRED") return "expired";
     if (state.payment.status === "LOCKED") return state.clock !== null && state.clock <= 0 ? "expired" : "locked";
   }
   if (state.quote && state.quote.blocked) return "blocked";
@@ -432,7 +435,7 @@ async function refreshPayment() {
 }
 
 function tickClock() {
-  if (state.payment && state.payment.status === "LOCKED") {
+  if (state.payment && (state.payment.status === "LOCKED" || state.payment.status === "EXPIRED")) {
     state.clock = state.payment.expiry - ledgerNow();
   } else {
     state.clock = state.payment ? 0 : null;
