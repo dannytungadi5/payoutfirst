@@ -1860,3 +1860,6 @@ html.anim .beat.rev .beat-viz path, html.anim .beat.rev .beat-viz rect, html.ani
   .mf-v { font-size: 30px; }
   .mf-t { font-size: 13.5px; }
 }
+
+/* a full contract id has to wrap on a phone */
+.proof-facts .mono { overflow-wrap: anywhere; }
