@@ -385,7 +385,7 @@ async function reconcile() {
     // back full and may have stopped in the middle of it). It stops when a round returns nothing.
     const filters = [{ type: "contract", contractIds: [escrow, token] }];
     let events = [], seen = new Set(), pages = 0;
-    let from = startLedger, scannedTo = startLedger - 1, cutLedger = null, prevFull = false;
+    let from = startLedger, scannedTo = startLedger - 1, cutLedger = null, prevFull = false, capped = false;
     while (pages < 60) {
       const res = await rpcCall("getEvents", { startLedger: from, filters, limit });
       const batch = res.events || [];
@@ -422,8 +422,14 @@ async function reconcile() {
     const summary = render(usable, escrow, treasury);
     $("sourceTag").textContent = "LIVE SCAN";
     $("eventsTag").textContent = "LIVE FROM RPC";
+    // the round cap is a second way to stop before the end: say so, instead of letting the
+    // totals read as if the whole window had been scanned
+    if (pages >= 60 && from <= latest.sequence) capped = true;
     const cut = $("incomplete");
-    cut.hidden = cutLedger === null;
+    cut.hidden = cutLedger === null && !capped;
+    if (capped && cutLedger === null) {
+      cut.textContent = "INCOMPLETE: the scan stopped after " + pages + " rounds at ledger " + scannedTo + " of " + latest.sequence + ", so any events after that point were not read. Raise the ledger window or scan again before trusting these totals.";
+    }
     if (cutLedger !== null) {
       cut.textContent = `INCOMPLETE: the RPC returned a full page of ${limit} events and would not advance past ledger ${cutLedger}, so any events after that point in that ledger were not read. The payouts and totals below can be lower than reality. Raise the ledger window or read that ledger directly before trusting them.`;
     }
@@ -439,6 +445,7 @@ async function reconcile() {
       : ` · coverage starts at ledger ${startLedger}: earlier events are not included, and the totals below cover only this window`;
     $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events)${coverage}`
       + (cutLedger === null ? "" : ` · INCOMPLETE: stopped inside ledger ${cutLedger}`)
+      + (capped ? " · INCOMPLETE: stopped at the round cap, the window is not fully read" : "")
       + ` · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
       (treasury ? ` · fee paid to ${treasury}` : " · the treasury address could not be read, so the fee line is left out");
   } catch (e) {
