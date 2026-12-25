@@ -44,7 +44,7 @@
   <h2>Source</h2>
   <label>Escrow contract</label><input id="escrow" spellcheck="false" />
   <label>Token contract</label><input id="token" spellcheck="false" />
-  <label>Ledgers to scan back from the latest</label><input id="window" value="3000" />
+  <label>Ledgers to scan back from the latest (the default covers the whole life of the contract)</label><input id="window" value="3000" />
   <button id="run">Scan live from RPC</button>
   <pre id="log">idle</pre>
 </section>
@@ -82,6 +82,9 @@
 <script src="sdk.js"></script>
 <script>
 const RPC = "https://soroban-testnet.stellar.org";
+// the ledger the escrow contract first appears in: a default scan starts here, not 3000 ledgers
+// back, so a demo left running for days cannot quietly lose its earliest payouts
+const FIRST_LEDGER = 6431712;
 const DEFAULTS = {
   escrow: "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
   token: "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
@@ -364,12 +367,9 @@ async function reconcile() {
   const back = Number($("window").value || 3000);
   // the page size is 200 in normal use. ?limit=N lowers it so the "page came back full and the
   // endpoint would not advance inside that ledger" case can be exercised on purpose.
-  // A test hook, not a setting: only a page size inside 10..200 is honoured. Anything else (0,
-  // negative, a fraction, a word, a huge number) falls back to the normal 200, so the URL cannot be
-  // used to make the page quietly read less than it says it did.
-  const asked = Number(new URLSearchParams(location.search).get("limit"));
-  const pageCap = Number.isFinite(asked) && asked >= 10 && asked <= 200 ? Math.floor(asked) : null;
-  const limit = pageCap || 200;
+  // This endpoint ignores a limit under 100 and always cuts a page at 100 events, so 100 is the real
+  // page size: a page that comes back with 100 is the only one that can hide events behind it.
+  const limit = 100;
   $("log").textContent = "reading RPC…";
   $("incomplete").hidden = true;              // a fresh scan starts out with no warning
   try {
@@ -387,11 +387,7 @@ async function reconcile() {
     let from = startLedger, scannedTo = startLedger - 1, cutLedger = null;
     while (pages < 60) {
       const res = await rpcCall("getEvents", { startLedger: from, filters, limit });
-      const raw = res.events || [];
-      // ?limit=N is a test hook, not a setting: it cuts every page to N events the way a server
-      // page cap would, so the "page came back full and cannot advance inside this ledger" case can
-      // be exercised against real data. Without it the page is exactly what the RPC returned.
-      const batch = pageCap ? raw.slice(0, pageCap) : raw;
+      const batch = res.events || [];
       pages += 1;
       if (!batch.length) break;
       let fresh = 0, top = from;
@@ -425,7 +421,11 @@ async function reconcile() {
     if (cutLedger !== null) {
       cut.textContent = `INCOMPLETE: the RPC returned a full page of ${limit} events and would not advance past ledger ${cutLedger}, so any events after that point in that ledger were not read. The payouts and totals below can be lower than reality. Raise the ledger window or read that ledger directly before trusting them.`;
     }
-    $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events)`
+    const fullCoverage = startLedger <= FIRST_LEDGER;
+    const coverage = fullCoverage
+      ? ` · full coverage: every ledger of this contract from ${FIRST_LEDGER}`
+      : ` · partial coverage: a window of ${back} ledgers, the contract starts at ${FIRST_LEDGER}`;
+    $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events)${coverage}`
       + (cutLedger === null ? "" : ` · INCOMPLETE: stopped inside ledger ${cutLedger}`)
       + ` · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
       (treasury ? ` · fee paid to ${treasury}` : " · the treasury address could not be read, so the fee line is left out");
@@ -441,7 +441,14 @@ $("run").addEventListener("click", reconcile);
 $("escrow").value = DEFAULTS.escrow;
 $("token").value = DEFAULTS.token;
 renderRecorded();
-reconcile();
+(async () => {
+  // the initial window is what makes the first scan cover the contract's whole life
+  try {
+    const latest = await rpcCall("getLatestLedger", {});
+    $("window").value = String(Math.max(1, latest.sequence - FIRST_LEDGER));
+  } catch (e) { /* the scan below reports the failure itself */ }
+  reconcile();
+})();
 </script>
 </body>
 </html>
