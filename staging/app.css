@@ -520,3 +520,8 @@ a.track { color: var(--ink); text-decoration: underline; text-underline-offset: 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* no floating marks: the return is carried by the escrow node and the thread label alone, so any
+   loose stroke on the canvas is hidden in every phase */
+#stage .w-back,
+#stage .w-tip { display: none !important; }
