@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>PayoutFirst — receive a payout in your own wallet</title>
+<meta name="description" content="Open a payment request in your own browser, pick how the money lands, sign the lock, and claim it to a wallet you hold the key to." />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="stylesheet" href="./app.css" />
+<link rel="stylesheet" href="./pf-peer.css" />
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="PayoutFirst">
+    <svg class="mark" viewBox="265 169 459 685" aria-hidden="true" focusable="false"><g transform="translate(86.0,6.5)"><defs><mask id="pf-mark-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect x="0" y="0" width="1024" height="1024" fill="white"/><path d="M 614.8 445.6 A 167 167 0 0 1 608.6 461.9" stroke="black" stroke-width="114" fill="none"/><path d="M 608.6 326.1 A 167 167 0 0 1 614.8 342.4" stroke="black" stroke-width="114" fill="none"/></mask></defs><path d="M 206 318 L 330 190" stroke="#0B0B0C" stroke-width="76" stroke-linecap="butt" fill="none"/><rect x="316" y="176" width="140" height="672" fill="#0B0B0C"/><rect x="236" y="782" width="300" height="66" fill="#0B0B0C"/><path d="M 456 227 A 167 167 0 0 1 456 561" stroke="#0B0B0C" stroke-width="102" fill="none" stroke-linecap="butt" mask="url(#pf-mark-mask)"/><path d="M 614.8 342.4 A 167 167 0 0 1 614.8 445.6" stroke="#CCFF00" stroke-width="102" fill="none"/></g></svg>
+    <span class="brand-name">PayoutFirst</span>
+  </a>
+  <div class="topbar-right">
+    <span class="badge">Stellar testnet</span>
+    <a class="toplink" href="./send.html">Sender page</a>
+    <a class="toplink" href="https://github.com/dannytungadi5/payoutfirst">Source</a>
+  </div>
+</header>
+
+<main class="peer">
+  <div class="peer-head">
+    <p class="eyebrow">Recipient · this browser, this wallet</p>
+    <h1>Pick how it lands.<br /><span class="marker">Then claim it yourself.</span></h1>
+    <p class="lede">A sender asks you for a payment. You choose the channel, see the exact amount, and sign the lock from a wallet only this browser holds. The money sits in the escrow contract until you claim it, and it can only be paid to the address and the split you agreed to.</p>
+  </div>
+
+  <p class="note"><strong>Testnet only.</strong> Every wallet, token and transaction on this page is on Stellar testnet. Nothing here is real money, and the payout channels are simulated: choosing a channel changes the fee the contract charges, not a real bank or e-wallet payout.</p>
+
+  <section class="card" id="c-wallet" data-state="off">
+    <h2><span class="num">01</span> Your wallet</h2>
+    <p class="sub">The key is made here, in this browser, and is never sent anywhere. The address is the only thing the sender ever sees. Keep this tab's storage: clearing it loses the wallet.</p>
+    <p class="cap">Your address</p>
+    <p class="addr" id="addr">no wallet yet</p>
+    <dl class="kv" id="wallet-kv" hidden>
+      <div><dt>XLM</dt><dd id="w-xlm">—</dd></div>
+      <div><dt>PFT</dt><dd id="w-pft">—</dd></div>
+      <div><dt>trustline</dt><dd id="w-line">—</dd></div>
+    </dl>
+    <div class="btn-line">
+      <button class="btn" type="button" id="create">Create my wallet</button>
+      <button class="btn ghost" type="button" id="fund" hidden>Retry funding</button>
+    </div>
+    <p class="log" id="wallet-log">idle</p>
+  </section>
+
+  <section class="card" id="c-request" data-state="off">
+    <h2><span class="num">02</span> The payment request</h2>
+    <p class="sub">The request carries who is paying, how much, and the deadline. It carries no money and no key: it is a quote, and it is the same quote hash the contract will hold you to.</p>
+    <dl class="kv" id="req-kv" hidden>
+      <div><dt>sender</dt><dd id="req-sender">—</dd></div>
+      <div><dt>amount</dt><dd id="req-amount" class="strong">—</dd></div>
+      <div><dt>deadline</dt><dd id="req-deadline">—</dd></div>
+      <div><dt>quote hash</dt><dd id="req-hash">—</dd></div>
+    </dl>
+    <div class="field" id="req-paste-wrap">
+      <label class="cap" for="req-paste">Paste the request you were sent</label>
+      <textarea id="req-paste" spellcheck="false" placeholder="a link ending in #req=… or the code on its own"></textarea>
+    </div>
+    <div class="btn-line"><button class="btn" type="button" id="req-read">Read the request</button></div>
+    <p class="log" id="req-log">no request open</p>
+  </section>
+
+  <section class="card" id="c-choose" data-state="off">
+    <h2><span class="num">03</span> How it lands</h2>
+    <p class="sub">Your choice is what the contract records. The sender pays the channel fee on top of the amount, so the number you receive does not move when you pick a channel: only what the sender pays changes.</p>
+    <p class="cap">Channel</p>
+    <div class="chips" id="routes"></div>
+    <p class="cap gap">Split</p>
+    <div class="chips" id="splits">
+      <button class="chip" type="button" data-split="off" aria-pressed="true">One leg</button>
+      <button class="chip" type="button" data-split="60" aria-pressed="false">60 / 40</button>
+      <button class="chip" type="button" data-split="50" aria-pressed="false">50 / 50</button>
+    </div>
+    <dl class="kv" id="choose-kv">
+      <div><dt>you receive</dt><dd id="ch-net" class="strong acid">—</dd></div>
+      <div><dt>channel fee</dt><dd id="ch-fee">—</dd></div>
+      <div><dt>the sender pays</dt><dd id="ch-total">—</dd></div>
+      <div><dt>pays to</dt><dd id="ch-dest">—</dd></div>
+    </dl>
+    <p class="log" id="choose-log">waiting for a request</p>
+  </section>
+
+  <section class="card" id="c-answer" data-state="off">
+    <h2><span class="num">04</span> Your answer, back to the sender</h2>
+    <p class="sub">Signing writes your signature over exactly these terms: this sender, this amount, this channel, this split, this deadline, and the fee and total the contract charges for this channel. It is a signature, not a key: it can authorise this one lock and nothing else, and it expires.</p>
+    <div class="btn-line"><button class="btn" type="button" id="sign" disabled>Sign this lock</button></div>
+    <div class="code-box" id="answer-code" hidden></div>
+    <div class="field" id="answer-link-wrap" hidden>
+      <label class="cap" for="answer-link">Send this link back to the sender</label>
+      <textarea id="answer-link" readonly spellcheck="false"></textarea>
+    </div>
+    <p class="log" id="answer-log">not signed yet</p>
+  </section>
+
+  <section class="card" id="c-claim" data-state="off">
+    <h2><span class="num">05</span> Claim</h2>
+    <p class="sub">Everything below is read from the contract, not from a message. Claiming pays the net to the destination and the legs the lock recorded, and only the recipient recorded at lock time can do it.</p>
+    <dl class="kv" id="claim-kv" hidden>
+      <div><dt>payment</dt><dd id="cl-id">—</dd></div>
+      <div><dt>status</dt><dd id="cl-status">—</dd></div>
+      <div><dt>you receive</dt><dd id="cl-net" class="strong">—</dd></div>
+      <div><dt>fee</dt><dd id="cl-fee">—</dd></div>
+      <div><dt>deadline</dt><dd id="cl-deadline">—</dd></div>
+      <div><dt>quote hash</dt><dd id="cl-hash">—</dd></div>
+      <div><dt>legs</dt><dd id="cl-legs">—</dd></div>
+      <div><dt>destination</dt><dd id="cl-dest">—</dd></div>
+    </dl>
+    <div class="field" id="claim-paste-wrap">
+      <label class="cap" for="claim-id">Payment id, if you have one</label>
+      <input id="claim-id" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="e.g. 44" />
+    </div>
+    <div class="btn-line">
+      <button class="btn ghost" type="button" id="claim-read">Read a payment</button>
+      <button class="btn" type="button" id="claim-do" hidden disabled>Claim to my wallet</button>
+    </div>
+    <p class="log" id="claim-log">idle</p>
+    <div class="links-inline" id="claim-links" hidden>
+      <a id="l-track" href="./track.html">Track this payment</a>
+      <a id="l-receipt" href="./receipt.html">Check the receipt</a>
+    </div>
+  </section>
+
+  <p class="peer-foot">Escrow <a href="https://stellar.expert/explorer/testnet/contract/CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3">CDVNBGKX…HVEQ3</a> · token PFT, self-issued for this demo · <a href="./">the one-browser demo</a> · <a href="./track.html">track a payment</a></p>
+</main>
+
+<script type="module">
+import * as PF from "./pf-peer.js";
+
+const $ = (id) => document.getElementById(id);
+const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
+
+const LS_PAYMENT = "pf.peer.recipient.payment";
+
+const state = {
+  wallet: null,
+  keypair: null,
+  request: null,
+  route: "bank",
+  split: "off",
+  fees: {},
+  signed: null,        // {entry, code, terms}
+  payment: null,
+  poll: null,
+  lastCount: 0,
+  busy: false,
+};
+
+function card(id, st) {
+  const el = $(id);
+  if (el) el.setAttribute("data-state", st);
+}
+
+function fmtTime(unix) {
+  if (!unix) return "—";
+  const d = new Date(unix * 1000);
+  return d.toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" });
+}
+
+function countdown(unix) {
+  const left = Math.round(unix - Date.now() / 1000);
+  if (!isFinite(left)) return "";
+  if (left <= 0) return "passed";
+  const m = Math.floor(left / 60), s = left % 60;
+  return m > 0 ? "in " + m + "m " + s + "s" : "in " + s + "s";
+}
+
+/* ------------------------------------------------------------------ wallet */
+
+async function showWallet() {
+  if (!state.wallet) { $("addr").textContent = "no wallet yet"; $("wallet-kv").hidden = true; return; }
+  $("addr").textContent = state.wallet.publicKey;
+  $("wallet-kv").hidden = false;
+  // the same three states as the sender page: reading, could not be read, and an account that
+  // really is not on chain yet. An empty cell would hide all three.
+  $("w-xlm").textContent = "reading...";
+  $("w-pft").textContent = "reading...";
+  $("w-line").textContent = "reading...";
+  try {
+    const b = await PF.balanceOf(state.wallet.publicKey);
+    $("w-xlm").textContent = b.missing ? "not on chain yet" : b.xlm.toFixed(2);
+    $("w-pft").textContent = b.missing ? "—" : b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
+    $("w-line").textContent = b.trustline ? "yes" : "no";
+  } catch (e) {
+    $("w-xlm").textContent = "could not be read";
+    $("w-pft").textContent = "could not be read";
+    $("w-line").textContent = "could not be read";
+  }
+}
+
+async function createWallet() {
+  if (state.busy) return;
+  state.busy = true;
+  $("create").disabled = true;
+  say($("wallet-log"), "creating a wallet in this browser...");
+  try {
+    await PF.sdk();
+    state.wallet = PF.loadWallet("recipient") || await PF.createWallet("recipient");
+    state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
+    say($("wallet-log"), "wallet " + PF.short(state.wallet.publicKey) + " created in this browser");
+    await showWallet();
+    say($("wallet-log"), "asking the friendbot for testnet XLM and opening a PFT trustline...");
+    const b = await PF.ensureFunded(state.keypair, {
+      withPft: false,
+      say: (line) => say($("wallet-log"), line),
+    });
+    await showWallet();
+    say($("wallet-log"), "ready: " + b.xlm.toFixed(2) + " XLM for fees, trustline " + (b.trustline ? "open" : "missing"), "good");
+    card("c-wallet", "done");
+    $("fund").hidden = false;
+    unlockFlow();
+  } catch (e) {
+    say($("wallet-log"), PF.readableError(e), "bad");
+    $("create").disabled = false;
+  }
+  state.busy = false;
+}
+
+/* ----------------------------------------------------------------- request */
+
+async function readRequest() {
+  const raw = PF.codeFromPasted($("req-paste").value, "req");
+  if (!raw) { say($("req-log"), "paste the request you were sent first", "bad"); return; }
+  try {
+    const req = PF.decodeRequest(raw);
+    if (req.escrow && req.escrow !== PF.CFG.escrow) throw new Error("this request is for a different escrow contract");
+    state.request = req;
+    $("req-kv").hidden = false;
+    $("req-sender").textContent = PF.short(req.sender);
+    $("req-amount").textContent = PF.pft(req.net) + " " + PF.CFG.tokenCode;
+    $("req-deadline").textContent = fmtTime(req.deadline) + " (" + countdown(req.deadline) + ")";
+    $("req-hash").textContent = String(req.quote).slice(0, 16) + "…";
+    $("req-paste-wrap").hidden = true;
+    $("req-read").hidden = true;
+    say($("req-log"), "request open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " from " + PF.short(req.sender), "good");
+    card("c-request", "done");
+    await loadFees();
+    unlockFlow();
+  } catch (e) {
+    say($("req-log"), PF.readableError(e), "bad");
+  }
+}
+
+function applyRequestFromUrl() {
+  const frag = new URLSearchParams(location.hash.slice(1));
+  const req = frag.get("req");
+  if (req) {
+    $("req-paste").value = location.href;
+    readRequest();
+    return true;
+  }
+  return false;
+}
+
+/* ------------------------------------------------------------------- fees */
+
+function renderRoutes() {
+  const box = $("routes");
+  box.textContent = "";
+  PF.CFG.routes.forEach((route) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.dataset.route = route;
+    b.setAttribute("aria-pressed", route === state.route ? "true" : "false");
+    const fee = state.fees[route];
+    b.textContent = PF.CFG.routeNames[route] + (fee === undefined || fee === null ? "" : " · " + (fee / 100).toFixed(2) + "%");
+    b.addEventListener("click", () => { state.route = route; renderRoutes(); renderChoice(); });
+    box.appendChild(b);
+  });
+}
+
+async function loadFees() {
+  const out = {};
+  await Promise.all(PF.CFG.routes.map(async (route) => {
+    try { out[route] = await PF.channelBps(route); } catch (e) { out[route] = null; }
+  }));
+  state.fees = out;
+  renderRoutes();
+  renderChoice();
+}
+
+async function renderChoice() {
+  if (!state.request) return;
+  const net = Number(state.request.net);
+  const bps = state.fees[state.route];
+  let fee = null;
+  try { fee = await PF.feeFor(net, state.route); } catch (e) { fee = bps === null || bps === undefined ? null : Math.floor(net * bps / 10000); }
+  $("ch-net").textContent = PF.pft(net) + " " + PF.CFG.tokenCode;
+  $("ch-fee").textContent = (fee === null ? "—" : PF.pft(fee) + " " + PF.CFG.tokenCode + (bps === null || bps === undefined ? "" : " (" + (bps / 100).toFixed(2) + "%)"));
+  $("ch-total").textContent = fee === null ? "—" : PF.pft(net + fee) + " " + PF.CFG.tokenCode;
+  $("ch-dest").textContent = state.wallet ? PF.short(state.wallet.publicKey) : "your wallet, once you create it";
+  $("choose-log").textContent = state.signed
+    ? "you signed this channel and split; sign again if you change them"
+    : "your choice is signed in the next step";
+  card("c-choose", state.signed ? "done" : "waiting");
+  $("sign").disabled = !(state.wallet && state.request) || state.busy;
+}
+
+/* ------------------------------------------------------------------- sign */
+
+async function signLock() {
+  if (state.busy || !state.wallet || !state.request) return;
+  state.busy = true;
+  $("sign").disabled = true;
+  say($("answer-log"), "reading the contract's fee for this channel, so the number you sign is the number it charges...");
+  try {
+    const S = PF.sdkSync();
+    const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
+    const net = Number(state.request.net);
+    const route = state.route;
+    // the fee is part of what the recipient agrees to, so it is read before signing and never
+    // guessed: a page that cannot read it has no number to put in front of them
+    let fee = null;
+    let total = null;
+    let feeError = null;
+    try {
+      fee = await PF.feeFor(net, route);
+      total = await PF.totalFor(net, route);
+    } catch (e) {
+      feeError = e;
+    }
+    if (feeError || fee === null || fee === undefined || total === null || total === undefined) {
+      throw new Error("the contract's fee for " + (PF.CFG.routeNames[route] || route) + " could not be read just now, so there is no number to sign against. This is a read failure on the escrow contract, not something you did. Nothing was signed and nothing was sent; try again in a moment.");
+    }
+    fee = Number(fee);
+    total = Number(total);
+    if (total !== net + fee) {
+      throw new Error("the contract answered with a fee and a total that do not add up for " + (PF.CFG.routeNames[route] || route) + ". Nothing was signed and nothing was sent; try again in a moment, and if it keeps happening the contract's channel table is what needs a look.");
+    }
+    const args = PF.lockArgs({
+      sender: state.request.sender,
+      recipient: state.wallet.publicKey,
+      net: Number(state.request.net),
+      route: state.route,
+      quoteHash: PF.bytesFromHex(state.request.quote),
+      deadline: Number(state.request.deadline),
+      legs: PF.splitLegs(state.wallet.publicKey, state.split),
+      dest: state.wallet.publicKey,
+    });
+    const { entry, expiresAtLedger } = await PF.signLockEntry({ keypair: kp, args });
+    const lock = PF.describeLock(entry);
+    const terms = PF.termsFromLock(lock, fee, total);
+    const sig = PF.signTerms({ keypair: kp, terms });
+    const code = PF.entryToCode(entry, terms, sig);
+    state.signed = { entry, code, terms, lock, expiresAtLedger };
+    $("answer-code").hidden = false;
+    $("answer-code").textContent = code;
+    $("answer-link-wrap").hidden = false;
+    const link = location.origin + location.pathname + "#choice=" + code;
+    $("answer-link").value = link;
+    say($("answer-log"), "signed. You agreed to " + PF.pft(net) + " " + PF.CFG.tokenCode + " to you, a " + PF.pft(fee) + " " + PF.CFG.tokenCode + " channel fee, and " + PF.pft(total) + " " + PF.CFG.tokenCode + " paid by the sender. Your signature covers those numbers: if the contract's fee for this channel changes before the sender locks, their page refuses the lock and asks you to sign again. Send the link above to the sender. The signature is valid until ledger " + expiresAtLedger + " (about an hour).", "good");
+    card("c-answer", "done");
+    renderChoice();
+    waitForLock();
+  } catch (e) {
+    say($("answer-log"), PF.readableError(e), "bad");
+  }
+  state.busy = false;
+  $("sign").disabled = false;
+}
+
+/* -------------------------------------------------------------- the payment */
+
+function renderPayment(p) {
+  state.payment = p;
+  // the payment id is the way back to this card after a plain reload, so it is kept with the wallet
+  try { localStorage.setItem(LS_PAYMENT, JSON.stringify({ id: String(p.id), at: Date.now() })); } catch (e) { /* the page still works */ }
+  $("claim-kv").hidden = false;
+  $("claim-paste-wrap").hidden = true;
+  $("claim-read").hidden = true;
+  $("cl-id").textContent = "#" + p.id;
+  $("cl-status").textContent = p.status;
+  $("cl-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
+  $("cl-fee").textContent = PF.pft(p.fee) + " " + PF.CFG.tokenCode;
+  const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
+  $("cl-deadline").textContent = fmtTime(p.expiry) + (settled ? " (settled)" : " (" + countdown(p.expiry) + ")");
+  $("cl-hash").textContent = p.quoteHash.slice(0, 16) + "…";
+  $("cl-legs").textContent = p.legs.map((l) => (l.bps / 100) + "% to " + PF.short(l.to)).join(", ");
+  $("cl-dest").textContent = PF.short(p.dest);
+  $("claim-links").hidden = false;
+  $("l-track").href = "./track.html?id=" + p.id;
+  const claimable = p.status === "LOCKED" && p.recipient === (state.wallet && state.wallet.publicKey) && p.expiry > Date.now() / 1000;
+  $("claim-do").hidden = false;
+  $("claim-do").disabled = !claimable;
+  card("c-claim", p.status === "LOCKED" ? "waiting" : "done");
+  if (p.recipient !== (state.wallet && state.wallet.publicKey)) {
+    say($("claim-log"), "payment #" + p.id + " was locked to " + PF.short(p.recipient) + ", which is not this browser's wallet, so this page cannot claim it", "bad");
+  } else if (p.status === "CLAIMED") {
+    say($("claim-log"), "payment #" + p.id + " is CLAIMED: the net was paid to your wallet on chain", "good");
+  } else if (p.status === "RECLAIMED") {
+    say($("claim-log"), "payment #" + p.id + " was reclaimed by the sender after the deadline", "bad");
+  } else if (p.expiry <= Date.now() / 1000) {
+    say($("claim-log"), "the deadline has passed, so this payment can no longer be claimed", "bad");
+  } else {
+    say($("claim-log"), "payment #" + p.id + " is held by the escrow until the deadline. Claiming is signed by this browser's wallet.", "good");
+    // while the money is still in the escrow it can still move without this page doing anything:
+    // the sender can reclaim it the moment the deadline passes, so the card keeps reading the
+    // contract instead of offering a Claim button for a payment that is already gone
+    watchStatus();
+  }
+}
+
+let statusPoll = null;
+function watchStatus() {
+  if (statusPoll) return;
+  statusPoll = setInterval(async () => {
+    if (!state.payment) { clearInterval(statusPoll); statusPoll = null; return; }
+    try {
+      const p = await PF.readPayment(state.payment.id);
+      if (p.status !== state.payment.status) {
+        renderPayment(p);
+        if (p.status !== "LOCKED") { clearInterval(statusPoll); statusPoll = null; }
+      }
+    } catch (e) { /* the next tick tries again */ }
+  }, 8000);
+}
+
+async function readClaimById(id) {
+  if (!id) return;
+  say($("claim-log"), "reading payment #" + id + " from the contract...");
+  try {
+    const p = await PF.readPayment(id);
+    renderPayment(p);
+  } catch (e) {
+    say($("claim-log"), PF.readableError(e), "bad");
+  }
+}
+
+async function claim() {
+  if (state.busy || !state.payment) return;
+  state.busy = true;
+  $("claim-do").disabled = true;
+  say($("claim-log"), "signing the claim with this browser's wallet...");
+  try {
+    const S = PF.sdkSync();
+    const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
+    const res = await PF.claimPayment({ id: state.payment.id, keypair: kp });
+    say($("claim-log"), "claimed. tx " + res.hash, "good");
+    $("claim-links").hidden = false;
+    const a = document.createElement("a");
+    a.href = PF.txLink(res.hash);
+    a.textContent = "transaction";
+    $("claim-links").appendChild(a);
+    const p = await PF.readPayment(state.payment.id);
+    renderPayment(p);
+    await showWallet();
+  } catch (e) {
+    say($("claim-log"), PF.readableError(e), "bad");
+    $("claim-do").disabled = false;
+  }
+  state.busy = false;
+}
+
+/* --------------------------------------------------------------- the watcher */
+
+/* The recipient has no message from the sender once the lock lands, so the page watches the
+ * contract: the quote hash is this request's own random id, so a payment carrying it is this
+ * payment and no other. It only reads when the payment count moves. */
+function waitForLock() {
+  if (state.poll || !state.request) return;
+  state.poll = setInterval(async () => {
+    if (!state.payment) {
+      try {
+        const n = await PF.paymentCount();
+        if (n > state.lastCount) {
+          state.lastCount = n;
+          for (let id = n; id >= Math.max(1, n - 3); id--) {
+            const p = await PF.readPayment(id);
+            if (p.quoteHash === state.request.quote) {
+              renderPayment(p);
+              clearInterval(state.poll);
+              state.poll = null;
+              return;
+            }
+          }
+        }
+      } catch (e) { /* the next tick tries again */ }
+    } else if (state.payment.status === "LOCKED") {
+      try {
+        const p = await PF.readPayment(state.payment.id);
+        if (p.status !== state.payment.status) renderPayment(p);
+      } catch (e) { /* keep the last reading */ }
+    }
+  }, 6000);
+}
+
+function unlockFlow() {
+  const hasWallet = !!state.wallet;
+  const hasRequest = !!state.request;
+  card("c-wallet", hasWallet ? "done" : "waiting");
+  card("c-request", hasRequest ? "done" : hasWallet ? "waiting" : "off");
+  card("c-choose", hasRequest ? "waiting" : "off");
+  card("c-answer", hasRequest ? "waiting" : "off");
+  card("c-claim", "waiting");
+  $("req-read").disabled = !hasWallet;
+  $("sign").disabled = !(hasWallet && hasRequest) || !!state.signed;
+  $("create").hidden = hasWallet;
+  // the card has to catch up with what just happened on this page: once the wallet exists the
+  // request is signed by it, and the line that asked for a wallet is no longer true
+  if (hasWallet && hasRequest) {
+    say($("req-log"), "request open: " + PF.pft(state.request.net) + " " + PF.CFG.tokenCode + " from " + PF.short(state.request.sender), "good");
+  } else if (!hasWallet) {
+    say($("req-log"), "create a wallet first: the request is signed by it");
+  }
+  // a claim link opened before this browser had a wallet showed the terms with Claim disabled.
+  // The button is decided by the wallet, so it has to be decided again now that there is one.
+  if (state.payment) renderPayment(state.payment);
+}
+
+async function boot() {
+  card("c-wallet", "waiting");
+  card("c-request", "off");
+  card("c-choose", "off");
+  card("c-answer", "off");
+  card("c-claim", "off");
+  $("create").addEventListener("click", createWallet);
+  $("fund").addEventListener("click", createWallet);
+  $("req-read").addEventListener("click", readRequest);
+  $("sign").addEventListener("click", signLock);
+  $("claim-read").addEventListener("click", () => readClaimById($("claim-id").value.trim()));
+  $("claim-do").addEventListener("click", claim);
+  document.querySelectorAll("#splits .chip").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.split = b.dataset.split;
+      document.querySelectorAll("#splits .chip").forEach((o) => o.setAttribute("aria-pressed", o === b ? "true" : "false"));
+      renderChoice();
+    });
+  });
+
+  state.wallet = PF.loadWallet("recipient");
+  try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
+  if (state.wallet) {
+    state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
+    await showWallet();
+  }
+  renderRoutes();
+  unlockFlow();
+
+  // a link pasted into a tab that already has this page open changes only the hash, so the same
+  // work has to happen on a hash change as on a cold load: otherwise a claim link does nothing in
+  // a tab that is already sitting on /receive
+  function applyUrlState() {
+    const claimParam = new URLSearchParams(location.hash.slice(1)).get("claim");
+    if (claimParam) {
+      $("claim-id").value = claimParam;
+      readClaimById(claimParam);
+    } else {
+      // no id in the URL: come back to the payment this browser was already looking at
+      try {
+        const stored = JSON.parse(localStorage.getItem(LS_PAYMENT) || "null");
+        if (stored && stored.id) { $("claim-id").value = stored.id; readClaimById(stored.id); }
+      } catch (e) { /* a broken entry must not break the page */ }
+    }
+    if (!applyRequestFromUrl() && state.request === null) {
+      // nothing in the URL: leave the paste box open
+    }
+  }
+  applyUrlState();
+  window.addEventListener("hashchange", applyUrlState);
+  if (state.wallet && state.request) waitForLock();
+}
+
+boot();
+</script>
+</body>
+</html>
