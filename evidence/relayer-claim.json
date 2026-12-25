@@ -1,0 +1,17 @@
+{
+  "contract_id": "CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P",
+  "relayer": "GBM2IP2UWHG6BTOD7W2SRAJVIJX4PGO6QE4MM3OLNDBRUKIL7NKHMLD7",
+  "recipient": "GDF7KTRVLCWP36EYBSNVOQJPXKBDHPNLT77B22CMAH2WA4THFNKE6MIK",
+  "payment_id": 14,
+  "lock_tx": "29fb9326b73c030f2a468fcf27c1fb03836b59fb8306f7d359c89fbb5796eb69",
+  "claim_tx": "fd44ac8132c098f280c87f9eb6c2cfe95303e8c11be2ff05dc6ae80017639d96",
+  "claim_status": "GetTransactionStatus.SUCCESS",
+  "recipient_xlm_before": "0.0000000",
+  "recipient_xlm_after": "0.0000000",
+  "recipient_token_after": "10.0000000",
+  "note": "the recipient account holds zero XLM: the relayer is the transaction source and pays the fee, the recipient only signs the authorization entry",
+  "recipient_token_before": "5.0000000",
+  "amount_claimed": "5.00",
+  "what_this_proves": "the escrow pays a recipient that holds zero XLM. The relayer is the transaction source and pays the network and resource fees; the recipient only signs the Soroban authorization entry that the escrow's require_auth asks for. The same path works for a contract account: stellar_sdk.auth.authorize_entry takes a custom signer for contract addresses, which is how a passkey or ML-DSA account will authorise claim_to.",
+  "how": "recipient account created with sponsored reserves (0 XLM) and a sponsored trustline; claim_to invoked with the relayer as source, auth entry signed by the recipient's Ed25519 key"
+}
