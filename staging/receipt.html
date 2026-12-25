@@ -45,9 +45,10 @@
   </header>
 
   <h1>Check a payout receipt yourself</h1>
-  <p class="lede">Paste a receipt and this page proves it on its own. It recomputes the receipt's
-  signature in your browser, then reads the escrow contract and the claim transaction from the public
-  Stellar network. No PayoutFirst server is involved in the answer.</p>
+  <p class="lede">Paste a receipt and this page proves it on its own. It reads the signer straight from
+  the recipient's account contract, checks the signature against that key in your browser, then reads the
+  escrow record and the settlement transaction from the public Stellar network. No PayoutFirst server is
+  involved in the answer.</p>
 
   <textarea id="box" spellcheck="false" placeholder="Paste the receipt JSON here"></textarea>
   <div class="row">
@@ -118,6 +119,9 @@ const TAMPERED_RECEIPT = {
 const RPC = "https://soroban-testnet.stellar.org";
 const HORIZON = "https://horizon-testnet.stellar.org";
 const KNOWN_ESCROW = "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA";
+// any funded testnet account can pay the fee of a read-only simulation; nothing is submitted
+const SIM_SOURCE = "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK";
+const SETTLEMENT_FUNCTIONS = ["claim", "claim_to"];
 
 const $ = (id) => document.getElementById(id);
 const hexToBytes = (h) => Uint8Array.from(h.match(/.{1,2}/g).map((b) => parseInt(b, 16)));
@@ -141,40 +145,137 @@ function rawToDer(raw) {
   return Uint8Array.from([0x30, body.length, ...body]);
 }
 
-async function verifySignature(receipt) {
-  const point = hexToBytes(receipt.signer_public_key);          // 04 || X || Y
+// bytes arrive either as a Uint8Array or as the SDK's {0:..,1:..} map
+function toBytes(value) {
+  if (value instanceof Uint8Array) return value;
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value).map(Number).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
+    return Uint8Array.from(keys.map((k) => value[k]));
+  }
+  return Uint8Array.from(value || []);
+}
+
+function accountKind(account) {
+  if (account.startsWith("C")) return "contract";
+  if (account.startsWith("G")) return "classic";
+  if (account.startsWith("M")) return "muxed";
+  return "unknown";
+}
+
+// a read-only contract call: simulate it and take the contract's own answer
+async function callContract(contract, fn, args) {
+  const S = window.StellarSdk;
+  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
+  const server = new S.rpc.Server(RPC);
+  const c = new S.Contract(contract);
+  const tx = new S.TransactionBuilder(new S.Account(SIM_SOURCE, "1"), { fee: S.BASE_FEE, networkPassphrase: S.Networks.TESTNET })
+    .addOperation(c.call(fn, ...args)).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return S.scValToNative(sim.result.retval);
+}
+
+const readPayment = (escrow, id) =>
+  callContract(escrow, "payment_view", [window.StellarSdk.nativeToScVal(BigInt(id), { type: "u64" })]);
+
+// the passkey key the account contract itself records, never the one the receipt carries
+const readSigner = (account) => callContract(account, "signer", []);
+
+async function signatureVerifies(point, receipt) {
   const key = await crypto.subtle.importKey("raw", point, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
   const data = new TextEncoder().encode(canonical(receipt.payload));
-  const digest = await crypto.subtle.digest("SHA-256", data);
   const raw = hexToBytes(receipt.signature);
   // receipts carry raw r||s. Some browsers take that form directly, older ones want DER,
   // so the page tries both and accepts the receipt only if one of them verifies.
-  let ok = false;
-  try { ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, raw, data); } catch (e) { ok = false; }
-  if (!ok) {
-    try { ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, rawToDer(raw), data); } catch (e) { ok = false; }
-  }
-  return { ok, digest: bytesToHex(new Uint8Array(digest)) };
+  try { if (await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, raw, data)) return true; } catch (e) { /* try DER */ }
+  try { if (await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, rawToDer(raw), data)) return true; } catch (e) { /* no */ }
+  return false;
 }
 
-// read-only contract call: simulate payment_view, take the contract's own answer
-async function readPayment(escrow, id) {
-  const S = window.StellarSdk;                       // loaded by the script tag above
-  if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
-  const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, nativeToScVal, scValToNative, rpc } = S;
-  const server = new rpc.Server(RPC);
-  const c = new Contract(escrow);
-  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
-    .addOperation(c.call("payment_view", nativeToScVal(BigInt(id), { type: "u64" }))).setTimeout(30).build();
-  const sim = await server.simulateTransaction(tx);
-  if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
-  return scValToNative(sim.result.retval);
+function splitAddress(address) {
+  const S = window.StellarSdk;
+  if (address.startsWith("M")) {
+    const muxed = S.MuxedAccount.fromAddress(address, "0");
+    return { base: muxed.baseAccount().accountId(), id: muxed.id() };
+  }
+  return { base: address, id: null };
+}
+
+function claimToMatches(args, payment, view) {
+  if (args.length !== 6) return false;
+  const native = (value) => window.StellarSdk.scValToNative(value);
+  const [id, to, quote, net, fee, expiry] = args;
+  if (native(id) !== BigInt(payment.payment_id)) return false;
+  const target = splitAddress(String(native(to)));
+  if (target.base !== String(view.dest)) return false;
+  if (String(target.id) !== String(view.dest_muxed_id)) return false;
+  if (bytesToHex(toBytes(native(quote))) !== bytesToHex(toBytes(view.quote_hash))) return false;
+  if (native(net) !== BigInt(view.net_amount)) return false;
+  if (native(fee) !== BigInt(view.fee)) return false;
+  if (native(expiry) !== BigInt(view.expiry)) return false;
+  return true;
+}
+
+// the transaction has to be the escrow's own settlement of this payment, read from its envelope
+async function checkSettlement(payment, view) {
+  const S = window.StellarSdk;
+  const problems = [];
+  let settled = null;
+  let tx;
+  try {
+    const res = await fetch(`${HORIZON}/transactions/${payment.claim_tx}`);
+    if (!res.ok) return { problems: [`there is no transaction ${payment.claim_tx} on testnet`] };
+    tx = await res.json();
+  } catch (e) {
+    return { problems: [`transaction ${payment.claim_tx} could not be read from Horizon (${e.message || e})`] };
+  }
+  if (tx.successful !== true) problems.push(`transaction ${payment.claim_tx} did not succeed`);
+  if (Number(tx.ledger) !== Number(payment.claim_ledger)) {
+    problems.push(`the receipt names ledger ${payment.claim_ledger} but transaction ${payment.claim_tx} landed in ledger ${tx.ledger}`);
+  }
+  if (payment.claim_closed_at && tx.created_at && payment.claim_closed_at !== tx.created_at) {
+    problems.push(`the receipt says the claim closed at ${payment.claim_closed_at} but transaction ${payment.claim_tx} closed at ${tx.created_at}`);
+  }
+  try {
+    const envelope = S.TransactionBuilder.fromXDR(tx.envelope_xdr, S.Networks.TESTNET);
+    for (const op of envelope.operations) {
+      if (op.type !== "invokeHostFunction" || !op.func || !op.func.invokeContract) continue;
+      const call = op.func.invokeContract;
+      let contract = null;
+      try { contract = S.Address.fromScAddress(call.contractAddress).toString(); } catch (e) { continue; }
+      if (contract !== payment.escrow) continue;
+      const fn = new TextDecoder().decode(toBytes(call.functionName.bytes));
+      if (!SETTLEMENT_FUNCTIONS.includes(fn)) continue;
+      if (fn === "claim" && call.args.length === 1 && S.scValToNative(call.args[0]) === BigInt(payment.payment_id)) {
+        settled = "claim()";
+      }
+      if (fn === "claim_to" && claimToMatches(call.args, payment, view)) {
+        settled = "claim_to()";
+      }
+    }
+  } catch (e) {
+    problems.push(`the transaction envelope could not be read (${e.message || e})`);
+  }
+  if (!settled) {
+    problems.push(`transaction ${payment.claim_tx} does not call claim or claim_to on escrow ${payment.escrow} for payment ${payment.payment_id} with the arguments that were locked, so it is not this payment's settlement`);
+  }
+  return { problems, settled };
 }
 
 function line(state, label, detail) {
   const li = document.createElement("li");
-  li.innerHTML = `<span class="tag ${state}">${state === "pass" ? "PASS" : state === "fail" ? "FAIL" : "INFO"}</span>
-    <span><strong>${label}</strong><br><span class="mono" style="color:var(--muted)">${detail}</span></span>`;
+  const tag = document.createElement("span");
+  tag.className = "tag " + state;
+  tag.textContent = state === "pass" ? "PASS" : state === "fail" ? "FAIL" : "INFO";
+  const body = document.createElement("span");
+  const strong = document.createElement("strong");
+  strong.textContent = label;
+  const mono = document.createElement("span");
+  mono.className = "mono";
+  mono.style.color = "var(--muted)";
+  mono.textContent = detail;
+  body.append(strong, document.createElement("br"), mono);
+  li.append(tag, body);
   $("checks").appendChild(li);
 }
 
@@ -196,81 +297,97 @@ async function run() {
   try { receipt = JSON.parse(raw); }
   catch (e) { verdict(false, "INVALID", "That is not valid JSON, so it cannot be a receipt."); return; }
 
-  if (!receipt || !receipt.payload || !receipt.signature || !receipt.signer_public_key) {
-    verdict(false, "INVALID", "The receipt is missing its payload, its signature or the public key that should have signed it.");
+  if (!receipt || !receipt.payload || !receipt.signature) {
+    verdict(false, "INVALID", "The receipt is missing its payload or its signature.");
     return;
   }
   const p = receipt.payload;
   $("verify").disabled = true;
+  const failures = [];
 
-  // 1. the signature, recomputed here
-  let sig;
-  try { sig = await verifySignature(receipt); }
-  catch (e) { verdict(false, "INVALID", "The signature could not even be checked: " + e.message); $("verify").disabled = false; return; }
-
-  line(sig.ok ? "pass" : "fail", "Signature over the receipt's own payload",
-    `sha256 of the canonical payload: ${sig.digest.slice(0, 32)}…`);
-  if (!sig.ok) {
-    verdict(false, "INVALID",
-      "The signature does not match this payload. Some value in the receipt was changed after it was signed, so nothing else in it can be trusted.");
-    $("verify").disabled = false;
-    return;
+  // 1. the signer comes from the account itself, never from the receipt
+  const kind = accountKind(String(p.account || ""));
+  if (kind === "classic") {
+    // A classic account holds ed25519 signers, never a P-256 passkey, so there is no key on
+    // chain that this signature could be checked against. The payment is still provable from
+    // the escrow record and the settlement transaction; the signature is not.
+    const why = `account ${p.account} is a classic Stellar account, not a contract account: a classic account carries ed25519 signers only, so it has no P-256 key to verify this passkey signature against, and the signature cannot be bound to the account`;
+    line("fail", "Signer key", why);
+    failures.push(why);
+  } else if (kind === "contract") {
+    try {
+      const signer = toBytes(await readSigner(p.account));
+      line("pass", "Signer key", `signer() on ${String(p.account).slice(0, 12)}… records ${bytesToHex(signer).slice(0, 24)}…`);
+      if (signer.length !== 65) {
+        const why = `the account contract returned a ${signer.length}-byte signer, not a 65-byte P-256 key`;
+        line("fail", "Signature", why);
+        failures.push(why);
+      } else if (await signatureVerifies(signer, receipt)) {
+        line("pass", "Signature", "verifies against the key the account contract records, over the receipt's own payload");
+      } else {
+        const why = `signature does not verify against the signer recorded in account contract ${p.account}`;
+        line("fail", "Signature", why);
+        failures.push(why);
+      }
+    } catch (e) {
+      const why = `cannot read the signer from account contract ${p.account} (${e.message || e})`;
+      line("fail", "Signer key", why);
+      failures.push(why);
+    }
+  } else {
+    const why = `receipt account ${p.account} is not a contract or classic Stellar account`;
+    line("fail", "Signer key", why);
+    failures.push(why);
   }
-  line("pass", "Signer key", receipt.signer_public_key.slice(0, 24) + "… (the key carried in the receipt)");
 
-  // 2. the contract's own record
+  // 2. the escrow's own record, and the account must be the recipient it recorded
   let view = null;
   try {
     view = await readPayment(p.escrow, p.payment_id);
-    line("pass", "Contract answered", `payment ${p.payment_id} on ${p.escrow.slice(0, 12)}…`);
+    line("pass", "Contract answered", `payment ${p.payment_id} on ${String(p.escrow).slice(0, 12)}…`);
   } catch (e) {
-    line("fail", "Contract could not be read", String((e && (e.stack || e.message)) || e).slice(0, 300));
+    const why = `cannot read payment ${p.payment_id} from escrow ${p.escrow} (${e.message || e})`;
+    line("fail", "Contract could not be read", why);
+    failures.push(why);
   }
 
-  const normal = (v) => (v instanceof Uint8Array ? bytesToHex(v) : (v && typeof v === "object" ? JSON.stringify(v) : String(v)));
-  const compare = (label, receiptValue, chainValue) => {
-    const same = normal(receiptValue) === normal(chainValue);
-    line(same ? "pass" : "fail", label, `receipt ${normal(receiptValue)} · chain ${normal(chainValue)}`);
-    return same;
-  };
-  let matches = true;
   if (view) {
-    matches = compare("Net amount", p.net, view.net_amount) && matches;
-    matches = compare("Fee", p.fee, view.fee) && matches;
-    matches = compare("Channel", p.channel, view.route) && matches;
-    matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
-    matches = compare("Payout address", p.payout_address, view.dest) && matches;
-    matches = compare("Payout id (muxed id)", p.payout_id, view.dest_muxed_id) && matches;
-    matches = compare("Recipient account", p.account, view.recipient) && matches;
-    matches = compare("Status", "CLAIMED", view.status) && matches;
+    const compare = (label, receiptValue, chainValue) => {
+      const same = String(receiptValue) === String(chainValue);
+      line(same ? "pass" : "fail", label, `receipt ${String(receiptValue)} · chain ${String(chainValue)}`);
+      if (!same) failures.push(`receipt ${label.toLowerCase()} (${String(receiptValue)}) does not match the escrow record (${String(chainValue)})`);
+      return same;
+    };
+    compare("Recipient account", p.account, view.recipient);
+    compare("Net amount", p.net, view.net_amount);
+    compare("Fee", p.fee, view.fee);
+    compare("Channel", p.channel, view.route);
+    compare("Quote hash", String(p.quote_hash).toLowerCase(), bytesToHex(toBytes(view.quote_hash)));
+    compare("Payout address", p.payout_address, view.dest);
+    compare("Payout id (muxed id)", p.payout_id, view.dest_muxed_id);
+    compare("Status", "CLAIMED", view.status);
     if (p.escrow !== KNOWN_ESCROW) line("info", "Different escrow contract", p.escrow);
   }
 
-  // 3. the claim transaction on Horizon
-  let txOk = false;
-  try {
-    const res = await fetch(`${HORIZON}/transactions/${p.claim_tx}`);
-    if (!res.ok) throw new Error("Horizon answered " + res.status);
-    const tx = await res.json();
-    txOk = tx.successful === true && Number(tx.ledger) === Number(p.claim_ledger);
-    line(txOk ? "pass" : "fail", "Claim transaction",
-      `tx ${String(p.claim_tx).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${p.claim_ledger}`);
-  } catch (e) {
-    line("fail", "Claim transaction could not be read", String(e.message || e).slice(0, 200));
+  // 3. the transaction: the escrow's settlement of this payment, read from the envelope
+  if (view) {
+    const { problems, settled } = await checkSettlement(p, view);
+    if (problems.length) {
+      problems.forEach((why) => { line("fail", "Claim transaction", why); failures.push(why); });
+    } else {
+      line("pass", "Claim transaction", `transaction ${String(p.claim_tx).slice(0, 16)}… calls ${settled} on ${String(p.escrow).slice(0, 12)}… for payment ${p.payment_id} with the locked arguments`);
+    }
   }
 
-  if (!view) {
-    verdict(false, "INVALID",
-      "The signature is genuine, but the escrow contract could not be read from this browser, so the receipt cannot be confirmed. Nothing here says the receipt is wrong - it says the check could not finish.");
-    $("verify").disabled = false;
-    return;
-  }
-  if (matches && txOk) {
+  if (!failures.length) {
     verdict(true, "VALID",
-      `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} in token units to ${String(p.payout_address).slice(0, 8)}…, the contract records it as CLAIMED, and claim transaction ${String(p.claim_tx).slice(0, 10)}… succeeded in ledger ${p.claim_ledger}.`);
+      `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} in token units to ${String(p.payout_address).slice(0, 8)}…, the contract records it as CLAIMED, and claim transaction ${String(p.claim_tx).slice(0, 10)}… called the escrow's settlement for that payment in ledger ${p.claim_ledger}.`);
   } else {
-    verdict(false, "INVALID",
-      "The signature is genuine, but the receipt does not agree with the chain. One of the lines below shows where it differs, so treat the receipt as wrong.");
+    let why = failures.join(" · ");
+    if (kind === "classic" && failures.length === 1) {
+      why += ". The escrow record and the settlement transaction do match the receipt, so the payment itself is proven; only the signature is not.";
+    }
+    verdict(false, "INVALID", why);
   }
   $("verify").disabled = false;
 }
@@ -278,6 +395,7 @@ async function run() {
 $("verify").addEventListener("click", run);
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
 $("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
+
 </script>
 </body>
 </html>
