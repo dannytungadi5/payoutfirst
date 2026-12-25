@@ -211,7 +211,7 @@ function verdict(ok, headline, why) {
   $("headline").textContent = headline;
   $("why").textContent = why;
   // the answer is the point of the page, and on a phone it lands below the fold: show it
-  v.scrollIntoView({ block: "center", behavior: "smooth" });
+  v.scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
 async function run() {
