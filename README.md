@@ -72,6 +72,10 @@ The contract accepts exactly `bank`, `ewallet`, `cash` and `usdc`. Any other cha
 
 Both wasm hashes above were read back from testnet: the code entry was fetched from each contract and hashed, so these are the bytes the network is running, not a build log.
 
+## Faucet limits
+
+`functions/api/faucet.js` pays 5 PFT once per address and at most 5 times per IP per hour. When the D1 binding `DB` is present, the slot is claimed with `INSERT … ON CONFLICT DO NOTHING`, so two simultaneous requests cannot both win it, and the per-IP counter is a conditional update in the same store; the response names the store that answered (`limits`). Without the binding the limits live in Workers KV, which can only read and then write, and the response says so instead of implying the same guarantee. The schema for the atomic path is `migrations/0001_faucet_limits.sql`.
+
 ## Regression evidence
 
 Seven cases ran against the canonical contracts. Three of them are refusals: the host rejects them during simulation, so no transaction exists and none is claimed.
