@@ -415,6 +415,7 @@ async function fundOne(role, say) {
   const after = await balanceOf(w.publicKey);
   state.wallet[role].pft = after.pft;
   state.wallet[role].xlm = after.xlm;
+  return { role, faucet };
 }
 
 /* --------------------------------------------------------------------- fees */
@@ -618,7 +619,6 @@ async function start() {
   }
   state.busy = null;
   paint();
-  return { role, faucet };
 }
 
 // the faucet refuses while it is rate-limiting, and the only honest way out is to ask again
