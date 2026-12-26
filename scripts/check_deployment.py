@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
 """Check the deployment this submission relies on, from a clean clone, with no keys.
 
-It reads evidence/testnet-state-manifest.json and asks Stellar testnet about every transaction the
-submission names: does it exist, did it succeed, and does a transaction the refusal evidence calls a
-refusal actually fail. Nothing here writes, signs or spends anything, so it needs no funded account,
-no secret key and no setup.
+It does three things, and the output says which is which.
+
+1. It reads evidence/testnet-state-manifest.json and asks Stellar testnet about every transaction the
+   submission names: does it exist, did it succeed, and does a transaction the refusal evidence calls
+   a refusal actually fail.
+2. It compares the deployment with this clone: the build stamp, the judge page, every file in
+   staging/ (including _headers and _redirects) and every route under functions/api/, each one hashed
+   and fetched at the URL it is served at.
+3. It reports the wasm the evidence records. It does not re-derive it: it hashes a local build when
+   this tree has one and says plainly when it does not, for the escrow and the account separately.
+
+Nothing here writes, signs or spends anything, so it needs no funded account, no secret key and no
+setup.
 
     python3 scripts/check_deployment.py
 
@@ -130,7 +139,10 @@ def check_build_stamp():
     return failures
 
 
-SKIP_SERVED = {"_redirects", "_headers"}
+# Pages serves these two files as they are, so they are compared like any other file rather than
+# skipped: a CSP or a redirect rule that differs between the tag and the deployment is exactly the
+# kind of drift this check exists to catch.
+SKIP_SERVED = set()
 
 
 def served_url(rel):
@@ -140,6 +152,40 @@ def served_url(rel):
     if rel.endswith(".html"):
         return SITE + "/" + rel[: -len(".html")]
     return SITE + "/" + rel
+
+
+def check_functions():
+    """The Pages Functions in functions/api/, at the route each one answers on.
+
+    These are not files in staging/: Pages builds functions/api/pubkey.js into /api/pubkey, and what
+    the deployment serves there is a response, not the module's bytes. This check fetches each route
+    and fails when a route a function should answer on does not answer at all; it does not compare
+    the module's source, because the source is not what is served.
+    """
+    print("Functions")
+    api = os.path.join(ROOT, "functions", "api")
+    if not os.path.isdir(api):
+        print("  no functions/api directory in this tree")
+        return 0
+    failures = 0
+    checked = 0
+    for name in sorted(os.listdir(api)):
+        if not name.endswith(".js"):
+            continue
+        checked += 1
+        route = SITE + "/api/" + name[: -len(".js")]
+        try:
+            body = fetch_bytes(route)
+        except Exception as error:
+            print("  %-24s no answer at %s: %s" % (name, route, error))
+            failures += 1
+            continue
+        if not body:
+            print("  %-24s answered with an empty body at %s" % (name, route))
+            failures += 1
+    if failures == 0:
+        print("  %d function route(s) answer" % checked)
+    return failures
 
 
 def check_every_file():
@@ -184,27 +230,29 @@ def check_wasm():
     builds, when a build is present, and says so plainly when there is none.
     """
     print("Wasm")
-    target = os.path.join(ROOT, "contracts", "escrow", "target", "wasm32-unknown-unknown", "release",
-                          "payoutfirst_escrow.wasm")
     with open(MANIFEST) as handle:
         manifest = json.load(handle)
-    recorded = None
-    for key in ("escrow_contract", "account_contract"):
+    targets = [
+        ("escrow_contract", "escrow", "payoutfirst_escrow.wasm"),
+        ("account_contract", "account", "payoutfirst_account.wasm"),
+    ]
+    failures = 0
+    for key, crate, wasm_name in targets:
         entry = manifest.get(key) or {}
-        if isinstance(entry, dict) and entry.get("wasm_sha256"):
-            recorded = entry["wasm_sha256"]
-            break
-    if not os.path.exists(target):
-        print("  no local escrow wasm build in this clone, so the hash could not be re-derived;")
-        print("  the evidence records %s" % (str(recorded)[:16] + "…" if recorded else "no hash"))
-        return 0
-    with open(target, "rb") as handle:
-        built = hashlib.sha256(handle.read()).hexdigest()
-    if recorded and built == recorded:
-        print("  the wasm this tree builds hashes to the one the evidence records: %s" % built[:16] + "…")
-        return 0
-    print("  the wasm this tree builds hashes to %s, the evidence records %s" % (built[:16], str(recorded)[:16]))
-    return 1
+        recorded = entry.get("wasm_sha256") if isinstance(entry, dict) else None
+        target = os.path.join(ROOT, "contracts", crate, "target", "wasm32-unknown-unknown", "release", wasm_name)
+        if not os.path.exists(target):
+            print("  %-8s no local build in this clone, so its hash could not be re-derived;" % crate)
+            print("  %-8s the evidence records %s" % ("", (str(recorded)[:16] + "…") if recorded else "no hash"))
+            continue
+        with open(target, "rb") as handle:
+            built = hashlib.sha256(handle.read()).hexdigest()
+        if recorded and built == recorded:
+            print("  %-8s the wasm this tree builds hashes to the one the evidence records: %s…" % (crate, built[:16]))
+        else:
+            print("  %-8s the wasm this tree builds hashes to %s, the evidence records %s" % (crate, built[:16], str(recorded)[:16]))
+            failures += 1
+    return failures
 
 
 def main():
@@ -272,6 +320,10 @@ def main():
         print("%d build stamp check(s) failed: the live site is not the tree this clone is." % stamp_failures)
         return 1
     print()
+    function_failures = check_functions()
+    if function_failures:
+        print("%d function route(s) did not answer." % function_failures)
+
     file_failures = check_every_file()
     if file_failures:
         print("%d served file(s) do not match this tree." % file_failures)
