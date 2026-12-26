@@ -68,6 +68,13 @@
   </ol>
   <p class="fine"><strong>What it does not cover.</strong> The account checks the destination address against the allowlist and the amount against the period limit. It does not bind the muxed id, so a muxed id on an allowlisted address is not refused by this policy: the money still arrives at that address, but the account cannot tell you which sub-account it was tagged for.</p>
 
+  <h2>Limits that remain</h2>
+  <ol>
+    <li>The account authorises exactly two calls: <code>lock</code>, where it is the recipient co-signing a quote, and <code>claim_to</code> on the escrow it was deployed with. Any other contract, and any other function, is refused before its arguments are read, and a signature is bound to the call it was made for, so an authorisation for one call cannot be replayed as another. <span class="fine">Property of the contract.</span></li>
+    <li>The allowlist is a list of addresses, and the contract does not look at what an allowlisted address does with the money it receives: an allowlisted address that is a contract could forward it onward. This deployment's allowlist holds one plain account address, and keeping it that way is the deployment's job, not the contract's. <span class="fine">Property of the deployment.</span></li>
+    <li>There is no admin and no upgrade path: no setter for the signer, the allowlist, the limit, the token or the period, and no function that replaces the contract's code. Changing any of them means deploying a new account. <span class="fine">Property of the contract.</span></li>
+  </ol>
+
   <h2>The one settlement the policy authorised</h2>
   <p>Payment 8 on the canonical escrow is the settlement this account authorised. The receipt for it names the account, the quote, the asset and the settlement transaction, and <code>python3 scripts/verify_receipt.py evidence/receipt-8-v2.json</code> checks all of that against the chain:</p>
   <table>
