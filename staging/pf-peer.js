@@ -773,6 +773,7 @@ export async function signLockEntry({ keypair, args, validForLedgers = CFG.signa
 export async function destinationProblem(dest) {
   const code = CFG.tokenCode;
   const cannot = "the lock was not sent and nothing was spent.";
+  const cannotCap = "The lock was not sent and nothing was spent.";
   if (!dest) return null;
   let res;
   try {
@@ -781,7 +782,7 @@ export async function destinationProblem(dest) {
     return { unreadable: true, reason: "this page could not reach the ledger to check that the destination account exists, so " + cannot + " Try again in a moment." };
   }
   if (res.status === 404) {
-    return { reason: "the destination address " + short(dest) + " has no account on testnet yet, so there is nothing to pay into. " + cannot + " Create that wallet first, which gives it an address and the " + code + " trustline, then lock again." };
+    return { reason: "the destination address " + short(dest) + " has no account on testnet yet, so there is nothing to pay into. " + cannotCap + " Create that wallet first, which gives it an address and the " + code + " trustline, then lock again." };
   }
   if (!res.ok) {
     return { unreadable: true, reason: "the ledger answered " + res.status + " when this page asked whether the destination account exists, so " + cannot + " Try again in a moment." };
@@ -792,7 +793,7 @@ export async function destinationProblem(dest) {
   }
   const holds = (acct.balances || []).some((b) => (b.asset_code || "XLM") === code);
   if (!holds) {
-    return { reason: "the destination address " + short(dest) + " exists but holds no " + code + " trustline, so it cannot receive " + code + ". " + cannot + " Add the " + code + " trustline in that wallet, then lock again." };
+    return { reason: "the destination address " + short(dest) + " exists but holds no " + code + " trustline, so it cannot receive " + code + ". " + cannotCap + " Add the " + code + " trustline in that wallet, then lock again." };
   }
   return null;
 }
