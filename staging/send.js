@@ -369,6 +369,8 @@ async function readAnswer() {
       say($("ans-log"), feeStops, "bad");
     } else if (problems.length) {
       say($("ans-log"), "check this before locking: " + problems.join("; "), "bad");
+    } else if (short && short.unreadable) {
+      say($("ans-log"), "this page could not read the wallet's balance just now, so the lock stays shut: it will not sign a payment it cannot see the funds for. Nothing has been sent. Press Read the answer again in a moment, or check the balance on the wallet page.", "bad");
     } else if (short) {
       say($("ans-log"), "this lock needs " + PF.pft(signed.total) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(short.held * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing has been sent. A new payment has to be smaller than that, or start a new round for a fresh wallet.", "bad");
     } else {
