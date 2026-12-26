@@ -654,10 +654,12 @@ async function boot() {
         const stored = JSON.parse(localStorage.getItem(LS_PAYMENT) || "null");
         if (stored && stored.id) {
           $("claim-id").value = stored.id;
-          readClaimById(stored.id);
           // This is a convenience, not a claim that the payment is current: say so, with the id,
-          // so a returning reader knows they are looking at an older payment and not a new one.
-          say($("claim-log"), "showing payment " + stored.id + ", which this browser looked at earlier. It is an older payment, not a new one: paste a request above, or open a claim link, to work on a different payment.");
+          // so a returning reader knows they are looking at an older payment and not a new one. It
+          // goes after the read, because the read writes its own line into the same log.
+          readClaimById(stored.id).then(function () {
+            say($("claim-log"), "showing payment " + stored.id + ", which this browser looked at earlier. It is an older payment, not a new one: paste a request above, or open a claim link, to work on a different payment.");
+          });
         }
       } catch (e) { /* a broken entry must not break the page */ }
     }
