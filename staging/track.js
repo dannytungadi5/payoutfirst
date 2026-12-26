@@ -7,6 +7,13 @@ const SCAN_FLOOR = 6430000;                 // the ledger the escrow's first eve
 const SIM_SOURCE = "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK";
 const $ = (id) => document.getElementById(id);
 
+/* The channel ids the escrow stores against the names the pages offer. Same four names the
+ * recipient picks from, so a reader never sees "usdc" for the route they chose as "Keep as PFT". */
+const ROUTE_NAMES = { bank: "Bank transfer", ewallet: "E-wallet", cash: "Cash pickup", usdc: "Keep as PFT" };
+const routeName = (id) => ROUTE_NAMES[String(id)] || String(id || "—");
+
+
+
 let rpcId = 0;
 async function rpcCall(method, params) {
   const res = await fetch(RPC, {
@@ -161,7 +168,7 @@ async function look(id) {
     kv("status", status, "mono"),
     kv(back ? "net returned to the sender" : "net to the recipient", net + " PFT"),
     kv(back ? "fee returned with it" : "fee paid by the sender", fee + " PFT"),
-    kv("route", String(view.route || "—")),
+    kv("route", routeName(view.route)),
     kv(status === "LOCKED" || status === "EXPIRED" ? "would pay to" : back ? "was meant to pay" : "paid to", short(dest) + " (" + String(dest).slice(0, 6) + "…" + String(dest).slice(-4) + ")"),
     kv("locked", lockEv ? when(new Date(lockEv.ledgerClosedAt || Date.now()).getTime() / 1000) + ` · ledger ${lockEv.ledger}` : "—"),
     kv("deadline", when(record.deadline)),

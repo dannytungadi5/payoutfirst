@@ -242,6 +242,11 @@ async function verifySignature(receipt) {
 
 // read-only contract call: simulate the method, take the contract's own answer
 async function readPayment(escrow, id) {
+/* The channel ids the escrow stores against the names the pages offer. Same four names the
+ * recipient picks from, so a reader never sees "usdc" for the route they chose as "Keep as PFT". */
+const ROUTE_NAMES = { bank: "Bank transfer", ewallet: "E-wallet", cash: "Cash pickup", usdc: "Keep as PFT" };
+const routeName = (id) => ROUTE_NAMES[String(id)] || String(id || "\u2014");
+
   const S = window.StellarSdk;                       // loaded by the script tag above
   if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
   const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, nativeToScVal, scValToNative, rpc } = S;
@@ -479,9 +484,11 @@ async function run() {
   // the label of every value that disagrees, so the verdict can name them instead of pointing at a
   // list the reader has to scan
   const badFields = [];
-  const compare = (label, receiptValue, chainValue) => {
+  const compare = (label, receiptValue, chainValue, show) => {
     const same = normal(receiptValue) === normal(chainValue);
-    line(same ? "pass" : "fail", label, `receipt ${normal(receiptValue)} · chain ${normal(chainValue)}`);
+    // the comparison is on the stored ids; only what is printed goes through the display name
+    const f = show || ((v) => v);
+    line(same ? "pass" : "fail", label, `receipt ${f(normal(receiptValue))} · chain ${f(normal(chainValue))}`);
     if (!same) badFields.push(label);
     return same;
   };
@@ -489,7 +496,7 @@ async function run() {
   if (view) {
     matches = compare("Net amount", p.net, view.net_amount) && matches;
     matches = compare("Fee", p.fee, view.fee) && matches;
-    matches = compare("Channel", p.channel, view.route) && matches;
+    matches = compare("Channel", p.channel, view.route, routeName) && matches;
     matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
     matches = compare("Payout address (the destination the lock records, and the field the verdict keys on)", p.payout_address, view.dest) && matches;
     matches = compare("Payout id (muxed id)", p.payout_id === undefined ? null : p.payout_id, view.dest_muxed_id) && matches;
