@@ -95,7 +95,8 @@ main { width: min(1240px, 100% - var(--gut) * 2); margin: 0 auto; }
 
 /* ------------------------------------------------------------------- intro */
 
-.intro { padding: clamp(24px, 4vw, 44px) 0 clamp(20px, 3vw, 34px); }
+/* tightened so the three proof links clear a 720 px viewport height, not only 900 */
+.intro { padding: clamp(16px, 2.6vw, 28px) 0 clamp(14px, 2.2vw, 24px); }
 
 .eyebrow {
   margin: 0 0 14px;
@@ -109,7 +110,7 @@ h1 {
   margin: 0;
   font-family: var(--display);
   font-weight: 400;
-  font-size: clamp(42px, 7.4vw, 92px);
+  font-size: clamp(40px, 6.4vw, 82px);
   line-height: .9;
   letter-spacing: -.005em;
   text-transform: uppercase;
@@ -126,7 +127,7 @@ h1 .marker {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: clamp(18px, 3vw, 48px);
   align-items: end;
-  margin-top: clamp(16px, 2.4vw, 26px);
+  margin-top: clamp(12px, 1.8vw, 20px);
 }
 
 .lede { margin: 0; font-size: clamp(14px, 1.3vw, 16px); line-height: 1.62; max-width: 54ch; }

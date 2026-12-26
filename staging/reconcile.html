@@ -110,7 +110,20 @@ const native = (b64) => {
   try { return S.scValToNative(S.xdr.ScVal.fromXDR(b64, "base64")); }
   catch (e) { return { undecoded: b64 }; }
 };
-const big = (v) => v === null || v === undefined ? null : (typeof v === "bigint" ? v.toString() : String(v));
+// A field is only a number when it really is one. Older ledgers carry events whose value is a
+// struct or bytes (the token's own events changed shape before the escrow existed), and String()
+// on one of those gives "[object Object]", which BigInt() then refuses. Those read as null and are
+// counted, so the page can say what it could not read instead of throwing.
+let unreadableValues = 0;
+const big = (v) => {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "bigint") return v.toString();
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : null;
+  if (typeof v === "string") return /^-?\d+$/.test(v.trim()) ? v.trim() : null;
+  unreadableValues += 1;
+  return null;
+};
+const N = (v) => v === null || v === undefined ? 0n : BigInt(v);
 const str = (v) => v === null || v === undefined ? null : String(v);
 const legsOf = (v) => (Array.isArray(v) ? v : []).map((l) => ({ to: String(l.to), bps: Number(l.bps) }));
 
@@ -272,7 +285,7 @@ function legShares(total, legs) {
   const out = [];
   let distributed = 0n;
   legs.forEach((leg, i) => {
-    const share = i === legs.length - 1 ? total - distributed : (total * BigInt(leg.bps)) / 10000n;
+    const share = i === legs.length - 1 ? total - distributed : (total * N(leg.bps)) / 10000n;
     distributed += share;
     out.push(share);
   });
@@ -302,26 +315,26 @@ function render(events, escrow, treasury) {
 
     if (reclaimed) {
       st = "RECLAIMED";
-      if (reclaimed.amount !== null) reclaimedTotal += BigInt(reclaimed.amount);
+      if (reclaimed.amount !== null) reclaimedTotal += N(reclaimed.amount);
     } else if (!claim) {
       st = "LOCKED";
-      if (lock.net !== null) stillLocked += BigInt(lock.net);
+      if (lock.net !== null) stillLocked += N(lock.net);
     } else {
-      shares = legShares(BigInt(claim.amount), legs);
+      shares = legShares(N(claim.amount), legs);
       const inTx = byTx.get(claim.tx) || [];
       const legAddrs = new Set(legs.map((l) => l.to));
       const toLegs = inTx.filter((t) => t.from === escrow && legAddrs.has(t.to));
-      received = toLegs.reduce((a, t) => a + BigInt(t.amount), 0n);
-      const want = BigInt(claim.amount);
+      received = toLegs.reduce((a, t) => a + N(t.amount), 0n);
+      const want = N(claim.amount);
       settledNet += want;
       paid += received;
       st = toLegs.length === 0 ? "MISSING" : received === want ? "MATCHED" : received < want ? "UNDERPAID" : "OVERPAID";
       if (treasury) {
-        feePaid += inTx.filter((t) => t.from === escrow && t.to === treasury).reduce((a, t) => a + BigInt(t.amount), 0n);
+        feePaid += inTx.filter((t) => t.from === escrow && t.to === treasury).reduce((a, t) => a + N(t.amount), 0n);
       }
     }
 
-    const net = claim ? BigInt(claim.amount) : (lock.net === null ? null : BigInt(lock.net));
+    const net = claim ? N(claim.amount) : (lock.net === null ? null : N(lock.net));
     const muxedId = claim ? claim.muxedId : lock.muxedId;
     const dest = claim ? claim.dest : lock.dest;
     const txs = Array.from(new Set([lock.tx, claim && claim.tx, reclaimed && reclaimed.tx].filter(Boolean)));
@@ -371,6 +384,7 @@ async function reconcile() {
   // This endpoint ignores a limit under 100 and always cuts a page at 100 events, so 100 is the real
   // page size: a page that comes back with 100 is the only one that can hide events behind it.
   const limit = 100;
+  unreadableValues = 0;
   $("log").textContent = "reading RPC…";
   $("incomplete").hidden = true;              // a fresh scan starts out with no warning
   try {
@@ -454,11 +468,19 @@ async function reconcile() {
       + (cutLedger === null ? "" : ` · INCOMPLETE: stopped inside ledger ${cutLedger}`)
       + (capped ? " · INCOMPLETE: stopped at the round cap, the window is not fully read" : "")
       + (assumed ? " · some events came without an id, so identical transfers were counted by their position in the page" : "")
+      + (unreadableValues ? ` · PARTIAL: ${unreadableValues} event value${unreadableValues === 1 ? "" : "s"} in this window are not numbers (older token events carry a struct), so they are left out of the totals; a payout whose settlement used one of them would read MISSING or UNDERPAID, not as paid` : "")
       + ` · ${summary.payouts} payout(s) · ${summary.states.join(", ")}` +
       (treasury ? ` · fee paid to ${treasury}` : " · the treasury address could not be read, so the fee line is left out");
   } catch (e) {
+    // a scan that throws is not a scan that found nothing: say which read failed and leave the
+    // table alone, rather than showing an empty table that reads as "no payouts"
+    $("sourceTag").textContent = "SCAN FAILED";
+    $("eventsTag").textContent = "NOT READ";
+    const cut = $("incomplete");
+    cut.hidden = false;
+    cut.textContent = "The scan did not finish: " + String(e.message || e).slice(0, 220)
+      + ". Nothing in the table below is a result of this scan. Raise or lower the ledger window, or scan again.";
     $("log").textContent = "ERROR " + e.message;
-    $("incomplete").hidden = true;            // an error is not a truncation claim
   } finally {
     $("run").disabled = false;
   }

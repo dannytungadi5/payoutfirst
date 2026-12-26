@@ -85,17 +85,42 @@ async function readContract(fn, id) {
   return S.scValToNative(sim.result.retval);
 }
 
-// the transaction that carried a given event for this payment: the escrow emits one per step
+// The transaction that carried a given event for this payment: the escrow emits one per step.
+//
+// One call from SCAN_FLOOR is not enough. getEvents serves a bounded window of ledgers per call,
+// so asking once from the escrow's first event and taking the first page reaches only as far as
+// that window: a payment locked after it reads as if it had no lock transaction at all. So the
+// page walks forward from the escrow's first event in steps inside that window, and stops at the
+// first page that has the event. It keeps what it actually covered, and the page prints it, so a
+// reader can tell a payment with no event from a window that never reached the payment.
+//
+// Known limit, deliberately not claimed on the page: a claim routed through the relayer (the
+// account contract's own claim path, where the transaction's signer is the relayer and not the
+// recipient) is still written by the escrow as a claimto event, so it is found here, but a payment
+// whose events were emitted more than the RPC's retention window ago cannot be reached at all and
+// this read will report no transaction for it. Nothing else in the app routes a claim today.
+const SCAN_STEP = 9000;                     // inside the RPC's per-call ledger window
+let lastCoverage = "";
+
 async function eventFor(kind, id) {
   const sym = S.xdr.ScVal.scvSymbol(kind).toXDR("base64");
   const num = S.xdr.ScVal.scvU64(S.xdr.Uint64.fromString(String(id))).toXDR("base64");
-  const res = await rpcCall("getEvents", {
-    startLedger: SCAN_FLOOR,
-    filters: [{ type: "contract", contractIds: [ESCROW], topics: [[sym, num]] }],
-    limit: 5,
-  });
-  const events = (res.events || []).filter((e) => e.txHash);
-  return events.length ? events[0] : null;
+  const filters = [{ type: "contract", contractIds: [ESCROW], topics: [[sym, num]] }];
+  const tip = Number((await rpcCall("getLatestLedger", {})).sequence) || 0;
+  let from = SCAN_FLOOR;
+  while (from <= tip) {
+    const res = await rpcCall("getEvents", { startLedger: from, filters, limit: 100 });
+    const events = (res.events || []).filter((e) => e.txHash);
+    if (events.length) {
+      lastCoverage = `read the escrow's events over ledgers ${SCAN_FLOOR}–${from}`;
+      return events[0];
+    }
+    const reached = Math.min(from + SCAN_STEP - 1, tip);
+    lastCoverage = `read the escrow's events over ledgers ${SCAN_FLOOR}–${reached} of ${tip}`;
+    from = reached + 1;
+  }
+  lastCoverage = `read the escrow's events over ledgers ${SCAN_FLOOR}–${tip}, and there is no ${kind} event for payment ${id} in them`;
+  return null;
 }
 
 const units = (v) => (Number(v) / 1e7).toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
@@ -141,14 +166,20 @@ async function look(id) {
   const settledAt = Number(record.settled_at || 0);
 
   // the lock and the settlement, each from the escrow's own event for this payment
-  let lockEv = null, settleEv = null;
+  let lockEv = null, settleEv = null, lookupError = "";
   try {
     lockEv = await eventFor("lock", id);
     if (status === "CLAIMED") settleEv = await eventFor("claimto", id);
     if (status === "RECLAIMED") settleEv = await eventFor("reclaim", id);
   } catch (e) {
+    lookupError = String(e.message || e).slice(0, 200);
+  }
+  const notes = [];
+  if (lookupError) notes.push("the transaction lookup did not finish: " + lookupError);
+  if (lastCoverage) notes.push(lastCoverage);
+  if (notes.length) {
     $("log").className = "log";
-    $("log").textContent = "the transaction lookup did not finish: " + String(e.message || e).slice(0, 200);
+    $("log").textContent = notes.join(" · ");
   }
 
   if (status === "CLAIMED") {

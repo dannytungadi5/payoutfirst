@@ -45,8 +45,8 @@
 
 <main class="doc">
   <p class="eyebrow">Account contract · read-only</p>
-  <h1>The policy a claim has to satisfy</h1>
-  <p class="lede">The recipient in this demo can be a contract account with a policy written into it: which destinations it will accept, and how much it will receive per period. The account checks that policy inside <code>__check_auth</code>, at the moment it checks the passkey signature, so a quote that would send the money anywhere else is refused before the escrow moves anything.</p>
+  <h1>The policy one account enforces on a claim</h1>
+  <p class="lede">This page shows one account's policy, as that account enforces it: which destinations it will accept, and how much it will receive per period. The account checks the policy inside <code>__check_auth</code>, at the moment it checks the passkey signature, so a quote that would send the money anywhere else is refused before the escrow moves anything. Below it, a second account carries the same policy with a key we hold, and its three transactions show the policy accepting one call and refusing two.</p>
   <p class="lede">Everything on this page is read from the account contract on Stellar testnet. Reading it needs no wallet, no key and no authorisation: every function below is a simulation.</p>
 
   <h2>The passkey account</h2>
