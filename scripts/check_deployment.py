@@ -130,6 +130,83 @@ def check_build_stamp():
     return failures
 
 
+SKIP_SERVED = {"_redirects", "_headers"}
+
+
+def served_url(rel):
+    """The URL a file in staging/ is served at, matching how Pages maps the tree."""
+    if rel == "index.html":
+        return SITE + "/"
+    if rel.endswith(".html"):
+        return SITE + "/" + rel[: -len(".html")]
+    return SITE + "/" + rel
+
+
+def check_every_file():
+    """Every file the tree serves, not just two of them.
+
+    Each file in staging/ is fetched at the URL Pages serves it at and compared byte for byte with
+    the copy in this clone. This is what makes "the served tree is the tag" a checkable statement
+    rather than a claim about two files.
+    """
+    print("Every served file")
+    staging = os.path.join(ROOT, "staging")
+    failures = 0
+    checked = 0
+    for base, _dirs, names in os.walk(staging):
+        for name in sorted(names):
+            path = os.path.join(base, name)
+            rel = os.path.relpath(path, staging).replace(os.sep, "/")
+            if rel in SKIP_SERVED:
+                continue
+            checked += 1
+            try:
+                with open(path, "rb") as handle:
+                    local = hashlib.sha256(handle.read()).hexdigest()
+                live = hashlib.sha256(fetch_bytes(served_url(rel))).hexdigest()
+            except Exception as error:
+                print("  %-32s could not be compared: %s" % (rel, error))
+                failures += 1
+                continue
+            if local != live:
+                print("  %-32s differs (served %s, here %s)" % (rel, live[:12], local[:12]))
+                failures += 1
+    if failures == 0:
+        print("  %d file(s) served byte-for-byte as this clone has them" % checked)
+    return failures
+
+
+def check_wasm():
+    """The wasm the evidence names, against a local build when one exists.
+
+    The chain check for a contract's wasm needs the contract instance's ledger key, which this
+    script does not read; so this compares the hash the evidence records with the wasm this tree
+    builds, when a build is present, and says so plainly when there is none.
+    """
+    print("Wasm")
+    target = os.path.join(ROOT, "contracts", "escrow", "target", "wasm32-unknown-unknown", "release",
+                          "payoutfirst_escrow.wasm")
+    with open(MANIFEST) as handle:
+        manifest = json.load(handle)
+    recorded = None
+    for key in ("escrow_contract", "account_contract"):
+        entry = manifest.get(key) or {}
+        if isinstance(entry, dict) and entry.get("wasm_sha256"):
+            recorded = entry["wasm_sha256"]
+            break
+    if not os.path.exists(target):
+        print("  no local escrow wasm build in this clone, so the hash could not be re-derived;")
+        print("  the evidence records %s" % (str(recorded)[:16] + "…" if recorded else "no hash"))
+        return 0
+    with open(target, "rb") as handle:
+        built = hashlib.sha256(handle.read()).hexdigest()
+    if recorded and built == recorded:
+        print("  the wasm this tree builds hashes to the one the evidence records: %s" % built[:16] + "…")
+        return 0
+    print("  the wasm this tree builds hashes to %s, the evidence records %s" % (built[:16], str(recorded)[:16]))
+    return 1
+
+
 def main():
     with open(MANIFEST) as handle:
         manifest = json.load(handle)
@@ -193,6 +270,16 @@ def main():
     stamp_failures = check_build_stamp()
     if stamp_failures:
         print("%d build stamp check(s) failed: the live site is not the tree this clone is." % stamp_failures)
+        return 1
+    print()
+    file_failures = check_every_file()
+    if file_failures:
+        print("%d served file(s) do not match this tree." % file_failures)
+        return 1
+    print()
+    wasm_failures = check_wasm()
+    if wasm_failures:
+        print("%d wasm check(s) failed." % wasm_failures)
         return 1
     return 0
 
