@@ -50,8 +50,8 @@ TREASURY = "GASUJ6FHEZWI24MSBULAC4FG7IBFWYPN5YW653QGPT4NLYKLACBQQ2TL"
 # The SAC the escrow cases already used.
 TOKEN = "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3"
 
-ORIGIN = "https://payoutfirst.pages.dev"
-RP_ID = "payoutfirst.pages.dev"
+ORIGIN = "https://payoutfirst-staging.pages.dev"
+RP_ID = "payoutfirst-staging.pages.dev"
 
 LIMIT = 250_0000000  # 250.00 per period
 PERIOD_LEN = 120  # seconds of ledger time
