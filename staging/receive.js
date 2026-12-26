@@ -4,10 +4,15 @@ const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
 
 const LS_PAYMENT = "pf.peer.recipient.payment";
+/* The choose card shows "—" before a request is read. Two states produce that, and they are not the
+ * same sentence: a request that is still being read back, and no request at all. */
+const WAIT_SENTENCE = "the four figures below wait for a request: read the one you were sent in step 02, and they fill in.";
+const READING_SENTENCE = "reading the request this browser kept, one moment.";
 const LS_REQUEST = "pf.peer.recipient.request";
 const LS_ANSWER = "pf.peer.recipient.answer";
 
 const state = {
+  reading: false,      // a stored request is being read back, which is not the same as no request
   wallet: null,
   // what this browser's own Claim click did: {mine:true,hash} when the click is the claim that
   // settled the payment, {mine:false,reason} when the escrow refused it. Read by renderPayment, so
@@ -133,6 +138,10 @@ async function createWallet() {
 async function readRequest() {
   const raw = PF.codeFromPasted($("req-paste").value, "req");
   if (!raw) { say($("req-log"), "paste the request you were sent first", "bad"); return; }
+  // what was stored before this read overwrites it: an answer is only put back when it was signed
+  // for the same request, so the comparison has to be made against the old value
+  let previousStored = null;
+  try { previousStored = localStorage.getItem(LS_REQUEST); } catch (e) { /* the page still works */ }
   try {
     const req = PF.decodeRequest(raw);
     if (req.escrow && req.escrow !== PF.CFG.escrow) throw new Error("this request is for a different escrow contract");
@@ -157,6 +166,7 @@ async function readRequest() {
       return;
     }
     say($("req-log"), "request open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " from " + PF.short(req.sender), "good");
+    restoreAnswer(previousStored === raw);
     card("c-request", "done");
     await loadFees();
     unlockFlow();
@@ -165,12 +175,27 @@ async function readRequest() {
   }
 }
 
+/* An answer this browser signed is put back when the request it was signed for is the one on screen:
+ * a reload, or reopening the link from the URL, should not cost a second signature. */
+function restoreAnswer(sameRequest) {
+  if (!sameRequest) return;
+  try {
+    const link = localStorage.getItem(LS_ANSWER);
+    if (!link || !state.request) return;
+    $("answer-link-wrap").hidden = false;
+    $("answer-link").value = link;
+    say($("answer-log"), "this browser signed an answer to this request earlier and the link is below. Sign again if the request has changed.", "good");
+  } catch (e) { /* a broken entry must not break the page */ }
+}
+
 function applyRequestFromUrl() {
   const frag = new URLSearchParams(location.hash.slice(1));
   const req = frag.get("req");
   if (req) {
     $("req-paste").value = location.href;
-    readRequest();
+    state.reading = true;
+    renderChoice();
+    readRequest().then(function () { state.reading = false; renderChoice(); });
     return true;
   }
   return false;
@@ -228,9 +253,15 @@ async function renderChoice() {
   } else {
     $("ch-dest").textContent = "your wallet, once you create it";
   }
-  // the four figures under this card are "—" until a request is read: say so rather than leaving a
-  // row of dashes for the reader to interpret, and take the sentence away as soon as they fill in
-  if ($("choose-wait")) $("choose-wait").hidden = !!state.request;
+  // never tell a reader to send themselves a link they already opened: while a stored request is
+  // being read back the card says so, and only an empty card says the figures are waiting
+  const wait = $("choose-wait");
+  if (state.reading) {
+    if (wait) { wait.hidden = false; wait.textContent = READING_SENTENCE; }
+    $("choose-log").textContent = "reading the request…";
+    return;
+  }
+  if (wait) { wait.hidden = !!state.request; wait.textContent = WAIT_SENTENCE; }
   if (!state.request) return;
   const net = Number(state.request.net);
   const bps = state.fees[state.route];
@@ -642,6 +673,7 @@ async function boot() {
   $("leg2").addEventListener("input", () => { renderChoice(); });
 
   state.wallet = PF.loadWallet("recipient");
+  if (!state.wallet && PF.walletLoadProblem) say($("wallet-log"), PF.walletLoadProblem, "bad");
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
   if (state.wallet) {
     state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
@@ -689,15 +721,9 @@ async function boot() {
         const raw = localStorage.getItem(LS_REQUEST);
         if (raw) {
           $("req-paste").value = raw;
-          readRequest().then(function () {
-            try {
-              const link = localStorage.getItem(LS_ANSWER);
-              if (!link || !state.request) return;
-              $("answer-link-wrap").hidden = false;
-              $("answer-link").value = link;
-              say($("answer-log"), "this browser signed an answer to this request earlier and the link is below. Sign again if the request has changed.", "good");
-            } catch (e) { /* a broken entry must not break the page */ }
-          });
+          state.reading = true;
+          renderChoice();
+          readRequest().then(function () { state.reading = false; renderChoice(); });
         }
       } catch (e) { /* a broken entry must not break the page */ }
     }
