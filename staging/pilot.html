@@ -159,7 +159,7 @@
     <tr><td>The split is the agreed split, paid to the stroop, and the receipt re-checks it against the ledger.</td><td><strong>KYC and AML.</strong> Nothing here identifies a sender or a recipient. A real rail needs onboarding, sanctions screening, transaction monitoring and a record that survives an audit.</td></tr>
     <tr><td>Refusals are real transactions: a wrong destination, a replay and an expired payment each fail on chain, with the failure recorded. A changed channel fee is caught before anything is signed, on the sender's page, because the fee the recipient signed is compared there; the contract is not the thing that catches it.</td><td><strong>Custody.</strong> The recipient's key is made in a browser and stays there, which is fine for a demo and not a custody arrangement. A real product needs recovery, key management and a support path when a key is lost.</td></tr>
     <tr><td>The price comes from the contract, not from a page.</td><td><strong>FX.</strong> No exchange rate is quoted or executed here, and on this corridor the rate margin is where most of the cost sits.</td></tr>
-    <tr><td>An external audit of the escrow and the policy account has not been done.</td><td><strong>An audit.</strong> This is the largest single gap between a testnet build and a live rail.</td></tr>
+    <tr><td>Nothing in this row is proven: it is a gap, not a result.</td><td><strong>An external audit of the escrow and the policy account.</strong> Neither has one, and that is the largest single gap between a testnet build and a live rail.</td></tr>
   </table>
 
   <h2>10. What would have to be true for this to be real</h2>
