@@ -91,10 +91,10 @@ function readableError(e, knownOrigin) {
   const named = origin ? { escrow: ESCROW_ERRORS, account: ACCOUNT_ERRORS }[origin] : null;
   if (named && named[n]) return named[n] + " (" + origin + " contract error " + n + ")";
   if (named) return "the " + origin + " contract refused with error " + n + ", and this page has no sentence for that number (contract error " + n + ")";
-  const a = ESCROW_ERRORS[n];
-  const b = ACCOUNT_ERRORS[n];
-  if (a && b) return "a contract refused with error " + n + ", which means different things in the escrow (" + a + ") and in the account (" + b + "); this message does not say which refused";
-  return (a || b || "a contract refused") + " (contract error " + n + ")";
+  // The number on its own does not say which contract refused it, and a sentence borrowed from the
+  // wrong one is worse than none: a failed balance transfer read as "not the sender" sends a reader
+  // looking for the wrong problem. Name the number, say the origin is unknown, point at the balance.
+  return "a contract refused with error " + n + ", and this page cannot tell which contract refused it, so it will not guess at a meaning. Check the wallet balance first, then try again (contract error " + n + ").";
 }
 
 /* ------------------------------------------------------------------ helpers */
