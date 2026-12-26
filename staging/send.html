@@ -288,7 +288,18 @@ async function makeRequest() {
 /* ------------------------------------------------------------------ answer */
 
 async function readAnswer() {
-  const raw = PF.codeFromPasted($("ans-paste").value, "choice");
+  // The box is the only source of truth for this step. If it holds more than one answer, this
+  // page will not choose between them: it says so and stops. Picking the first one, as it used to,
+  // is how a stale answer from an earlier attempt got read as if it were the new one.
+  const box = String($("ans-paste").value || "");
+  const codes = box.split(/\s+/).filter((s) => /#choice=/.test(s) || /^pf\d/.test(s));
+  if (new Set(codes).size > 1) {
+    say($("ans-log"), "this box holds " + codes.length + " answers. Clear it and paste the one you want read: this page will not pick one for you, and reading the wrong one would show you terms nobody agreed to.", "bad");
+    $("ans-kv").hidden = true;
+    $("lock").hidden = true;
+    return;
+  }
+  const raw = PF.codeFromPasted(box, "choice");
   if (!raw) { say($("ans-log"), "paste the answer you were sent first", "bad"); return; }
   try {
     let answer;
