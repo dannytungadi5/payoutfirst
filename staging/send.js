@@ -3,6 +3,9 @@ import * as PF from "./pf-peer.js";
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
 const LS_REQUEST = "pf.peer.request";
+/* One drip per address, and the faucet answers a second ask with 429: this browser remembers which
+ * addresses it has already had a drip for, so the page can stop offering a button that cannot work. */
+const LS_DRIPPED = "pf.peer.dripped.";
 const LS_PAYMENT = "pf.peer.payment";
 
 const state = {
@@ -102,7 +105,14 @@ async function showWallet() {
     // A wallet that holds no PFT cannot lock anything, and the retry that fixes it was only offered
     // in the session that made the wallet: a reload left a wallet with nothing to lock and no
     // button to ask for more. The retry stays while the balance is zero.
-    if (!b.missing && b.trustline) $("fund").hidden = Number(b.pft) > 0;
+    // the retry is only honest while the faucet could still answer it: an address that has already
+    // had its drip and holds nothing will get 429, so the button is not offered and the card says why
+    let dripped = false;
+    try { dripped = localStorage.getItem(LS_DRIPPED + state.wallet.publicKey) === "1"; } catch (e) { /* the page still works */ }
+    if (!b.missing && b.trustline) $("fund").hidden = Number(b.pft) > 0 || dripped;
+    if (!b.missing && b.trustline && Number(b.pft) <= 0 && dripped) {
+      say($("wallet-log"), "this address has already taken the demo faucet's one drip and holds 0 " + PF.CFG.tokenCode + ". The faucet answers a second ask with 429, so this wallet cannot be funded again: a new payment needs a new wallet, so start a new round.", "bad");
+    }
     // A wallet holding less than the smallest useful payment can still lock a smaller one, and the
     // card never said so. The sentence does not say where the PFT came from: a wallet can be funded
     // by the faucet, by a transfer, or by a reclaim, and a page that assumes the faucet is wrong
@@ -134,6 +144,7 @@ async function createWallet() {
     });
     await showWallet();
     if (b.pft > 0) {
+      try { localStorage.setItem(LS_DRIPPED + state.wallet.publicKey, "1"); } catch (e) { /* the page still works */ }
       say($("wallet-log"), "ready: " + b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "") + " PFT to lock with", "good");
     } else if (b.faucet && !b.faucet.ok) {
       // the faucet said why, so the page repeats it rather than guessing: a reader who is told the
@@ -746,6 +757,7 @@ async function boot() {
   $("reclaim").addEventListener("click", reclaim);
 
   state.wallet = PF.loadWallet("sender");
+  if (!state.wallet && PF.walletLoadProblem) say($("wallet-log"), PF.walletLoadProblem, "bad");
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
   if (state.wallet) {
     state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
