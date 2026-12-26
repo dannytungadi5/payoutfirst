@@ -446,6 +446,21 @@ async function makeReceipt() {
 
 async function refreshPayment() {
   if (!state.payment || !state.payment.id) return;
+  // A different payment id means everything on this card belongs to the previous payment until the
+  // read comes back: the status, the log, the links. Clearing it first is the difference between
+  // "reading" and showing payment #154's id over payment #132's RECLAIMED.
+  if (state.shownId !== state.payment.id) {
+    state.shownId = state.payment.id;
+    $("pay-kv").hidden = false;
+    $("p-id").textContent = "#" + state.payment.id;
+    $("p-status").textContent = "reading…";
+    $("p-net").textContent = "—";
+    $("p-deadline").textContent = "—";
+    $("p-claim").textContent = "—";
+    $("pay-links").hidden = true;
+    if ($("l-receipt")) { $("l-receipt").href = "./track.html?id=" + state.payment.id; $("l-receipt").textContent = "Open payment " + state.payment.id + " on Track"; }
+    say($("pay-log"), "reading payment #" + state.payment.id + " from the contract…");
+  }
   try {
     const p = await PF.readPayment(state.payment.id);
     state.payment = p;
