@@ -265,6 +265,9 @@ async function readRequest() {
     const req = PF.decodeRequest(raw);
     if (req.escrow && req.escrow !== PF.CFG.escrow) throw new Error("this request is for a different escrow contract");
     state.request = req;
+    let contractNow = Math.floor(Date.now() / 1000);
+    try { contractNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
+    state.clockSkew = contractNow - Math.floor(Date.now() / 1000);
     $("req-kv").hidden = false;
     $("req-sender").textContent = PF.short(req.sender);
     $("req-amount").textContent = PF.pft(req.net) + " " + PF.CFG.tokenCode;
@@ -272,6 +275,12 @@ async function readRequest() {
     $("req-hash").textContent = String(req.quote).slice(0, 16) + "…";
     $("req-paste-wrap").hidden = true;
     $("req-read").hidden = true;
+    if (requestExpired()) {
+      say($("req-log"), "this request expired at " + fmtTime(req.deadline) + ", so it cannot be signed: the escrow refuses a lock whose deadline has passed. Ask the sender for a new request.", "bad");
+      card("c-request", "done");
+      unlockFlow();
+      return;
+    }
     say($("req-log"), "request open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " from " + PF.short(req.sender), "good");
     card("c-request", "done");
     await loadFees();
@@ -363,6 +372,12 @@ async function renderChoice() {
 
 async function signLock() {
   if (state.busy || !state.wallet || !state.request) return;
+  if (requestExpired()) {
+    $("sign").disabled = true;
+    $("sign").textContent = "Request expired, ask for a new link";
+    say($("answer-log"), "this request expired at " + fmtTime(state.request.deadline) + ": the escrow refuses a lock whose deadline has passed, so nothing was signed and nothing was sent. Ask the sender for a new request.", "bad");
+    return;
+  }
   state.busy = true;
   $("sign").disabled = true;
   say($("answer-log"), "reading the contract's fee for this channel, so the number you sign is the number it charges...");
@@ -479,6 +494,13 @@ function renderPayment(p) {
   $("cl-dest").textContent = PF.short(p.dest);
   $("claim-links").hidden = false;
   $("l-track").href = "./track.html?id=" + p.id;
+  // "Check the receipt" used to open the empty checker, which fills its box with the sample receipt
+  // for payment 109: the visitor asked about this payment and got a verdict about another one. The
+  // link is built from this payment's own lock and settlement transactions, once per payment.
+  if (settled && state.receiptFor !== p.id) {
+    state.receiptFor = p.id;
+    buildReceiptLink(p);
+  }
   const claimable = p.status === "LOCKED" && p.recipient === (state.wallet && state.wallet.publicKey) && p.expiry > Date.now() / 1000;
   $("claim-do").hidden = false;
   $("claim-do").disabled = !claimable;
@@ -510,6 +532,46 @@ function renderPayment(p) {
   }
 }
 
+/* A receipt this page can hand over is the one the check page can confirm: every value below is
+ * read from the contract and the two transactions, so the checker compares them with the chain
+ * rather than with this page. If either transaction cannot be found, the link falls back to Track,
+ * which builds the same receipt from the escrow's own events. */
+async function buildReceiptLink(p) {
+  try {
+    const txs = await PF.findPaymentTxs(p);
+    if (!txs.lock || !txs.settlement) throw new Error("the lock or the settlement transaction was not found");
+    const receipt = {
+      kind: "payoutfirst.receipt.chain.v1",
+      network: "testnet",
+      escrow: PF.CFG.escrow,
+      payment_id: Number(p.id),
+      quote_hash: p.quoteHash,
+      sender: p.sender,
+      recipient: p.recipient,
+      account: p.recipient,
+      net: String(p.net),
+      fee: String(p.fee),
+      deadline: String(p.expiry),
+      payout_address: p.dest,
+      legs: p.legs.map((l) => ({ to: l.to, bps: l.bps })),
+      channel: p.route,
+      asset: PF.CFG.tokenCode + ":" + PF.CFG.tokenIssuer,
+      token: PF.CFG.token,
+      settlement_kind: p.status === "RECLAIMED" ? "reclaim" : "claim",
+      settlement_tx: txs.settlement.hash,
+      settlement_ledger: txs.settlement.ledger,
+      claim_closed_at: txs.settlement.created_at,
+      lock_tx: txs.lock.hash,
+      lock_ledger: txs.lock.ledger,
+    };
+    $("l-receipt").href = location.origin + "/receipt#r=" + encodeURIComponent(JSON.stringify(receipt));
+    $("l-receipt").textContent = "The receipt for this payment";
+  } catch (e) {
+    $("l-receipt").href = "./track.html?id=" + p.id;
+    $("l-receipt").textContent = "Open payment " + p.id + " on Track";
+  }
+}
+
 let statusPoll = null;
 function watchStatus() {
   if (statusPoll) return;
@@ -530,6 +592,7 @@ async function readClaimById(id) {
   say($("claim-log"), "reading payment #" + id + " from the contract...");
   // a claim outcome belongs to one payment: reading another must not inherit it
   state.claim = null;
+  state.receiptFor = null;
   try {
     const p = await PF.readPayment(id);
     renderPayment(p);
@@ -626,6 +689,13 @@ function waitForLock() {
   }, 6000);
 }
 
+/* The deadline is the escrow's, not this browser's: the skew is measured once when the request is
+   read, so a clock that is a few minutes off does not decide whether signing is offered. */
+function requestExpired() {
+  if (!state.request || !Number(state.request.deadline)) return false;
+  return Number(state.request.deadline) <= Math.floor(Date.now() / 1000) + (state.clockSkew || 0);
+}
+
 function unlockFlow() {
   const hasWallet = !!state.wallet;
   const hasRequest = !!state.request;
@@ -635,7 +705,8 @@ function unlockFlow() {
   card("c-answer", hasRequest ? "waiting" : "off");
   card("c-claim", "waiting");
   $("req-read").disabled = !hasWallet;
-  $("sign").disabled = !(hasWallet && hasRequest) || !!state.signed;
+  $("sign").disabled = !(hasWallet && hasRequest) || !!state.signed || requestExpired();
+  $("sign").textContent = hasRequest && requestExpired() ? "Request expired, ask for a new link" : "Sign this lock";
   $("create").hidden = hasWallet;
   // the card has to catch up with what just happened on this page: once the wallet exists the
   // request is signed by it, and the line that asked for a wallet is no longer true
