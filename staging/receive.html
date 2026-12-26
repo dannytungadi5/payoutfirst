@@ -414,8 +414,8 @@ function renderPayment(p) {
   // the payment id is the way back to this card after a plain reload, so it is kept with the wallet
   try { localStorage.setItem(LS_PAYMENT, JSON.stringify({ id: String(p.id), at: Date.now() })); } catch (e) { /* the page still works */ }
   $("claim-kv").hidden = false;
-  $("claim-paste-wrap").hidden = true;
-  $("claim-read").hidden = true;
+  // the payment-id field stays: a reader who has just read one payment usually has another to
+  // read, and hiding it left no way back to a second id without a reload
   $("cl-id").textContent = "#" + p.id;
   $("cl-status").textContent = p.status;
   $("cl-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
