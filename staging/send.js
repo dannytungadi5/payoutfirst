@@ -444,6 +444,24 @@ async function makeReceipt() {
   $("mkreceipt").disabled = false;
 }
 
+/* The card keeps showing the last payment after a new request is made, because that payment is
+   still on the chain. The id has to say which payment it is on every path that writes it: the label
+   written once when the request was made was overwritten by the next read, so the card went back to
+   a bare "#161" beside a request that is not its own. */
+function earlierPaymentNote(p) {
+  const req = state.request;
+  if (!req || !p) return "";
+  // the quote hash is the request's identity, so it decides when both sides have one; the deadline
+  // is the fallback, and a payment this page has only just been told the id of says nothing yet
+  if (p.quoteHash && req.quote) {
+    return String(p.quoteHash) === String(req.quote) ? "" : " (an earlier payment, not this request)";
+  }
+  if (p.expiry != null && req.deadline != null) {
+    return Number(p.expiry) === Number(req.deadline) ? "" : " (an earlier payment, not this request)";
+  }
+  return "";
+}
+
 async function refreshPayment() {
   if (!state.payment || !state.payment.id) return;
   // A different payment id means everything on this card belongs to the previous payment until the
@@ -452,7 +470,7 @@ async function refreshPayment() {
   if (state.shownId !== state.payment.id) {
     state.shownId = state.payment.id;
     $("pay-kv").hidden = false;
-    $("p-id").textContent = "#" + state.payment.id;
+    $("p-id").textContent = "#" + state.payment.id + earlierPaymentNote(state.payment);
     $("p-status").textContent = "reading…";
     $("p-net").textContent = "—";
     $("p-deadline").textContent = "—";
@@ -465,7 +483,7 @@ async function refreshPayment() {
     const p = await PF.readPayment(state.payment.id);
     state.payment = p;
     $("pay-kv").hidden = false;
-    $("p-id").textContent = "#" + p.id;
+    $("p-id").textContent = "#" + p.id + earlierPaymentNote(p);
     $("p-status").textContent = p.status;
     $("p-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
     // a settled payment has no clock left to run: the deadline only matters while the money is held
