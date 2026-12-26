@@ -118,6 +118,9 @@ async function createWallet() {
     unlockFlow();
   } catch (e) {
     say($("wallet-log"), PF.readableError(e), "bad");
+    // the key was made before the funding step could fail, so the wallet exists either way: the
+    // button that makes one has done its job, and Retry funding is the one that applies now
+    if (state.wallet) $("create").hidden = true;
     $("create").disabled = false;
   }
   state.busy = false;
