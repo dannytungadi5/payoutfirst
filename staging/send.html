@@ -194,6 +194,27 @@ setInterval(function () {
   });
 }, 15000);
 
+/* a log line that carries a countdown has to keep counting: it is written once and then stays on
+   screen, so the parenthetical is rewritten in place, and only while that same sentence is the one
+   showing. A line that was replaced by another message stops being rewritten. */
+function paintLog(el) {
+  const unix = Number(el.dataset.tickUnix);
+  const mark = el.dataset.tickMark || "";
+  if (!unix || !mark) return;
+  const text = el.textContent || "";
+  if (text.indexOf(mark) !== 0) { delete el.dataset.tickUnix; delete el.dataset.tickMark; return; }
+  el.textContent = text.replace(/\(in [^)]*\)/, "(" + countdown(unix) + ")");
+}
+function tickLog(el, unix, mark) {
+  if (!el || !unix || !mark) return;
+  el.dataset.tickUnix = String(unix);
+  el.dataset.tickMark = String(mark);
+  paintLog(el);
+}
+setInterval(function () {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tick-unix]"), paintLog);
+}, 1000);
+
 /* ------------------------------------------------------------------ wallet */
 
 async function showWallet() {
@@ -291,6 +312,7 @@ async function makeRequest() {
     $("req-out").value = location.origin + "/receive.html#req=" + code;
     $("req-out-wrap").hidden = false;
     say($("req-log"), "request for " + PF.pft(net) + " " + PF.CFG.tokenCode + " open until " + fmtTime(deadline) + " (" + countdown(deadline) + "). Send the link to the recipient.", "good");
+    tickLog($("req-log"), deadline, "request for ");
     card("c-request", "done");
     card("c-answer", "waiting");
   } catch (e) {
@@ -738,18 +760,9 @@ async function boot() {
         const now = contractClock === null ? Math.floor(Date.now() / 1000) : contractClock;
         if (req.deadline - now > 0) {
           say($("req-log"), "an earlier request is still open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " until " + fmtTime(req.deadline) + " (" + countdown(req.deadline) + "). Create a new one to replace it.");
-          // The sentence carries a countdown, so it has to keep counting: a line that says "in 21m"
-          // ten minutes later is stale, and this one stays on screen until something replaces it.
-          // Only the parenthetical is rewritten, and only while this sentence is the one showing.
-          if (!state.countdown) {
-            state.countdown = setInterval(function () {
-              const log = $("req-log");
-              if (!log || !state.request) return;
-              const text = log.textContent || "";
-              if (text.indexOf("an earlier request is still open") !== 0) return;
-              log.textContent = text.replace(/\(in [^)]*\)/, "(" + countdown(state.request.deadline) + ")");
-            }, 1000);
-          }
+          // the sentence carries a countdown and stays on screen until something replaces it, so it
+          // keeps counting through the shared log ticker
+          tickLog($("req-log"), req.deadline, "an earlier request is still open");
         } else {
           say($("req-log"), "the request you made expired at " + fmtTime(req.deadline) + ": the contract refuses a lock whose deadline has passed, so this link can no longer be paid. Create a new request.", "bad");
         }
