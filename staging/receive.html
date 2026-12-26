@@ -485,6 +485,11 @@ async function readClaimById(id) {
     renderPayment(p);
   } catch (e) {
     say($("claim-log"), PF.readableError(e), "bad");
+    // a failed read must not leave the previous payment's card on screen looking like an answer
+    state.payment = null;
+    $("claim-kv").hidden = true;
+    $("claim-do").hidden = true;
+    $("claim-links").hidden = true;
   }
 }
 
@@ -579,7 +584,9 @@ async function boot() {
   $("fund").addEventListener("click", createWallet);
   $("req-read").addEventListener("click", readRequest);
   $("sign").addEventListener("click", signLock);
-  $("claim-read").addEventListener("click", () => readClaimById($("claim-id").value.trim()));
+  // the page prints ids as "#116", so a reader types what they see: strip everything that is not a
+  // digit rather than handing BigInt a string it cannot convert
+  $("claim-read").addEventListener("click", () => readClaimById(String($("claim-id").value).replace(/\D/g, "")));
   $("claim-do").addEventListener("click", claim);
   document.querySelectorAll("#splits .chip").forEach((b) => {
     b.addEventListener("click", () => {
