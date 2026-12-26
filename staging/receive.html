@@ -395,7 +395,10 @@ async function signLock() {
     $("answer-code").hidden = false;
     $("answer-code").textContent = code;
     $("answer-link-wrap").hidden = false;
-    const link = location.origin + location.pathname + "#choice=" + code;
+    // The link goes back to the sender, so it points at the sender page: opening it there fills the
+    // paste box and reads the answer. It used to point at this page, which landed the sender on the
+    // recipient flow instead.
+    const link = location.origin + "/send#choice=" + code;
     $("answer-link").value = link;
     // One button that copies exactly the string the sender's paste box reads, so a 2 kB answer does
     // not have to be selected by hand: a hand-selection that drops the tail is the failure this
