@@ -62,6 +62,7 @@
   <section class="intro">
     <p class="eyebrow">Live escrow · two parties · one payment</p>
     <h1>Two screens.<br /><span class="marker">One payment.</span></h1>
+<p class="hero-num"><strong>5.71%</strong> is the average cost of sending USD 200 from the United States to Indonesia, about USD 11.42 of it that never arrives. <a href="https://remittanceprices.worldbank.org/corridor/United-States/Indonesia">World Bank, Remittance Prices Worldwide, corridor page</a></p>
   <p class="proof"><span class="cap">Three clicks, no reading required</span>
     <a href="./judge.html">the walk: every step says what it proves, in order</a>
     <a href="./track.html?id=109">payment 109, a real two-party payment, read from the escrow</a>
@@ -70,6 +71,93 @@
 <p class="lede">When a payout crosses a border, the person receiving it usually finds out what actually lands only after the money has moved: the fee comes out of their side, the rate is set out of sight, and the split is decided for them. Here the recipient picks the route and sees the exact net before anything moves, the sender locks that quote, and the escrow contract pays only what the recipient agreed to. <a href="./send.html">Run the same flow across two browsers.</a></p>
   </section>
 
+
+  <style>
+    .market{margin:64px auto;max-width:1100px;padding:0 24px}
+    .market h2{margin:0 0 12px;font-size:clamp(22px,3vw,32px);line-height:1.15}
+    .market .lede{margin:0 0 28px;max-width:70ch;opacity:.85}
+    .market-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:0 0 44px}
+    .mcard{border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:16px 16px 14px}
+    .mval{margin:0 0 6px;font-size:clamp(20px,2.4vw,26px);font-weight:700;letter-spacing:-.01em}
+    .mline{margin:0 0 10px;font-size:14px;line-height:1.45;opacity:.9}
+    .msrc{margin:0;font-size:12px;line-height:1.4;opacity:.6}
+    .msrc a{color:inherit}
+    .hero-num{margin:14px 0 18px;max-width:64ch;font-size:15px;line-height:1.5;opacity:.9}
+    .hero-num strong{font-size:18px}
+    @media (max-width:520px){.market{padding:0 16px}.market-grid{grid-template-columns:1fr}}
+  </style>
+
+  <section class="market" id="market" aria-label="Where the flow comes from, what it costs, and what goes wrong">
+    <p class="eyebrow">Market fit · the last leg</p>
+    <h2>Where the flow comes from, and what the last leg costs.</h2>
+    <p class="lede">83% of Indonesia's 2025 remittance inflow came from Malaysia, Saudi Arabia, Taiwan and Hong Kong, and none of those four settles in dollars, so every one of those corridors carries an FX conversion before the money lands as rupiah. PayoutFirst settles the last leg: a dollar asset locked on Stellar and paid out as rupiah to a named recipient, in one step, with a receipt anyone can check. The four volume corridors are the roadmap.</p>
+    <div class="market-grid">
+      <div class="mcard">
+        <p class="mval">USD 17.26 billion</p>
+        <p class="mline">sent home by Indonesia's migrant workers in 2025.</p>
+        <p class="msrc">Bank Indonesia, SEKI table V.31, 2025 column, provisional. <a href="https://www.bi.go.id/seki/tabel/TABEL5_31.pdf">source</a></p>
+      </div>
+      <div class="mcard">
+        <p class="mval">83%</p>
+        <p class="mline">of that came from four countries: Malaysia USD 4.77bn, Saudi Arabia USD 3.99bn, Taiwan USD 2.97bn, Hong Kong USD 2.63bn.</p>
+        <p class="msrc">Bank Indonesia, SEKI table V.31, 2025 column. <a href="https://www.bi.go.id/seki/tabel/TABEL5_31.pdf">source</a></p>
+      </div>
+      <div class="mcard">
+        <p class="mval">USD 13.89 billion</p>
+        <p class="mline">in the first nine months of 2026: Q1 4.539, Q2 4.627, Q3 4.719.</p>
+        <p class="msrc">Bank Indonesia, SEKI table V.31, 2026 quarters. <a href="https://www.bi.go.id/seki/tabel/TABEL5_31.pdf">source</a></p>
+      </div>
+      <div class="mcard">
+        <p class="mval">5.71%</p>
+        <p class="mline">average cost of sending USD 200 from the United States to Indonesia. USD 500 costs 3.80%.</p>
+        <p class="msrc">World Bank, Remittance Prices Worldwide, data collected 13 to 20 August 2025. <a href="https://remittanceprices.worldbank.org/corridor/United-States/Indonesia">source</a></p>
+      </div>
+      <div class="mcard">
+        <p class="mval">5.13%</p>
+        <p class="mline">average across all corridors into Indonesia for a USD 200 send, against a global average of 6.36% and the G20 target of 3%.</p>
+        <p class="msrc">World Bank, Remittance Prices Worldwide, Q3 2025 edition. <a href="https://remittanceprices.worldbank.org/sites/default/files/2026-04/RPW_main_report_and_annex_Q325.pdf">source</a></p>
+      </div>
+      <div class="mcard">
+        <p class="mval">2.18%</p>
+        <p class="mline">measured average cost of a USD 200 stablecoin transfer across 270 corridors, median 1.99%, blockchain fees 0.48 points of it. A benchmark for the rail, not this build's production cost.</p>
+        <p class="msrc">IMF Working Paper WP/26/230, October 2026. <a href="https://www.elibrary.imf.org/view/journals/001/2026/230/001.2026.issue-230-en.xml">source</a></p>
+      </div>
+    </div>
+
+    <p class="eyebrow">Documented failures</p>
+    <h2>A receipt can say delivered and still be wrong.</h2>
+    <p class="lede">No regulator publishes a payout failure rate for Indonesia, so this panel carries no percentage. It carries findings and documented cases instead.</p>
+    <div class="market-grid">
+      <div class="mcard">
+        <p class="mval">Regulator finding</p>
+        <p class="mline">US examiners found providers whose transfers missed the promised date, then neither investigated nor refunded a deduction taken abroad.</p>
+        <p class="msrc">US Consumer Financial Protection Bureau, Supervisory Highlights Issue 25, 2021. <a href="https://www.consumerfinance.gov/compliance/supervisory-highlights/">source</a></p>
+      </div>
+      <div class="mcard">
+        <p class="mval">Allegation in a filed complaint</p>
+        <p class="mline">The US consumer bureau and the New York Attorney General alleged MoneyGram failed to make transfers or refunds available on time.</p>
+        <p class="msrc">CFPB and People of New York v. MoneyGram, SDNY 22-cv-3256, filed January 2025. Allegations, not a ruling. <a href="https://www.consumerfinance.gov/about-us/newsroom/">source</a></p>
+      </div>
+      <div class="mcard">
+        <p class="mval">Documented case</p>
+        <p class="mline">Two transfers marked complete in the app in May 2025. The receiving bank said it does not accept international transfers into that account; the money never arrived and no refund was issued.</p>
+        <p class="msrc">Consumer complaint, June 2025. Individual case, not a statistic. <a href="https://www.consumerfinance.gov/complaint/">source</a></p>
+      </div>
+      <div class="mcard">
+        <p class="mval">Standing problem</p>
+        <p class="mline">Bank Indonesia and the Ministry of Migrant Worker Protection opened a joint complaint channel in August 2025. Settlement can run from real time to H+3 through a correspondent bank nobody can see.</p>
+        <p class="msrc">Bank Indonesia release, August 2025. <a href="https://www.bi.go.id/seki/tabel/TABEL5_31.pdf">source</a></p>
+      </div>
+    </div>
+
+    <p class="eyebrow">What this build does that a transfer does not</p>
+    <h2>Three things the quote carries.</h2>
+    <div class="market-grid">
+      <div class="mcard"><p class="mval">01</p><p class="mline">Quote locked, hash stored. The quote is hashed and stored inside the payment record, so the price can be checked later against the contract.</p><p class="msrc"><a href="./track.html?id=109">read payment 109 back</a></p></div>
+      <div class="mcard"><p class="mval">02</p><p class="mline">The recipient picks the route. Bank transfer, e-wallet, cash pickup, or keep it as PFT, chosen on the receiving side, and the net is shown before anything moves.</p><p class="msrc"><a href="./receive.html">the receiving side</a></p></div>
+      <div class="mcard"><p class="mval">03</p><p class="mline">The sender pays the fee, on top. Each channel charges its own fee, added on top and paid by the sender. A route over the sender's cap cannot be locked.</p><p class="msrc"><a href="./send.html">the sending side</a></p></div>
+    </div>
+  </section>
   <section class="sell" aria-label="What this fixes, and the four routes">
     <div class="sell-flow">
       <div class="flow-source">
