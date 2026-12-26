@@ -103,6 +103,13 @@ async function showWallet() {
     // in the session that made the wallet: a reload left a wallet with nothing to lock and no
     // button to ask for more. The retry stays while the balance is zero.
     if (!b.missing && b.trustline) $("fund").hidden = Number(b.pft) > 0;
+    // A wallet holding less than the smallest useful payment can still lock a smaller one, and the
+    // card never said so. The sentence does not say where the PFT came from: a wallet can be funded
+    // by the faucet, by a transfer, or by a reclaim, and a page that assumes the faucet is wrong
+    // about the other two.
+    if (!b.missing && b.trustline && Number(b.pft) > 0 && Number(b.pft) < 0.1) {
+      say($("wallet-log"), "this wallet holds " + PF.pft(Math.round(Number(b.pft) * 1e7)) + " " + PF.CFG.tokenCode + ". A new payment has to be smaller than that, or start a new round for a fresh wallet.");
+    }
   } catch (e) {
     $("w-xlm").textContent = "could not be read";
     $("w-pft").textContent = "could not be read";
@@ -321,13 +328,25 @@ async function readAnswer() {
     // The box stays usable until the answer is one this page will lock. Hiding it before the
     // checks meant a rejected answer left the reader with no way to paste a different one without
     // reloading the page, which is exactly the moment they need it.
-    const lockable = !feeStops && problems.length === 0 && !!state.wallet;
+    // the balance is read here, not only inside the lock: a shortfall the page can already see is
+    // said before a press, in the same words the refusal uses, so the lock is not offered for a
+    // payment this wallet cannot cover
+    let short = null;
+    if (state.wallet && !feeStops && problems.length === 0) {
+      try {
+        const held = await PF.balanceOf(state.wallet.publicKey);
+        if (held && !held.missing && Number(held.pft) + 1e-9 < Number(signed.total) / 1e7) {
+          short = { held: Number(held.pft) };
+        }
+      } catch (e) { /* a balance that cannot be read is not a refusal: the contract still decides */ }
+    }
+    const lockable = !feeStops && problems.length === 0 && !!state.wallet && !short;
     $("ans-paste-wrap").hidden = lockable;
     $("ans-read").hidden = lockable;
     $("lock").hidden = false;
     // a request that is open in this browser is the check that matters; without one the terms are
     // shown and the sender decides, because nothing here can prove what they asked for
-    $("lock").disabled = !state.wallet || !!feeStops || (!!state.request && problems.length > 0);
+    $("lock").disabled = !state.wallet || !!feeStops || !!short || (!!state.request && problems.length > 0);
     card("c-answer", "done");
     if (!state.wallet) {
       say($("ans-log"), "create a wallet first: the lock is signed by it. The terms above are what the recipient signed.", "bad");
@@ -335,6 +354,8 @@ async function readAnswer() {
       say($("ans-log"), feeStops, "bad");
     } else if (problems.length) {
       say($("ans-log"), "check this before locking: " + problems.join("; "), "bad");
+    } else if (short) {
+      say($("ans-log"), "this lock needs " + PF.pft(signed.total) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(short.held * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing has been sent. A new payment has to be smaller than that, or start a new round for a fresh wallet.", "bad");
     } else {
       say($("ans-log"), "the answer matches the request you made: same sender, amount, quote hash, deadline and channel fee. Locking moves " + PF.pft(signed.total) + " " + PF.CFG.tokenCode + " out of your wallet: " + PF.pft(terms.net) + " to them and " + PF.pft(signed.fee) + " fee.", "good");
     }
