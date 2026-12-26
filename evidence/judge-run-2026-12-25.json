@@ -2,7 +2,7 @@
   "what": "The judge path, run end to end from a cold browser pair on the deployed build.",
   "commit": "33785a4cb9c3b693b680762eda3060aa8cf2c2e8",
   "commit_note": "This is the tip of origin/main that the deployed build served during the run. The file itself is committed one commit later, so the tip after that commit differs from this field only by this file. Everything the run exercised lives in this commit.",
-  "build": "https://main.payoutfirst-staging.pages.dev/",
+  "build": "https://payoutfirst-staging.pages.dev/",
   "network": "Stellar testnet",
   "run_at_utc": "2026-12-25T15:54:25Z",
   "parties": {
@@ -15,21 +15,21 @@
     {
       "n": 1,
       "at_utc": "2026-12-25T15:54:40Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/send",
+      "url": "https://payoutfirst-staging.pages.dev/send",
       "did": "Set the amount to 0.05 PFT, the claim window to 30 minutes, and pressed Create the request.",
       "saw": "request for 0.05 PFT open until Dec 26, 12:24 AM; a link ending in #req="
     },
     {
       "n": 2,
       "at_utc": "2026-12-25T15:55:04Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/receive#req=...",
+      "url": "https://payoutfirst-staging.pages.dev/receive#req=...",
       "did": "Opened the request link in the second browser, kept Bank transfer, pressed Sign this lock.",
       "saw": "signed. You agreed to 0.05 PFT to you, a 0.000625 PFT channel fee, and 0.050625 PFT paid by the sender."
     },
     {
       "n": 3,
       "at_utc": "2026-12-25T15:56:10Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/send",
+      "url": "https://payoutfirst-staging.pages.dev/send",
       "did": "Pasted the answer link into Their answer, pressed Read the answer, then Lock and pay.",
       "saw": "the answer matches the request you made: same sender, amount, quote hash, deadline and channel fee. Payment #61, status LOCKED.",
       "tx": "d83502229d074ef1aa61bbef4f496554be65189c37dd2f6a00ca98b205b17a15",
@@ -38,7 +38,7 @@
     {
       "n": 4,
       "at_utc": "2026-12-25T15:58:38Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/receive",
+      "url": "https://payoutfirst-staging.pages.dev/receive",
       "did": "Entered payment id 61 in the claim card (Read a payment) and pressed Claim to my wallet.",
       "saw": "payment #61 is CLAIMED: the net was paid to your wallet on chain",
       "tx": "3b2497f409c1c5afec3a281777fc7bae981475be43107b2d7d623652e90c3d52",
@@ -47,7 +47,7 @@
     {
       "n": 5,
       "at_utc": "2026-12-25T15:59:39Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/receipt#r=...",
+      "url": "https://payoutfirst-staging.pages.dev/receipt#r=...",
       "did": "Pressed Make the receipt on the sender page, opened the link it produced, let the page check it.",
       "saw": "CHAIN-VERIFIED, 16 PASS lines, 0 FAIL lines, including Lock arguments match the receipt and Settlement binds this payment."
     }
