@@ -275,8 +275,10 @@ function txCell(list) {
   return list.map((t) => `<a class="mono" href="https://stellar.expert/explorer/testnet/tx/${t.hash}" target="_blank" rel="noreferrer">ledger ${t.ledger} · ${t.hash.slice(0, 10)}…</a>`).join("<br>");
 }
 
-function renderRecorded() {
+// render() and renderRecorded() both build cells, so the escaper lives where both can see it
 const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+function renderRecorded() {
   $("historicalRows").innerHTML = RECORDED.map((r) => `<tr>
       <td class="mono">${r.payout}</td>
       <td class="mono">${r.muxedId}</td>
@@ -517,5 +519,6 @@ renderRecorded();
   reconcile();
 })();
 </script>
+<script src="./stamp.js" defer></script>
 </body>
 </html>
