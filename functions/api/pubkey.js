@@ -1,7 +1,9 @@
-/* GET /api/pubkey - the Ed25519 key that signs paid quotes.
+/* GET /api/pubkey - the Ed25519 public key this deployment signs quote responses with.
  *
- * A judge can verify any quote without trusting this server: take the `canonical` field from a
- * paid response and check `hash` against this key. Verification snippet is on /paid-quote.
+ * The paid-quote endpoint is not part of this build: /api/quote answers 404, so no paid response
+ * exists to verify and there is no snippet page for one. This endpoint is kept because the key is
+ * part of the deployment's configuration and a reader may want to see which key is configured; it
+ * makes no claim about a service that is not running.
  *
  * The key is read from QUOTE_PUBLIC_KEY when it is set. When it is not, the matching public key is
  * derived here from the signing key the server already holds, so this endpoint can never answer
@@ -41,6 +43,6 @@ export async function onRequestGet({ env }) {
     keyFormat: "raw 32-byte key, base64",
     source: publicKey ? (derived ? "derived from the signing key on this deployment" : "QUOTE_PUBLIC_KEY") : null,
     problem: why,
-    verifies: "the `hash` field of a paid quote, over the `canonical` string",
+    verifies: "nothing in this build: the paid-quote endpoint is not deployed",
   }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
