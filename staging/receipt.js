@@ -1,3 +1,8 @@
+/* The channel ids the escrow stores against the names the pages offer. Same four names the
+ * recipient picks from, so a reader never sees "usdc" for the route they chose as "Keep as PFT". */
+const ROUTE_NAMES = { bank: "Bank transfer", ewallet: "E-wallet", cash: "Cash pickup", usdc: "Keep as PFT" };
+const routeName = (id) => ROUTE_NAMES[String(id)] || String(id || "\u2014");
+
 // The receipt the judge page walks: payment 109, copied from the link that page prints, which the
 // page itself builds by reading the escrow contract and both transactions. It is the default here so
 // a reader who opens this page with no receipt in the URL starts from the payment the route names.
@@ -242,11 +247,6 @@ async function verifySignature(receipt) {
 
 // read-only contract call: simulate the method, take the contract's own answer
 async function readPayment(escrow, id) {
-/* The channel ids the escrow stores against the names the pages offer. Same four names the
- * recipient picks from, so a reader never sees "usdc" for the route they chose as "Keep as PFT". */
-const ROUTE_NAMES = { bank: "Bank transfer", ewallet: "E-wallet", cash: "Cash pickup", usdc: "Keep as PFT" };
-const routeName = (id) => ROUTE_NAMES[String(id)] || String(id || "\u2014");
-
   const S = window.StellarSdk;                       // loaded by the script tag above
   if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
   const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, nativeToScVal, scValToNative, rpc } = S;
