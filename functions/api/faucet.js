@@ -216,6 +216,12 @@ export async function onRequestPost({ request, env }) {
   let used = 0;
   if (env.DB) {
     try {
+      // The KV record is the history of this faucet before the limits moved to D1. An address that
+      // was paid then must not be paid again just because the new table started empty: "once per
+      // address" is only true if both stores are consulted.
+      if (await env.USED.get(addrKey)) {
+        return json({ error: "already sent", detail: "this address already received its test tokens" }, 429);
+      }
       const now = new Date().toISOString();
       const claim = await env.DB.prepare(
         "INSERT INTO faucet_address(address, at) VALUES(?, ?) ON CONFLICT(address) DO NOTHING"
