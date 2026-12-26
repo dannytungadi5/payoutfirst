@@ -1,0 +1,30 @@
+{
+  "what": "The payment the judge page walks: 109, made in two browser profiles with a wallet created in each during the run, after every fix in the merged round was live.",
+  "build": "https://payoutfirst-staging.pages.dev/",
+  "network": "testnet",
+  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "payment_id": 109,
+  "sender": "GCSNSAPZJODHPE6ETYPV2BCBKMAK3WHBU3LFDJXYCRVKHJXS4VS322E2",
+  "recipient": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",
+  "amount": {
+    "net": "10000000",
+    "fee": "125000",
+    "channel": "bank"
+  },
+  "lock": {
+    "tx": "a7ea4224b7ac45c9dae150bf9964890874bb32a3422d0ebc4e1344dc2a33f0df",
+    "ledger": 6447466
+  },
+  "claim": {
+    "tx": "fd13d11fd52d90afcd3c2c7b9c320b9f84fb8c2a2b3bb26508ef9c7c1a6191e7",
+    "ledger": 6447471
+  },
+  "settled_utc": "2026-12-26T04:56:55Z",
+  "receipt": "CHAIN-VERIFIED, valid v2 receipt, opened from /track?id=109",
+  "pages": {
+    "track": "https://payoutfirst-staging.pages.dev/track?id=109",
+    "judge": "https://payoutfirst-staging.pages.dev/judge",
+    "receipt": "https://payoutfirst-staging.pages.dev/receipt (from the Track receipt link)"
+  },
+  "note": "This supersedes the earlier judge run recorded in evidence/judge-run.json, which walked payment 99. That file is kept as it was run; this one records the payment the page walks now."
+}
