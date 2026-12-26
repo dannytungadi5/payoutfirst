@@ -1,60 +1,82 @@
 {
-  "what": "The judge path, run end to end from a cold browser pair on the deployed build.",
-  "commit": "33785a4cb9c3b693b680762eda3060aa8cf2c2e8",
-  "commit_note": "This is the tip of origin/main that the deployed build served during the run. The file itself is committed one commit later, so the tip after that commit differs from this field only by this file. Everything the run exercised lives in this commit.",
+  "what": "The judge path, run end to end on the deployed build, in two separate browser profiles with a wallet created in each during the run.",
+  "commit": "7c6ac4b",
+  "commit_note": "The tip of origin/main that the deployed build served during this run. This file is committed one commit later, so the tip after that commit differs from this field only by this file. Everything the run exercised lives in this commit.",
   "build": "https://main.payoutfirst-staging.pages.dev/",
   "network": "Stellar testnet",
-  "run_at_utc": "2026-12-25T15:54:25Z",
+  "run_at_utc": "2026-12-26T00:26:00Z",
   "parties": {
-    "sender": "GBIJPPZWBPVIHQZUXE2KL6KLRJZMJWXS6NR5V6IJ7KMDFR52TOKAE6NE",
-    "recipient": "GAWA62TVAXWF7ZJHHRBEM2U6DEFXCL3P3DHJZRPIBLR4TFUDDVGB7WEN",
-    "note": "Two separate browser profiles, each with its own wallet created in that browser. The wallets existed before the run; no wallet was created during it."
+    "sender": "GA6GDXQFUJ4YUFVC7JMOZO6RJUR2OK3ES5KCPFDGLER42ETP33XA7BIC",
+    "recipient": "GCZ2G6RLYCM7T4WLU3BTDRGG67UI4M342JW3OMGOR6LQRDAECTIPAF3U",
+    "note": "Two separate browser profiles (two configurations, not two tabs), storage cleared in both before the run. Each wallet was created during the run and funded from the testnet friendbot, which answered 200 in both cases."
   },
-  "payment_id": 61,
+  "payment_id": 99,
+  "amount": {
+    "net": "500000",
+    "fee": "4500",
+    "channel": "ewallet",
+    "quote_hash": "c575d08f951f5c54a4141e6e39b99df4bd6c88c5f304d73cabaabb29ef95d4f2"
+  },
   "steps": [
     {
       "n": 1,
-      "at_utc": "2026-12-25T15:54:40Z",
+      "at_utc": "2026-12-26T00:27:10Z",
       "url": "https://main.payoutfirst-staging.pages.dev/send",
-      "did": "Set the amount to 0.05 PFT, the claim window to 30 minutes, and pressed Create the request.",
-      "saw": "request for 0.05 PFT open until Dec 26, 12:24 AM; a link ending in #req="
+      "did": "Opened /send in a cleared profile and pressed Create my wallet.",
+      "saw": "Address GA6GDXQF...7BIC, XLM 10000.00, PFT 5, TRUSTLINE yes, and the page's own line 'ready: 5 PFT to lock with'. The friendbot answered 200."
     },
     {
       "n": 2,
-      "at_utc": "2026-12-25T15:55:04Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/receive#req=...",
-      "did": "Opened the request link in the second browser, kept Bank transfer, pressed Sign this lock.",
-      "saw": "signed. You agreed to 0.05 PFT to you, a 0.000625 PFT channel fee, and 0.050625 PFT paid by the sender."
+      "at_utc": "2026-12-26T00:28:00Z",
+      "url": "https://main.payoutfirst-staging.pages.dev/send",
+      "did": "Set the amount to 0.05 PFT, left the claim window at 30 minutes, and pressed Create the request.",
+      "saw": "'request for 0.05 PFT open until Dec 26, 08:57 AM (in 29m 54s)', and a link ending in #req= in the page's own link field (518 characters)."
     },
     {
       "n": 3,
-      "at_utc": "2026-12-25T15:56:10Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/send",
-      "did": "Pasted the answer link into Their answer, pressed Read the answer, then Lock and pay.",
-      "saw": "the answer matches the request you made: same sender, amount, quote hash, deadline and channel fee. Payment #61, status LOCKED.",
-      "tx": "d83502229d074ef1aa61bbef4f496554be65189c37dd2f6a00ca98b205b17a15",
-      "ledger": 6438100
+      "at_utc": "2026-12-26T00:29:20Z",
+      "url": "https://main.payoutfirst-staging.pages.dev/receive#req=...",
+      "did": "Opened that link in a second browser profile and pressed Create my wallet there.",
+      "saw": "A different wallet, GCZ2G6RL...AF3U, and the request it was sent: 0.05 PFT from GA6GD...7BIC, with the quote hash and the deadline."
     },
     {
       "n": 4,
-      "at_utc": "2026-12-25T15:58:38Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/receive",
-      "did": "Entered payment id 61 in the claim card (Read a payment) and pressed Claim to my wallet.",
-      "saw": "payment #61 is CLAIMED: the net was paid to your wallet on chain",
-      "tx": "3b2497f409c1c5afec3a281777fc7bae981475be43107b2d7d623652e90c3d52",
-      "ledger": 6438130
+      "at_utc": "2026-12-26T00:29:50Z",
+      "url": "https://main.payoutfirst-staging.pages.dev/receive#req=...",
+      "did": "Chose E-wallet and the One leg split, read the three numbers, and pressed Sign this lock.",
+      "saw": "YOU RECEIVE 0.05 PFT, CHANNEL FEE 0.00045 PFT on E-wallet (90 bps, 0.90%), THE SENDER PAYS 0.05045 PFT, PAYS TO 100% to GCZ2G...AF3U. Signing produced an answer link (#choice=..., 2201 characters)."
     },
     {
       "n": 5,
-      "at_utc": "2026-12-25T15:59:39Z",
+      "at_utc": "2026-12-26T00:30:30Z",
+      "url": "https://main.payoutfirst-staging.pages.dev/send",
+      "did": "Pasted the answer into the sender page, pressed Read the answer, checked the fee, then pressed Lock and pay.",
+      "saw": "'the answer matches the request you made: same sender, amount, quote hash, deadline and channel fee'. CHANNEL FEE AS SIGNED 0.00045 PFT, CONTRACT FEE NOW 0.00045 PFT. Payment #99, status LOCKED, lock transaction 35f6e1331be735a52bae8b502fb5a896c831a7aa3adde8a86d9143bf65952770.",
+      "tx": "35f6e1331be735a52bae8b502fb5a896c831a7aa3adde8a86d9143bf65952770",
+      "ledger": 6444280
+    },
+    {
+      "n": 6,
+      "at_utc": "2026-12-26T00:31:15Z",
+      "url": "https://main.payoutfirst-staging.pages.dev/receive#claim=99",
+      "did": "Opened the claim link in the recipient profile and pressed Claim to my wallet.",
+      "saw": "STATUS CLAIMED, the claim card read from the contract with the fee, the legs and the destination recorded at lock time, and claim transaction 4f1376298236fe59b06b473963cb832212702c09bd2cb6d3f9f1b0d6de170e31.",
+      "tx": "4f1376298236fe59b06b473963cb832212702c09bd2cb6d3f9f1b0d6de170e31",
+      "ledger": 6444287
+    },
+    {
+      "n": 7,
+      "at_utc": "2026-12-26T00:32:00Z",
       "url": "https://main.payoutfirst-staging.pages.dev/receipt#r=...",
-      "did": "Pressed Make the receipt on the sender page, opened the link it produced, let the page check it.",
-      "saw": "CHAIN-VERIFIED, 16 PASS lines, 0 FAIL lines, including Lock arguments match the receipt and Settlement binds this payment."
+      "did": "Pressed Make the receipt in the sender page, opened the receipt link it produced, and pressed Verify.",
+      "saw": "CHAIN-VERIFIED: 'payment 99 on the escrow contract paid 0.05 to GCZ2G6RL..., the lock transaction 35f6e1331b... locked those terms in ledger 6444280, and the claim transaction 4f13762982... settled it in ledger 6444287'. The check list reads PASS for the escrow record, the lock transaction, the claim transaction, the legs and 'Lock arguments match the receipt', and the page states the receipt carries no attestor signature."
     }
   ],
+  "all_hashes_successful": true,
+  "verified_on_chain_at": "2026-12-26T00:33:00Z",
   "not_what_it_looks_like": [
-    "Step 4 did not use the claim link's own hash. In a browser that holds no stored payment, opening /receive#claim=61 shows the empty claim card instead of the payment, so the id was typed into the claim field. The link works in the recipient browser that signed the answer, which is the browser the judge path puts you in. This is a defect in the link path and it is open, not fixed.",
-    "The receipt in step 5 is checked by the page against the contract and both transactions in that browser; it is not signed by anyone, and the page says so."
-  ],
-  "all_hashes_successful": true
+    "The judge page's step 1 says a fresh wallet shows 'a PFT balance of 0'. It does not: the demo faucet sends 5 PFT once per address, and the page says so itself ('The demo faucet sends 5 PFT once per address'). The step was followed as written; the balance read 5. The judge page text is wrong and is being corrected.",
+    "The claim link was opened in the browser that had signed the answer, which is the browser the judge path puts you in. The earlier defect where a cold browser showed an empty claim card was fixed in 0585a47; this run did not re-test the cold-browser case, so this run log does not claim it.",
+    "The receipt in step 7 is a chain receipt: it is checked against the contract and both transactions and carries no signature. The page says so on its face."
+  ]
 }
