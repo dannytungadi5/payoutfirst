@@ -182,9 +182,26 @@ function restoreAnswer(sameRequest) {
   try {
     const link = localStorage.getItem(LS_ANSWER);
     if (!link || !state.request) return;
+    // the answer has to belong to the wallet on this page now, and its signature has to still
+    // verify: a wallet swapped in this browser, or a stored string that was edited, must not be
+    // put back as if this browser had just signed it.
+    const answer = PF.codeToAnswer(link);
+    if (!answer || answer.legacy || !answer.terms || !answer.sig) {
+      say($("answer-log"), "an answer this browser saved earlier is not in the current format, so it was not put back. Sign the request again to get a fresh answer.", "bad");
+      return;
+    }
+    const signer = String((answer.terms && answer.terms.signer) || "");
+    if (!state.wallet || !state.wallet.publicKey || signer !== state.wallet.publicKey) {
+      say($("answer-log"), "an answer this browser saved earlier was signed by a different wallet (" + PF.short(signer || "unknown") + ") than the one on this page (" + PF.short((state.wallet && state.wallet.publicKey) || "none") + "), so it was not put back. Sign the request again with this wallet.", "bad");
+      return;
+    }
+    if (!PF.verifyTerms({ terms: answer.terms, sigHex: answer.sig, publicKey: state.wallet.publicKey })) {
+      say($("answer-log"), "an answer this browser saved earlier does not carry a valid signature from this wallet, so it was not put back. Sign the request again.", "bad");
+      return;
+    }
     $("answer-link-wrap").hidden = false;
     $("answer-link").value = link;
-    say($("answer-log"), "this browser signed an answer to this request earlier and the link is below. Sign again if the request has changed.", "good");
+    say($("answer-log"), "this browser signed an answer to this request earlier, and its signature checks out against this wallet. The link is below; sign again if the request has changed.", "good");
   } catch (e) { /* a broken entry must not break the page */ }
 }
 
