@@ -387,6 +387,7 @@ async function fundOne(role, say) {
     }
   }
 
+  let faucet = null;
   const line = acct.balances.find((b) => b.asset_code === cfg.tokenCode);
   if (!line || Number(line.balance) <= 0) {
     say(label + ": asking the demo faucet for " + cfg.tokenCode + "...");
@@ -396,6 +397,7 @@ async function fundOne(role, say) {
       body: JSON.stringify({ address: w.publicKey }),
     });
     const body = await r.json().catch(() => ({}));
+    faucet = { ok: r.ok, status: r.status, error: body.error || null, sent: body.sent || null };
     if (!r.ok) {
       say(label + ": faucet " + r.status + " " + (body.error || "failed") + (body.detail ? " (" + body.detail + ")" : ""));
     } else {
@@ -600,7 +602,7 @@ async function start() {
       }
     }
     paint();
-    await fundOne("sender", say);
+    const senderFunding = await fundOne("sender", say);
     await fundOne("recipient", say);
     const senderPft = state.wallet.sender && typeof state.wallet.sender.pft === "number" ? state.wallet.sender.pft : null;
     if (senderPft === null) {
@@ -630,15 +632,24 @@ async function retryFunding() {
     await fundOne("sender", say);
     await fundOne("recipient", say);
     await refreshBalances();
+    // the sentence has to describe what the faucet did, not what the wallet happens to hold: a
+    // wallet that was funded earlier still shows a balance when the faucet refuses this ask.
     const pft = typeof state.wallet.sender.pft === "number" ? state.wallet.sender.pft : null;
-    state.log = pft !== null && pft > 0
-      ? "the faucet answered: the sender wallet holds " + units(Math.round(pft * 1e7)) + " " + cfg.tokenCode
-      : "the faucet still has not sent " + cfg.tokenCode + " to the sender wallet; try again in a minute";
+    const held = pft !== null ? units(Math.round(pft * 1e7)) + " " + cfg.tokenCode : "an unknown amount";
+    const f = senderFunding && senderFunding.faucet;
+    if (!f) {
+      state.log = "the sender wallet already held " + held + ", so the faucet was not asked again.";
+    } else if (f.ok) {
+      state.log = "the faucet sent " + (f.sent || "the drip") + " " + cfg.tokenCode + " to the sender wallet; it now holds " + held + ".";
+    } else {
+      state.log = "the faucet refused with " + f.status + (f.error ? " " + f.error : "") + ", so nothing new was sent. The sender wallet still holds " + held + ".";
+    }
   } catch (e) {
     state.log = "funding failed: " + readableError(e);
   }
   state.busy = null;
   paint();
+  return { role, faucet };
 }
 
 async function quoteSoon() {
