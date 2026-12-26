@@ -99,6 +99,10 @@ async function showWallet() {
     $("w-xlm").textContent = b.missing ? "not on chain yet" : b.xlm.toFixed(2);
     $("w-pft").textContent = b.missing ? "—" : b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
     $("w-line").textContent = b.trustline ? "yes" : "no";
+    // A wallet that holds no PFT cannot lock anything, and the retry that fixes it was only offered
+    // in the session that made the wallet: a reload left a wallet with nothing to lock and no
+    // button to ask for more. The retry stays while the balance is zero.
+    if (!b.missing && b.trustline) $("fund").hidden = Number(b.pft) > 0;
   } catch (e) {
     $("w-xlm").textContent = "could not be read";
     $("w-pft").textContent = "could not be read";
@@ -124,8 +128,12 @@ async function createWallet() {
     await showWallet();
     if (b.pft > 0) {
       say($("wallet-log"), "ready: " + b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "") + " PFT to lock with", "good");
+    } else if (b.faucet && !b.faucet.ok) {
+      // the faucet said why, so the page repeats it rather than guessing: a reader who is told the
+      // faucet is empty knows the wallet is fine and there is nothing to fix here
+      say($("wallet-log"), "the faucet could not send PFT: it answered " + b.faucet.status + (b.faucet.error ? " " + b.faucet.error : "") + (b.faucet.detail ? " - " + b.faucet.detail : "") + " Nothing is wrong with this wallet; press Retry funding later.", "bad");
     } else {
-      say($("wallet-log"), "the wallet exists but the faucet has not sent PFT yet. It sends 5 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
+      say($("wallet-log"), "the wallet exists but the faucet has not sent PFT yet. It sends 0.15 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
     }
     card("c-wallet", "done");
     // the wallet exists now, so the button that makes one has done its job: leaving it on screen
@@ -621,7 +629,7 @@ function startNewRound() {
   // back to the start of the flow, with the wallet untouched
   $("req-out-wrap").hidden = true;
   $("req-out").value = "";
-  $("amount").value = "1";
+  $("amount").value = "0.1";
   $("window").value = "1800";
   $("ans-paste").value = "";
   $("ans-kv").hidden = true;

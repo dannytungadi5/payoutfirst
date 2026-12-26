@@ -234,7 +234,7 @@ export async function balanceOf(publicKey) {
 }
 
 /* Friendbot for the account, a trustline so it can hold PFT, and - only when asked - the demo
- * faucet for a starting balance. The faucet sends 5 PFT once per address and rate-limits by IP, so
+ * faucet for a starting balance. The faucet sends 0.15 PFT once per address and rate-limits by IP, so
  * a refusal is reported as a refusal and never retried in a loop. */
 export async function ensureFunded(keypair, { withPft = false, say = () => {} } = {}) {
   const S = sdkSync();
@@ -269,6 +269,9 @@ export async function ensureFunded(keypair, { withPft = false, say = () => {} } 
   }
 
   const line = acct.balances.find((b) => b.asset_code === CFG.tokenCode);
+  // what the faucet said, so the page can repeat it instead of guessing: "the faucet has not sent
+  // PFT yet" reads like the wallet's fault when the faucet is the one that is out
+  let faucet = null;
   if (withPft && (!line || Number(line.balance) <= 0)) {
     say("asking the demo faucet for " + CFG.tokenCode + "...");
     const r = await fetch("/api/faucet", {
@@ -278,13 +281,17 @@ export async function ensureFunded(keypair, { withPft = false, say = () => {} } 
     });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) {
+      faucet = { ok: false, status: r.status, error: String(body.error || ""), detail: String(body.detail || "") };
       say("the faucet refused with " + r.status + " " + (body.error || "") + (body.detail ? " (" + body.detail + ")" : ""));
     } else {
+      faucet = { ok: true, status: r.status, sent: body.sent, hash: String(body.hash || "") };
       say("faucet sent " + body.sent + " " + CFG.tokenCode + " - tx " + String(body.hash || "").slice(0, 10) + "...");
       await sleep(3000);
     }
   }
-  return balanceOf(publicKey);
+  const balance = await balanceOf(publicKey);
+  if (faucet) balance.faucet = faucet;
+  return balance;
 }
 
 /* ----------------------------------------------------------------- contract */
