@@ -1,7 +1,7 @@
 /* GET /api/pubkey - the Ed25519 public key this deployment signs quote responses with.
  *
- * The paid-quote endpoint is not part of this build: /api/quote answers 404, so no paid response
- * exists to verify and there is no snippet page for one. This endpoint is kept because the key is
+ * The paid-quote endpoint sells nothing in this build: /api/quote answers 404 to a GET and 405 to a
+ * POST, so no paid response exists to verify and there is no snippet page for one. This endpoint is kept because the key is
  * part of the deployment's configuration and a reader may want to see which key is configured; it
  * makes no claim about a service that is not running.
  *
@@ -43,6 +43,6 @@ export async function onRequestGet({ env }) {
     keyFormat: "raw 32-byte key, base64",
     source: publicKey ? (derived ? "derived from the signing key on this deployment" : "QUOTE_PUBLIC_KEY") : null,
     problem: why,
-    verifies: "nothing in this build: the paid-quote endpoint is not deployed",
+    verifies: "nothing in this build: /api/quote answers 404 to GET and 405 to POST, so no quote is issued",
   }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
