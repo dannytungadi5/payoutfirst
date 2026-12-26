@@ -175,7 +175,7 @@ cargo test --manifest-path contracts/escrow/Cargo.toml
 cargo test --manifest-path contracts/account/Cargo.toml
 ```
 
-Expected: `test result: ok. 16 passed; 0 failed` for the escrow and `test result: ok. 13 passed; 0 failed` for the account. The first run spends about a minute and a half compiling soroban-sdk; the tests themselves run in well under a second. No network is used.
+Expected: `test result: ok. 18 passed; 0 failed` for the escrow (18 declared tests in `contracts/escrow/src/test.rs`) and `test result: ok. 20 passed; 0 failed` for the account (20 declared tests in `contracts/account/src/test.rs`, the number CI reported green on v1.0.16). The first run spends about a minute and a half compiling soroban-sdk; the tests themselves run in well under a second. No network is used.
 
 Check the receipts, including the forged one:
 
