@@ -305,6 +305,10 @@ async function readAnswer() {
   }
   const raw = PF.codeFromPasted(box, "choice");
   if (!raw) { say($("ans-log"), "paste the answer you were sent first", "bad"); return; }
+  // reading the answer means a simulation against the chain, which takes seconds: say so instead
+  // of leaving "no answer open" on screen while it runs
+  say($("ans-log"), "reading the answer against the chain…");
+  $("pay-kv").hidden = true;
   try {
     let answer;
     try {
@@ -518,6 +522,12 @@ async function refreshPayment() {
     $("p-claim").textContent = location.origin + "/receive.html#claim=" + p.id;
     $("pay-links").hidden = false;
     $("l-track").href = "./track.html?id=" + p.id;
+    // the receipt CTA must never open the empty checker: until a receipt is built for this
+    // payment, it points at this payment on Track, where the receipt link is built from the chain
+    if ($("l-receipt") && !String($("l-receipt").getAttribute("href") || "").includes("#r=")) {
+      $("l-receipt").href = "./track.html?id=" + p.id;
+      $("l-receipt").textContent = "Open payment " + p.id + " on Track";
+    }
     showStoredTx(p.id);
 
     // Two things decide whether this page may offer a reclaim: whether the wallet in this session
