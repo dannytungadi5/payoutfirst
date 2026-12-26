@@ -571,7 +571,18 @@ async function quoteSoon() {
   if (timers.quote) clearTimeout(timers.quote);
   timers.quote = setTimeout(async () => {
     if (!walletsReady()) { state.quote = null; state.fees = {}; paint(); return; }
-    try { await readFees(); } catch (e) { state.log = "the contract did not answer the fee: " + readableError(e); paint(); }
+    try {
+      await readFees();
+      // a read that answered for no route at all is a failure the page has to say out loud: the
+      // route chips show "could not be read" and the log says what to do about it
+      if (state.fees && Object.values(state.fees).every((x) => !x)) {
+        state.log = "the contract did not answer the fee for any route just now. Nothing was signed and nothing was sent: this is a read failure, not a refusal. Pick a route or change the amount to try again.";
+        paint();
+      }
+    } catch (e) {
+      state.log = "the contract did not answer the fee: " + readableError(e) + ". Nothing was signed and nothing was sent. Pick a route or change the amount to try again.";
+      paint();
+    }
   }, 260);
 }
 
