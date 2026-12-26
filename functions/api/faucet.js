@@ -188,16 +188,50 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "bad address", detail: "that is not a valid Stellar public key (G..., 56 characters)" }, 400);
   }
 
-  const addrKey = `faucet:addr:${address}`;
-  if (await env.USED.get(addrKey)) {
-    return json({ error: "already sent", detail: "this address already received its test tokens" }, 429);
-  }
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const hour = Math.floor(Date.now() / 3600000);
-  const ipKey = `faucet:ip:${ip}:${hour}`;
-  const used = Number((await env.USED.get(ipKey)) || "0");
-  if (used >= PER_IP_PER_HOUR) {
-    return json({ error: "rate limited", detail: `at most ${PER_IP_PER_HOUR} requests per IP per hour` }, 429);
+
+  /* Two limits stand between a caller and a payment: one address may be paid once, and one IP may
+   * ask PER_IP_PER_HOUR times an hour. KV can only read and then write, so under simultaneous
+   * requests both of those are advice rather than limits. When the D1 binding is present the slot
+   * is claimed with a conditional insert, which is atomic: exactly one caller can win it. Without
+   * the binding the KV path is kept, and the response says which path answered so the difference is
+   * visible instead of implied. */
+  let atomic = false;
+  if (env.DB) {
+    try {
+      const now = new Date().toISOString();
+      const claim = await env.DB.prepare(
+        "INSERT INTO faucet_address(address, at) VALUES(?, ?) ON CONFLICT(address) DO NOTHING"
+      ).bind(address, now).run();
+      if (!claim || !claim.meta || claim.meta.changes !== 1) {
+        return json({ error: "already sent", detail: "this address already received its test tokens" }, 429);
+      }
+      const ipRow = await env.DB.prepare(
+        `INSERT INTO faucet_ip(ip_hour, n) VALUES(?, 1)
+         ON CONFLICT(ip_hour) DO UPDATE SET n = n + 1 WHERE n < ?`
+      ).bind(`${ip}:${hour}`, PER_IP_PER_HOUR).run();
+      if (!ipRow || !ipRow.meta || ipRow.meta.changes !== 1) {
+        // the address slot was claimed but this request is over the IP limit: give the slot back, so
+        // a caller who is rate limited does not burn the address for everyone behind it
+        await env.DB.prepare("DELETE FROM faucet_address WHERE address = ? AND at = ?").bind(address, now).run();
+        return json({ error: "rate limited", detail: `at most ${PER_IP_PER_HOUR} requests per IP per hour` }, 429);
+      }
+      atomic = true;
+    } catch (e) {
+      return json({ error: "faucet limits unavailable",
+        detail: "the D1 limits table could not be read; nothing was sent. The binding is present but its schema is not: apply migrations/0001_faucet_limits.sql." }, 503);
+    }
+  } else {
+    const addrKey = `faucet:addr:${address}`;
+    if (await env.USED.get(addrKey)) {
+      return json({ error: "already sent", detail: "this address already received its test tokens" }, 429);
+    }
+    const ipKey = `faucet:ip:${ip}:${hour}`;
+    const used = Number((await env.USED.get(ipKey)) || "0");
+    if (used >= PER_IP_PER_HOUR) {
+      return json({ error: "rate limited", detail: `at most ${PER_IP_PER_HOUR} requests per IP per hour` }, 429);
+    }
   }
 
   const dest = await fetch(`${HORIZON}/accounts/${address}`).then((r) => (r.ok ? r.json() : null));
@@ -210,12 +244,15 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "no trustline", detail: `add the trustline for ${configured} from the wallet first, then ask again` }, 409);
   }
 
-  await env.USED.put(addrKey, new Date().toISOString(), { expirationTtl: ADDRESS_TTL });
-  await env.USED.put(ipKey, String(used + 1), { expirationTtl: IP_TTL });
+  if (!atomic) {
+    await env.USED.put(`faucet:addr:${address}`, new Date().toISOString(), { expirationTtl: ADDRESS_TTL });
+    await env.USED.put(`faucet:ip:${ip}:${hour}`, String(Number((await env.USED.get(`faucet:ip:${ip}:${hour}`)) || "0") + 1), { expirationTtl: IP_TTL });
+  }
 
   try {
     const sent = await sendPayment({ secret: env.PFT_FAUCET_SECRET, publicKey: FAUCET_PUBLIC, destination: address, code, issuer, amount: AMOUNT });
     return json({ sent: AMOUNT, asset: configured, to: address, hash: sent.hash, ledger: sent.ledger,
+      limits: atomic ? "claimed atomically in D1" : "claimed in KV, which cannot enforce these limits under simultaneous requests",
       explorer: `https://stellar.expert/explorer/testnet/tx/${sent.hash}` }, 200);
   } catch (e) {
     await env.USED.delete(addrKey);
