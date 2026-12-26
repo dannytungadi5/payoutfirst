@@ -477,6 +477,9 @@ async function claim() {
     // this click produced a transaction, so this click is the claim that settled the payment
     state.claim = { mine: true, hash: res.hash };
     say($("claim-log"), "claimed by this browser: tx " + res.hash, "good");
+    // the read that follows can take a second or two: the card says what just happened now, and the
+    // chain's own value replaces it as soon as it arrives
+    if ($("cl-status")) $("cl-status").textContent = "CLAIMED (this click)";
     $("claim-links").hidden = false;
     const a = document.createElement("a");
     a.href = PF.txLink(res.hash);
@@ -639,7 +642,13 @@ async function boot() {
           // so a returning reader knows they are looking at an older payment and not a new one. It
           // goes after the read, because the read writes its own line into the same log.
           readClaimById(stored.id).then(function () {
-            say($("claim-log"), "showing payment " + stored.id + ", which this browser looked at earlier. It is an older payment, not a new one: paste a request above, or open a claim link, to work on a different payment.");
+            // The label must not replace the status the read just wrote: both are true and the reader
+            // needs both. The label goes first, the status it landed on follows, and the tone of the
+            // status is kept so a bad status does not read as a neutral one.
+            const el = $("claim-log");
+            const status = el.textContent || "";
+            const tone = el.getAttribute("data-tone");
+            say(el, "showing payment " + stored.id + ", which this browser looked at earlier. It is an older payment, not a new one: paste a request above, or open a claim link, to work on a different payment. " + status, tone);
           });
         }
       } catch (e) { /* a broken entry must not break the page */ }
