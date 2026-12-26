@@ -491,6 +491,10 @@ a.track { color: var(--ink); text-decoration: underline; text-underline-offset: 
 /* An escrow address in a sentence is longer than a 390px column. Wrapping it keeps the page at
    the viewport width instead of pushing a horizontal scrollbar onto every section. */
 p code, li code, dd code, td code, h3 code { overflow-wrap: anywhere; word-break: break-word; }
+
+/* The footer's source notes name the escrow address as plain text, which is the one token on the
+   page with no space in it: it has to wrap too, or it widens the document at 390px. */
+.msrc, .msrc a, .tape dd, .kv dd { overflow-wrap: anywhere; }
 .tape-txs { display: flex; flex-direction: column; gap: 2px; }
 
 /* ---------------------------------------------------------------- colophon */
