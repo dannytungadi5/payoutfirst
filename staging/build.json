@@ -1,5 +1,6 @@
 {
   "tag": "v1.0.9",
   "release_url": "https://github.com/dannytungadi5/payoutfirst/releases/tag/v1.0.9",
-  "note": "The commit and the CI run for this build are the ones the release page for this tag names, so the stamp cannot drift from the build it describes. scripts/check_deployment.py compares two things: the build stamp the live site serves against this tree's staging/build.json, and the bytes of the judge page the live site serves against this tree's staging/judge.html. It does not compare every deployed file, and it does not check the wasm; the wasm hashes are checked separately against the network."
+  "note": "The commit and the CI run for this build are the ones the release page for this tag names, so the stamp cannot drift from the build it describes. scripts/check_deployment.py compares two things: the build stamp the live site serves against this tree's staging/build.json, and the bytes of the judge page the live site serves against this tree's staging/judge.html. It does not compare every deployed file, and it does not check the wasm; the wasm hashes are checked separately against the network.",
+  "commit": "f26bccf"
 }
