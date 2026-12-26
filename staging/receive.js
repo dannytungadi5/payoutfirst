@@ -185,7 +185,11 @@ function restoreAnswer(sameRequest) {
     // the answer has to belong to the wallet on this page now, and its signature has to still
     // verify: a wallet swapped in this browser, or a stored string that was edited, must not be
     // put back as if this browser had just signed it.
-    const answer = PF.codeToAnswer(link);
+    // the stored value is the whole link the recipient sends back, so the code inside it is what
+    // gets decoded: decoding the link itself fails, and that failure used to look like "nothing
+    // was restored" instead of "the stored answer could not be read".
+    const code = PF.codeFromPasted(link, "choice") || link;
+    const answer = PF.codeToAnswer(code);
     if (!answer || answer.legacy || !answer.terms || !answer.sig) {
       say($("answer-log"), "an answer this browser saved earlier is not in the current format, so it was not put back. Sign the request again to get a fresh answer.", "bad");
       return;
