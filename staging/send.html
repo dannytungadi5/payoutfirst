@@ -738,6 +738,18 @@ async function boot() {
         const now = contractClock === null ? Math.floor(Date.now() / 1000) : contractClock;
         if (req.deadline - now > 0) {
           say($("req-log"), "an earlier request is still open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " until " + fmtTime(req.deadline) + " (" + countdown(req.deadline) + "). Create a new one to replace it.");
+          // The sentence carries a countdown, so it has to keep counting: a line that says "in 21m"
+          // ten minutes later is stale, and this one stays on screen until something replaces it.
+          // Only the parenthetical is rewritten, and only while this sentence is the one showing.
+          if (!state.countdown) {
+            state.countdown = setInterval(function () {
+              const log = $("req-log");
+              if (!log || !state.request) return;
+              const text = log.textContent || "";
+              if (text.indexOf("an earlier request is still open") !== 0) return;
+              log.textContent = text.replace(/\(in [^)]*\)/, "(" + countdown(state.request.deadline) + ")");
+            }, 1000);
+          }
         } else {
           say($("req-log"), "the request you made expired at " + fmtTime(req.deadline) + ": the contract refuses a lock whose deadline has passed, so this link can no longer be paid. Create a new request.", "bad");
         }
