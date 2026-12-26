@@ -191,6 +191,19 @@ export async function onRequestPost({ request, env }) {
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const hour = Math.floor(Date.now() / 3600000);
 
+  /* The wallet and its trustline are checked before any slot is claimed. A caller told "wallet not
+   * found" is being asked to come back with a funded account, and that second request must not find
+   * the address's one drip already spent by the first. */
+  const dest = await fetch(`${HORIZON}/accounts/${address}`).then((r) => (r.ok ? r.json() : null));
+  if (!dest) {
+    return json({ error: "wallet not found", detail: "that account is not on testnet yet; the page funds it with friendbot first" }, 409);
+  }
+  const [code, issuer] = configured.split(":");
+  const line = (dest.balances || []).find((b) => b.asset_code === code && b.asset_issuer === issuer);
+  if (!line) {
+    return json({ error: "no trustline", detail: `add the trustline for ${configured} from the wallet first, then ask again` }, 409);
+  }
+
   /* Two limits stand between a caller and a payment: one address may be paid once, and one IP may
    * ask PER_IP_PER_HOUR times an hour. KV can only read and then write, so under simultaneous
    * requests both of those are advice rather than limits. When the D1 binding is present the slot
@@ -198,6 +211,9 @@ export async function onRequestPost({ request, env }) {
    * the binding the KV path is kept, and the response says which path answered so the difference is
    * visible instead of implied. */
   let atomic = false;
+  const addrKey = `faucet:addr:${address}`;
+  const ipKey = `faucet:ip:${ip}:${hour}`;
+  let used = 0;
   if (env.DB) {
     try {
       const now = new Date().toISOString();
@@ -223,30 +239,15 @@ export async function onRequestPost({ request, env }) {
         detail: "the D1 limits table could not be read; nothing was sent. The binding is present but its schema is not: apply migrations/0001_faucet_limits.sql." }, 503);
     }
   } else {
-    const addrKey = `faucet:addr:${address}`;
     if (await env.USED.get(addrKey)) {
       return json({ error: "already sent", detail: "this address already received its test tokens" }, 429);
     }
-    const ipKey = `faucet:ip:${ip}:${hour}`;
-    const used = Number((await env.USED.get(ipKey)) || "0");
+    used = Number((await env.USED.get(ipKey)) || "0");
     if (used >= PER_IP_PER_HOUR) {
       return json({ error: "rate limited", detail: `at most ${PER_IP_PER_HOUR} requests per IP per hour` }, 429);
     }
-  }
-
-  const dest = await fetch(`${HORIZON}/accounts/${address}`).then((r) => (r.ok ? r.json() : null));
-  if (!dest) {
-    return json({ error: "wallet not found", detail: "that account is not on testnet yet; the page funds it with friendbot first" }, 409);
-  }
-  const [code, issuer] = configured.split(":");
-  const line = (dest.balances || []).find((b) => b.asset_code === code && b.asset_issuer === issuer);
-  if (!line) {
-    return json({ error: "no trustline", detail: `add the trustline for ${configured} from the wallet first, then ask again` }, 409);
-  }
-
-  if (!atomic) {
-    await env.USED.put(`faucet:addr:${address}`, new Date().toISOString(), { expirationTtl: ADDRESS_TTL });
-    await env.USED.put(`faucet:ip:${ip}:${hour}`, String(Number((await env.USED.get(`faucet:ip:${ip}:${hour}`)) || "0") + 1), { expirationTtl: IP_TTL });
+    await env.USED.put(addrKey, new Date().toISOString(), { expirationTtl: ADDRESS_TTL });
+    await env.USED.put(ipKey, String(used + 1), { expirationTtl: IP_TTL });
   }
 
   try {
@@ -255,8 +256,17 @@ export async function onRequestPost({ request, env }) {
       limits: atomic ? "claimed atomically in D1" : "claimed in KV, which cannot enforce these limits under simultaneous requests",
       explorer: `https://stellar.expert/explorer/testnet/tx/${sent.hash}` }, 200);
   } catch (e) {
-    await env.USED.delete(addrKey);
-    await env.USED.put(ipKey, String(used), { expirationTtl: IP_TTL });
+    // a send that failed must not cost the caller the drip: give the slot back in whichever store
+    // took it, so the retry the message asks for can actually succeed
+    if (atomic) {
+      try {
+        await env.DB.prepare("DELETE FROM faucet_address WHERE address = ?").bind(address).run();
+        await env.DB.prepare("UPDATE faucet_ip SET n = n - 1 WHERE ip_hour = ? AND n > 0").bind(`${ip}:${hour}`).run();
+      } catch (e2) { /* the next request will say "already sent"; the message below still says what happened */ }
+    } else {
+      await env.USED.delete(addrKey);
+      await env.USED.put(ipKey, String(used), { expirationTtl: IP_TTL });
+    }
     return json({ error: "send failed", detail: String((e && e.message) || e).slice(0, 400) }, 502);
   }
 }
