@@ -280,6 +280,11 @@ async function makeRequest() {
     $("lock").disabled = true;
     $("ans-kv").hidden = true;
     $("ans-paste").value = "";
+    // and give the sender the field back: readAnswer() hides the paste box and the read button once
+    // an answer has been read, so a new request has to bring them back or there is nowhere to put
+    // the answer it asks for
+    $("ans-paste-wrap").hidden = false;
+    $("ans-read").hidden = false;
     if (hadAnswer) say($("ans-log"), "this request replaces the last one, so the answer you read is no longer valid: ask the recipient for an answer to this request and paste it here", "bad");
     try { localStorage.setItem(LS_REQUEST, JSON.stringify(req)); } catch (e) { /* the page still works */ }
     const code = PF.encodeRequest(req);
