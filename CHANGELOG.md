@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.0.17 — 2026-12-26
+
+- Every countdown on a page keeps counting while it is on screen: the request line and the restored-request line on `/send`, and the request and claim deadlines on `/receive`.
+- A refused claim says whose claim it was. The page records whether its own click produced the settlement, and when a claim was recorded before it, it says so, names the address the payment pays to, and re-renders the card instead of leaving the status row on LOCKED.
+- A receipt that arrives in the link is the one checked, so the verdict belongs to the JSON on screen; a link that cannot be read is refused instead of falling through to the sample receipt, and a run overtaken by a newer click no longer lands its verdict on top of it.
+- The receipt verdict says what time it was read from the chain, and names every value that disagrees rather than implying there is only one.
+- Track reads the escrow again when a locked payment's deadline passes while the page is open.
+- The judge page says, step by step, which value is a chain fact and which is this site's own rendering.
+- `check_deployment.py` hashes every file the deployment serves, and says plainly when the wasm cannot be re-derived here.
+- Security headers: HSTS on every path, and a Content-Security-Policy on `/send`, `/receive`, `/receipt` and `/reconcile`.
+- The dead widget in `embed/` is removed; `/api/pubkey` no longer advertises a paid quote, and the README says what `/api/quote` actually answers.
+
 ## v1.0.16 — 2026-12-26
 
 - A new request gives the paste box and the Read button back, so the answer it asks for can be pasted without reloading the page.
