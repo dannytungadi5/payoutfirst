@@ -374,6 +374,17 @@ async function lock() {
     if (Number(feeNow) !== Number(state.answer.signed.fee) || Number(totalNow) !== Number(state.answer.signed.total)) {
       throw new Error("the channel fee changed after the recipient signed: " + PF.pft(state.answer.signed.fee) + " " + PF.CFG.tokenCode + " then, " + PF.pft(feeNow) + " " + PF.CFG.tokenCode + " now. The lock was not sent and nothing was spent. Ask them to sign again with the fee as it is now.");
     }
+    // A lock this wallet cannot pay for is refused by the token contract, and that refusal names
+    // nothing a reader can act on. Compare the balance with the total here, before a transaction is
+    // built, so the page can say both numbers and send nothing that is certain to fail.
+    let heldPft = null;
+    try {
+      const held = await PF.balanceOf(state.wallet.publicKey);
+      if (held && !held.missing) heldPft = Number(held.pft);
+    } catch (e) { /* a balance that cannot be read is not a refusal: the contract still decides */ }
+    if (heldPft !== null && heldPft < PF.units(totalNow)) {
+      throw new Error("this lock needs " + PF.pft(totalNow) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(heldPft * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing was sent and nothing was spent. The demo faucet sends 0.15 PFT once per address, so it will not top this wallet up again: make a request smaller than the balance you hold.");
+    }
     const res = await PF.submitLock({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
     const id = String(res.returned);
     state.payment = { id };
@@ -392,6 +403,9 @@ async function lock() {
     say($("ans-log"), "locked payment #" + id + " - tx " + res.hash, "good");
     card("c-pay", "waiting");
     await refreshPayment();
+    // the lock spent PFT, so the wallet card is re-read here: leaving the pre-lock figure on screen
+    // is a stale number a reader has no reason to doubt
+    await showWallet();
     watch();
   } catch (e) {
     say($("ans-log"), PF.readableError(e), "bad");
