@@ -630,7 +630,7 @@ async function retryFunding() {
   paint();
   const say = (line) => { state.log = line; paint(); };
   try {
-    await fundOne("sender", say);
+    const senderFunding = await fundOne("sender", say);
     await fundOne("recipient", say);
     await refreshBalances();
     // the sentence has to describe what the faucet did, not what the wallet happens to hold: a
