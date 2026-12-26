@@ -110,6 +110,9 @@ jobs:
       - name: The faucet's two limits
         run: node scripts/faucet_checks.mjs
 
+      - name: The contract-error wording and the balance guard
+        run: node scripts/error_checks.mjs
+
       - name: Byte-compile every Python file
         run: python -m compileall -q scripts functions
 
