@@ -33,3 +33,11 @@
 
 /reconcile
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
+# the two pages a reader uses to check a payment or a receipt: both read the chain from the browser
+# and load nothing but this origin's own files, so they get the same policy as /receipt
+/track
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
+/judge
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'

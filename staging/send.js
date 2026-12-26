@@ -128,6 +128,9 @@ async function createWallet() {
       say($("wallet-log"), "the wallet exists but the faucet has not sent PFT yet. It sends 5 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
     }
     card("c-wallet", "done");
+    // the wallet exists now, so the button that makes one has done its job: leaving it on screen
+    // offers a second wallet to someone who already has one
+    $("create").hidden = !!state.wallet;
     $("fund").hidden = false;
     $("make").disabled = !state.wallet;
   } catch (e) {
@@ -304,8 +307,12 @@ async function readAnswer() {
       feeStops = "the channel fee is not the one the recipient signed: they signed a " + PF.pft(signed.fee) + " " + PF.CFG.tokenCode + " fee and " + PF.pft(signed.total) + " " + PF.CFG.tokenCode + " in total, and the contract charges a " + PF.pft(feeNow) + " " + PF.CFG.tokenCode + " fee and " + PF.pft(totalNow) + " " + PF.CFG.tokenCode + " in total now. The lock is refused, because the recipient agreed to the earlier number. Ask them to sign again with the fee as it is now.";
     }
 
-    $("ans-paste-wrap").hidden = true;
-    $("ans-read").hidden = true;
+    // The box stays usable until the answer is one this page will lock. Hiding it before the
+    // checks meant a rejected answer left the reader with no way to paste a different one without
+    // reloading the page, which is exactly the moment they need it.
+    const lockable = !feeStops && problems.length === 0 && !!state.wallet;
+    $("ans-paste-wrap").hidden = lockable;
+    $("ans-read").hidden = lockable;
     $("lock").hidden = false;
     // a request that is open in this browser is the check that matters; without one the terms are
     // shown and the sender decides, because nothing here can prove what they asked for
