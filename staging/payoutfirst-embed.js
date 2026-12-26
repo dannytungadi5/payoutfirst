@@ -466,6 +466,59 @@ async function readPayment(id) {
   };
 }
 
+/* The receipt link under a settled payment has to open that payment's receipt, not the checker's
+ * sample. The receipt is built here exactly as the Track page builds it: the escrow's own view of
+ * the payment, plus the two transactions and the ledgers they closed in, read from Horizon. If any
+ * of that cannot be read, the link falls back to the Track page for this id, which is a lookup
+ * rather than a verdict and says so. */
+async function horizonTx(hash) {
+  const r = await fetch(cfg.horizon + "/transactions/" + encodeURIComponent(hash));
+  if (!r.ok) throw new Error("horizon answered " + r.status);
+  const j = await r.json();
+  return { ledger: Number(j.ledger), at: String(j.created_at || "") };
+}
+
+async function paintReceiptLink(p) {
+  const el = document.querySelector("[data-receipt-link]");
+  if (!el) return;
+  el.setAttribute("href", "./track.html?id=" + encodeURIComponent(p.id));
+  try {
+    const txs = state.txs || [];
+    const lockTx = (txs.filter((t) => t.label === "lock")[0] || {}).hash;
+    const kind = p.status === "RECLAIMED" ? "reclaim" : "claim";
+    const settleTx = (txs.filter((t) => t.label === kind)[0] || {}).hash;
+    if (!lockTx || !settleTx) throw new Error("this browser has no record of both transactions");
+    const both = await Promise.all([horizonTx(lockTx), horizonTx(settleTx)]);
+    const receipt = {
+      kind: "payoutfirst.receipt.chain.v1",
+      network: "testnet",
+      escrow: cfg.escrow,
+      payment_id: Number(p.id),
+      quote_hash: String(p.quoteHash || ""),
+      sender: String((state.wallet.sender || {}).publicKey || ""),
+      recipient: String((state.wallet.recipient || {}).publicKey || ""),
+      account: String((state.wallet.recipient || {}).publicKey || ""),
+      net: String(Number(p.net)),
+      fee: String(Number(p.fee)),
+      deadline: String(Number(p.expiry)),
+      payout_address: String(p.dest || ""),
+      legs: (p.legs || []).map((l) => ({ to: String(l.to), bps: Number(l.bps) })),
+      channel: String(p.route || ""),
+      asset: cfg.tokenCode + ":" + cfg.tokenIssuer,
+      token: cfg.token,
+      settlement_kind: kind,
+      settlement_tx: settleTx,
+      settlement_ledger: both[1].ledger,
+      claim_closed_at: both[1].at,
+      lock_tx: lockTx,
+      lock_ledger: both[0].ledger,
+    };
+    el.setAttribute("href", "./receipt.html#r=" + encodeURIComponent(JSON.stringify(receipt)));
+  } catch (e) {
+    /* the fallback is already set: a link to the lookup, not a verdict about a payment it is not */
+  }
+}
+
 async function refreshPayment() {
   if (!state.payment || !state.payment.id || !walletsReady()) return;
   const p = await readPayment(state.payment.id);
@@ -480,6 +533,7 @@ async function refreshPayment() {
     state.claimLog = "payment #" + p.id + " is " + p.status + " on the ledger";
     await refreshBalances();
   }
+  if (p.status === "CLAIMED" || p.status === "RECLAIMED") paintReceiptLink(p);
   tickClock();
 }
 
