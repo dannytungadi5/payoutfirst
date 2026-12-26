@@ -718,7 +718,8 @@ async function boot() {
   // has to be visible and it has to be undoable, so the page says what it found and offers one
   // control that starts from nothing.
   (function showInherited() {
-    const keys = ["pf.peer.wallet.recipient", "pf.peer.recipient.request", "pf.peer.recipient.answer", "pf.peer.payment"];
+    const keys = ["pf.peer.wallet.recipient", "pf.peer.recipient.request", "pf.peer.recipient.answer", "pf.peer.payment",
+      "pf.wallet.recipient", "pf.wallet.sender", "pf.peer.wallet.sender", "pf.peer.request"];
     const found = keys.filter((k) => { try { return !!localStorage.getItem(k); } catch (e) { return false; } });
     if (!found.length) return;
     const box = $("inherited");
@@ -728,9 +729,12 @@ async function boot() {
     if (found.includes("pf.peer.wallet.recipient")) what.push("a demo wallet");
     if (found.includes("pf.peer.recipient.request")) what.push("the request you last opened");
     if (found.includes("pf.peer.recipient.answer")) what.push("the answer you signed");
-    $("inherited-log").textContent = "this browser still holds " + what.join(", ") + " from an earlier visit, and this page used it. Start clean if you want to begin from nothing.";
+    $("inherited-log").textContent = "this browser still holds " + what.join(", ") + " from an earlier visit, and this page used it. Start clean clears the demo wallets and the request this browser kept, on this page and on the sender page, and leaves the chain untouched.";
     $("start-clean").addEventListener("click", () => {
       for (const k of keys) { try { localStorage.removeItem(k); } catch (e) { /* the page still works */ } }
+      try {
+        for (const k of Object.keys(localStorage)) { if (k.indexOf("pf.peer.dripped.") === 0) localStorage.removeItem(k); }
+      } catch (e) { /* the page still works */ }
       location.replace(location.pathname);
     });
   })();
