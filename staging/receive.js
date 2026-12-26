@@ -113,6 +113,7 @@ async function createWallet() {
     state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
     say($("wallet-log"), "wallet " + PF.short(state.wallet.publicKey) + " created in this browser");
     await showWallet();
+    renderChoice();
     say($("wallet-log"), "asking the friendbot for testnet XLM and opening a PFT trustline...");
     const b = await PF.ensureFunded(state.keypair, {
       withPft: false,
@@ -194,13 +195,20 @@ function restoreAnswer(sameRequest) {
       say($("answer-log"), "an answer this browser saved earlier is not in the current format, so it was not put back. Sign the request again to get a fresh answer.", "bad");
       return;
     }
-    const signer = String((answer.terms && answer.terms.signer) || "");
-    if (!state.wallet || !state.wallet.publicKey || signer !== state.wallet.publicKey) {
-      const who = signer ? " (" + PF.short(signer) + ")" : "";
-      say($("answer-log"), "an answer this browser saved earlier was signed by a different wallet" + who + " than the one on this page (" + PF.short((state.wallet && state.wallet.publicKey) || "none") + "), so it was not put back. Sign the request again with this wallet.", "bad");
+    // the signer is the address in the entry's credentials, not a field on the terms: the terms
+    // this build signs carry escrow, sender, recipient, token, net, route, fee, total, quoteHash,
+    // deadline, legs and dest, and no signer at all. Reading terms.signer made every restored
+    // answer look like somebody else's.
+    const signer = PF.entryAddress(answer.entry) || String((answer.terms && answer.terms.signer) || "");
+    if (!signer) {
+      say($("answer-log"), "an answer this browser saved earlier does not name the wallet that signed it, so this page cannot tell whose it is. It was not put back. Sign the request again to get a fresh answer.", "bad");
       return;
     }
-    if (!PF.verifyTerms({ terms: answer.terms, sigHex: answer.sig, publicKey: state.wallet.publicKey })) {
+    if (!state.wallet || !state.wallet.publicKey || signer !== state.wallet.publicKey) {
+      say($("answer-log"), "an answer this browser saved earlier was signed by " + PF.short(signer) + ", which is not the wallet on this page (" + PF.short((state.wallet && state.wallet.publicKey) || "none") + "), so it was not put back. Sign the request again with this wallet.", "bad");
+      return;
+    }
+    if (!PF.verifyTerms({ terms: answer.terms, sigHex: answer.sig, publicKey: signer })) {
       say($("answer-log"), "an answer this browser saved earlier does not carry a valid signature from this wallet, so it was not put back. Sign the request again.", "bad");
       return;
     }
@@ -707,6 +715,7 @@ async function boot() {
       say($("wallet-log"), pairProblem, "bad");
     } else {
       await showWallet();
+      renderChoice();
     }
   }
   renderRoutes();
