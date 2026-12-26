@@ -74,6 +74,19 @@ function setCountdown(el, unix, prefix, settled) {
   el.dataset.settled = settled ? "1" : "";
   el.textContent = (prefix || "") + (settled || !unix ? "" : " (" + countdown(unix) + ")");
 }
+// A request can expire while this page is open. The button has to stop being offered the moment it
+// does, not only when the page is loaded: a live button that refuses when pressed is still an offer.
+setInterval(function () {
+  if (state.request && requestExpired() && !state.signed) {
+    const b = $("sign");
+    if (b && !b.disabled) {
+      b.disabled = true;
+      b.textContent = "Request expired, ask for a new link";
+      say($("answer-log"), "this request expired at " + fmtTime(state.request.deadline) + ", so it can no longer be signed. Ask the sender for a new request.", "bad");
+    }
+  }
+}, 5000);
+
 setInterval(function () {
   Array.prototype.forEach.call(document.querySelectorAll("[data-unix]"), function (el) {
     const unix = Number(el.dataset.unix);
