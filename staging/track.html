@@ -59,6 +59,8 @@
 const S = window.StellarSdk;
 const RPC = "https://soroban-testnet.stellar.org";
 const ESCROW = "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3";
+const TOKEN = "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN";
+const TOKEN_ASSET = "PFT:GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ";
 const SCAN_FLOOR = 6430000;                 // the ledger the escrow's first event sits in
 const SIM_SOURCE = "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK";
 const $ = (id) => document.getElementById(id);
@@ -229,7 +231,37 @@ async function look(id) {
   // a payment always records its sender, and the sender page is where that side of the flow lives:
   // without this link the reader of a Track page has no way back into it
   if (view && view.sender) links.push(`<a href="/send.html#payment=${id}">open this payment on the sender page</a>`);
-  links.push(`<a href="/receipt.html">open the receipt checker</a>`);
+  // the receipt for this payment, built from the escrow's own view and its own events, so the
+  // link lands on this payment's answer instead of on the checker's sample
+  if (lockEv && settleEv) {
+    const receipt = {
+      kind: "payoutfirst.receipt.chain.v1",
+      network: "testnet",
+      escrow: ESCROW,
+      payment_id: Number(id),
+      quote_hash: String(view.quote_hash || ""),
+      sender: String(view.sender || ""),
+      recipient: String(view.recipient || ""),
+      account: String(view.recipient || ""),
+      net: String(Number(view.net_amount || 0)),
+      fee: String(Number(view.fee || 0)),
+      deadline: String(Number(view.expiry || 0)),
+      payout_address: String(view.dest || ""),
+      legs: (view.legs || []).map((l) => ({ to: String(l.to), bps: Number(l.bps) })),
+      channel: String(view.route || ""),
+      asset: TOKEN_ASSET,
+      token: TOKEN,
+      settlement_kind: back ? "reclaim" : "claim",
+      settlement_tx: settleEv.txHash,
+      settlement_ledger: settleEv.ledger,
+      claim_closed_at: new Date(Number(settledAt) * 1000).toISOString().replace(".000Z", "Z"),
+      lock_tx: lockEv.txHash,
+      lock_ledger: lockEv.ledger,
+    };
+    links.push(`<a href="/receipt#r=${encodeURIComponent(JSON.stringify(receipt))}">the receipt for this payment</a>`);
+  } else {
+    links.push(`<a href="/receipt">open the receipt checker</a>`);
+  }
   $("links").innerHTML = links.join("");
   $("links").className = "links";
 
