@@ -1,5 +1,5 @@
 {
-  "tag": "v1.0.22",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/releases/tag/v1.0.22",
+  "tag": "v1.0.23",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/releases/tag/v1.0.23",
   "note": "The commit and the CI run for this build are the ones the release page for this tag names, so the stamp cannot drift from the build it describes. scripts/check_deployment.py compares the build stamp the live site serves against this tree's staging/build.json, the bytes of the judge page the live site serves against this tree's staging/judge.html, every other file in staging/ against the same path here, and every route under functions/api/ against the URL Pages answers it on. _headers and _redirects are read by Pages at build time and are not served as files, so what is checked is their effect: the HSTS header on / and the CSP on /send, as the site actually sends them. It does not re-derive the wasm: it reports the hash this tree builds when there is a build, and says plainly when there is not."
 }
