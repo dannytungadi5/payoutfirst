@@ -643,6 +643,8 @@ function startNewRound() {
     $("l-carry-track").href = "./track.html?id=" + openId;
     $("l-carry-claim").href = location.origin + "/receive.html#claim=" + openId;
     $("carry-links").hidden = false;
+  } else if (state.payment && state.payment.status === "LOCKED") {
+    say($("pay-log"), "payment #" + state.payment.id + " is locked: the escrow holds it until the deadline, and the recipient can claim it until then", "good");
   } else {
     say($("pay-log"), "nothing locked yet");
     $("carry").hidden = true;
