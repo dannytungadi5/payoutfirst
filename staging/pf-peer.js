@@ -1,3 +1,5 @@
+import { explainContractError } from "./pf-errors.js";
+
 /* PayoutFirst - the machinery behind the two peer pages.
  *
  * send.html and receive.html run in two different browsers, with two different wallets and no
@@ -34,47 +36,15 @@ export const CFG = {
   signatureLedgers: 720,
 };
 
-/* The escrow's own error numbers, in the order the contract declares them. A number is only ever
- * read through the map of the contract that refused it. */
-const ESCROW_ERRORS = {
-  1: "the amount must be greater than zero",
-  2: "the deadline must be in the future",
-  3: "a payment needs at least one payout leg",
-  4: "the legs must add up to exactly 10000 bps",
-  5: "no payment with that id on this contract",
-  6: "this payment was already claimed or already reclaimed",
-  7: "the deadline has passed, so the recipient can no longer claim",
-  8: "the deadline has not been reached, so the sender cannot reclaim yet",
-  9: "the caller is not the recipient recorded at lock time",
-  10: "the caller is not the sender recorded at lock time",
-  11: "the quoted net is larger than the amount being locked",
-  12: "the fee is above the ceiling the contract allows",
-  13: "the claim asked to pay somewhere other than the destination locked at lock time",
-  14: "the claim's quote hash, net, fee or expiry does not match what was locked",
-  15: "an amount calculation overflowed",
-  16: "that payout channel is not one the contract knows, so it has no agreed fee",
-  17: "the legs carried by the settlement are not the legs agreed at lock time",
-};
-const ACCOUNT_ERRORS = {
-  3: "the destination is not one this account allows",
-  4: "the account's limit for this period would be exceeded",
-  9: "the account does not allow this operation in this context",
-};
-
+/* The error maps and the sentence they produce live in staging/pf-errors.js, so this page and the
+ * embed cannot each grow their own copy of the meaning of a number. This wrapper only supplies the
+ * two addresses the origin is recognised by. */
 export function readableError(e, knownOrigin) {
-  const text = String((e && (e.message || e)) || e);
-  const m = text.match(/(?:Error\()?Contract,?\s*#(\d+)/i);
-  if (!m) return text;
-  const n = Number(m[1]);
-  const origin = knownOrigin
-    || (CFG.account && text.includes(CFG.account) ? "account" : text.includes(CFG.escrow) ? "escrow" : null);
-  const named = origin ? { escrow: ESCROW_ERRORS, account: ACCOUNT_ERRORS }[origin] : null;
-  if (named && named[n]) return named[n] + " (" + origin + " contract error " + n + ")";
-  if (named) return "the " + origin + " contract refused with error " + n + ", and this page has no sentence for that number (contract error " + n + ")";
-  // The number on its own does not say which contract refused it, and a sentence borrowed from the
-  // wrong one is worse than none: a failed balance transfer read as "not the sender" sends a reader
-  // looking for the wrong problem. Name the number, say the origin is unknown, point at the balance.
-  return "a contract refused with error " + n + ", and this page cannot tell which contract refused it, so it will not guess at a meaning. Check the wallet balance first, then try again (contract error " + n + ").";
+  return explainContractError(String((e && (e.message || e)) || e), {
+    knownOrigin: knownOrigin || null,
+    account: CFG.account,
+    escrow: CFG.escrow,
+  });
 }
 
 /* ------------------------------------------------------------------ basics */
