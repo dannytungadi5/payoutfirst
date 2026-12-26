@@ -177,6 +177,23 @@ function countdown(unix) {
   return m > 0 ? "in " + m + "m " + s + "s" : "in " + s + "s";
 }
 
+/* a deadline is not a fixed string: the countdown beside it has to move, or a page left open says
+   "in 4m 12s" an hour later */
+function setCountdown(el, unix, prefix, settled) {
+  if (!el) return;
+  el.dataset.unix = String(unix || "");
+  el.dataset.prefix = prefix || "";
+  el.dataset.settled = settled ? "1" : "";
+  el.textContent = (prefix || "") + (settled || !unix ? "" : " (" + countdown(unix) + ")");
+}
+setInterval(function () {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-unix]"), function (el) {
+    const unix = Number(el.dataset.unix);
+    if (!unix) return;
+    el.textContent = (el.dataset.prefix || "") + (el.dataset.settled ? "" : " (" + countdown(unix) + ")");
+  });
+}, 15000);
+
 /* ------------------------------------------------------------------ wallet */
 
 async function showWallet() {
@@ -307,7 +324,7 @@ async function readAnswer() {
     $("a-total").textContent = PF.pft(signed.total) + " " + PF.CFG.tokenCode;
     $("a-fee-now").textContent = feeNow === null ? "could not be read" : PF.pft(feeNow) + " " + PF.CFG.tokenCode + " fee, " + PF.pft(totalNow === null ? Number(terms.net) + Number(feeNow) : totalNow) + " " + PF.CFG.tokenCode + " in total";
     $("a-legs").textContent = terms.legs.map((l) => (l.bps / 100) + "% to " + PF.short(l.to)).join(", ");
-    $("a-deadline").textContent = fmtTime(terms.deadline) + " (" + countdown(terms.deadline) + ")";
+    setCountdown($("a-deadline"), terms.deadline, fmtTime(terms.deadline));
     $("a-hash").textContent = terms.quoteHash.slice(0, 16) + "…";
     $("a-signer").textContent = PF.short(terms.signer);
     $("a-expiry").textContent = terms.expiresAtLedger === null ? "—" : "until ledger " + terms.expiresAtLedger;
@@ -482,7 +499,7 @@ async function refreshPayment() {
     $("p-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
     // a settled payment has no clock left to run: the deadline only matters while the money is held
     const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
-    $("p-deadline").textContent = fmtTime(p.expiry) + (settled ? " (settled)" : " (" + countdown(p.expiry) + ")");
+    setCountdown($("p-deadline"), p.expiry, fmtTime(p.expiry), settled);
     $("p-claim").textContent = location.origin + "/receive.html#claim=" + p.id;
     $("pay-links").hidden = false;
     $("l-track").href = "./track.html?id=" + p.id;
