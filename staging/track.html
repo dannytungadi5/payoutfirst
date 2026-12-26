@@ -193,7 +193,8 @@ async function look(id) {
   }
 
   if (status === "CLAIMED") {
-    showAnswer(`Yes. Payment ${id} was settled on ${when(settledAt)}: ${net} PFT went to ${short(dest)}.`,
+    const legCount = (view.legs || []).length;
+    showAnswer(`Yes. Payment ${id} was settled on ${when(settledAt)}: ${net} PFT was paid${legCount > 1 ? ` across ${legCount} legs, to the addresses listed below` : ` to ${short(dest)}`}.`,
       "Settled means the escrow paid the payout legs and marked the payment claimed. The settlement transaction is below.", false);
   } else if (status === "RECLAIMED") {
     showAnswer(`No, and it never will be: payment ${id} was not settled before its deadline, and the sender took the money back on ${when(settledAt)}.`,
