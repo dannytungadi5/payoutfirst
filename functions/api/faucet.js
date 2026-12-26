@@ -10,7 +10,7 @@ const HORIZON = "https://horizon-testnet.stellar.org";
 const CONTRACT_ASSET = "PFT:GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ";
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const FAUCET_PUBLIC = "GDKOACSXAVHY43OLMUPU4MGQD3K5N3A7BPIGCD2Q4R77B2M7LXLGFRBW";
-const AMOUNT = "5.0000000";  // PFT, per address, once
+const AMOUNT = "0.1500000";  // PFT, per address, once: enough to lock a 0.1 PFT payment with the fee
 const PER_IP_PER_HOUR = 5;
 const ADDRESS_TTL = 60 * 60 * 24 * 365;
 const IP_TTL = 60 * 60;
@@ -188,6 +188,7 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "bad address", detail: "that is not a valid Stellar public key (G..., 56 characters)" }, 400);
   }
 
+
   const ip = request.headers.get("cf-connecting-ip") || "unknown";
   const hour = Math.floor(Date.now() / 3600000);
 
@@ -202,6 +203,22 @@ export async function onRequestPost({ request, env }) {
   const line = (dest.balances || []).find((b) => b.asset_code === code && b.asset_issuer === issuer);
   if (!line) {
     return json({ error: "no trustline", detail: `add the trustline for ${configured} from the wallet first, then ask again` }, 409);
+  }
+
+  /* The faucet pays from its own account. An account that cannot cover the payment fails at Horizon
+   * with op_underfunded, and the caller is told "send failed" about a wallet that is perfectly fine.
+   * The balance is read first and said plainly, before any slot is claimed, so a caller who comes
+   * back later still gets their one drip. */
+  const faucetAccount = await fetch(`${HORIZON}/accounts/${FAUCET_PUBLIC}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!faucetAccount) {
+    return json({ error: "faucet unreadable",
+      detail: "the faucet's own account could not be read from Horizon, so nothing was sent and no drip was used. This is not a problem with your wallet; try again in a moment." }, 503);
+  }
+  const faucetLine = (faucetAccount.balances || []).find((b) => b.asset_code === code && b.asset_issuer === issuer);
+  const faucetHolds = faucetLine ? Number(faucetLine.balance) : 0;
+  if (!(faucetHolds >= Number(AMOUNT))) {
+    return json({ error: "faucet empty",
+      detail: `the faucet account holds ${faucetHolds.toFixed(7)} ${code} and pays ${AMOUNT} ${code} per address, so it cannot fund a wallet right now. Nothing is wrong with your wallet, and no drip was used: the demo faucet has to be topped up. Try again later.` }, 503);
   }
 
   /* Two limits stand between a caller and a payment: one address may be paid once, and one IP may
