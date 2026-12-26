@@ -34,6 +34,7 @@
 
   <section class="card" id="c-wallet" data-state="off">
     <h2><span class="num">01</span> Your wallet</h2>
+    <p class="sub">This key is made in this browser and stays here. It is a demo wallet, not a custody product: the key lives in this browser's localStorage, which is why clearing site data loses it, and nothing here should be used for money that matters.</p>
     <p class="sub">This key is made in this browser and stays here. The demo faucet sends 5 PFT once per address, so a fresh wallet is enough for several test payments. Two limits are worth knowing before you start: the faucet pays an address once and rate-limits by network, and the friendbot that funds the XLM is rate-limited the same way. There is no pre-funded wallet in this build to fall back on, so if either refuses, wait a few minutes and press the retry on this page rather than making a new wallet: the button stays available and the log says which step failed.</p>
     <p class="cap">Your address</p>
     <p class="addr" id="addr">no wallet yet</p>
@@ -270,6 +271,20 @@ async function createWallet() {
 
 /* ----------------------------------------------------------------- request */
 
+/* The escrow computes an entry's TTL as (deadline - now + grace) / 5 in a u32, so a deadline far
+   enough out can wrap that arithmetic and leave the escrow entry expiring early. The contract is
+   not changed for this build; the page keeps the deadline inside a range where the arithmetic is
+   plain: at least five minutes, at most thirty days. */
+const MIN_DEADLINE_SECONDS = 300;
+const MAX_DEADLINE_SECONDS = 30 * 24 * 60 * 60;
+function deadlineProblem(seconds) {
+  const n = Number(seconds);
+  if (!isFinite(n) || n <= 0) return "the deadline has to be a number of seconds";
+  if (n < MIN_DEADLINE_SECONDS) return "the deadline is under five minutes, which is too short to sign and lock a payment";
+  if (n > MAX_DEADLINE_SECONDS) return "the deadline is more than thirty days away, which is outside the range this build signs for";
+  return null;
+}
+
 async function makeRequest() {
   if (state.busy || !state.wallet) return;
   const net = PF.stroops(String($("amount").value).replace(",", "."));
@@ -279,6 +294,8 @@ async function makeRequest() {
   say($("req-log"), "writing the request...");
   try {
     const now = await PF.contractNow();
+    const problem = deadlineProblem($("window").value);
+    if (problem) { say($("req-log"), problem + ". Pick a deadline between five minutes and thirty days.", "bad"); state.busy = false; $("make").disabled = false; return; }
     const deadline = now + Number($("window").value);
     const quote = PF.hex(PF.randomBytes(32));
     const req = {
@@ -395,6 +412,11 @@ async function readAnswer() {
       problems.push("no request is open in this browser, so this page cannot check the answer against one; read the terms above before locking");
     }
     if (terms.deadline <= Date.now() / 1000) problems.push("the deadline in this answer has already passed");
+    {
+      const left = Number(terms.deadline) - Math.floor(Date.now() / 1000);
+      const problem = deadlineProblem(left);
+      if (problem && left > 0) problems.push("the deadline in this answer is outside the range this build signs for: " + problem);
+    }
 
     // the fee the recipient signed against the fee the contract charges now: a mismatch is not a
     // warning to click past, it is the reason the lock is not sent
@@ -643,7 +665,7 @@ async function reclaim() {
     await refreshPayment();
     await showWallet();
   } catch (e) {
-    say($("pay-log"), PF.readableError(e), "bad");
+    say($("pay-log"), PF.readableError(e) + " Nothing was paid out by this click; the only cost a refused reclaim can carry is the network fee for the attempt, and that fee is spent only if the attempt reached the network.", "bad");
     $("reclaim").disabled = false;
   }
   state.busy = false;
