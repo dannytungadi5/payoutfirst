@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.21 — 2026-12-26
+
+- The demo faucet pays 0.15 PFT once per address instead of 5, enough to lock one 0.1 PFT payment with the channel fee on top; `/send` and the front page start at 0.1 PFT.
+- When the faucet's own account cannot cover a drip it says that in its answer ("faucet empty", naming what it holds and what it pays) instead of a generic 502 about a wallet that is fine, and it does not spend the address's one drip, so the retry it asks for can still succeed. A faucet account that cannot be read answers "faucet unreadable" the same way.
+- `/send` repeats the faucet's own answer when a drip fails, instead of the generic line that read like the wallet's fault.
+- "Retry funding" stays on the page after a reload while the wallet holds no PFT, so a wallet that cannot lock anything is not left without the button that fixes it.
+- `scripts/faucet_checks.mjs` covers the empty-faucet answer: a stand-in Horizon with less than one drip gets 503, the error names the faucet, and no address slot is claimed.
+
 ## v1.0.20 — 2026-12-26
 
 - The payment card on `/send` never paints a payment the page has moved away from: a read that was already in flight when a new id appeared is dropped instead of written, so the card goes from "reading…" straight to the new payment with no stop on the old one.
