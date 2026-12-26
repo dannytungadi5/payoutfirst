@@ -411,17 +411,9 @@ async function lock() {
   // The answer must belong to the request on screen now. Comparing here as well as when the answer
   // was read is what stops a stale signature from locking terms nobody is looking at.
   if (state.request) {
-    const t = state.answer.terms || {};
-    const r = state.request;
-    const mismatch = [];
-    if (String(t.quoteHash) !== String(r.quote)) mismatch.push("quote hash");
-    if (String(t.sender) !== String(r.sender)) mismatch.push("sender");
-    if (Number(t.net) !== Number(r.net)) mismatch.push("amount");
-    if (Number(t.deadline) !== Number(r.deadline)) mismatch.push("deadline");
-    // The signed terms carry the token, and the escrow moves whatever token the lock names. An
-    // answer for another asset would otherwise pass every other check while the page says PFT.
-    if (String(t.token) !== String(r.token)) mismatch.push("token");
-    if (String(t.token) !== String(PF.CFG.token)) mismatch.push("token");
+    // One function, also exercised by scripts/answer_checks.mjs, so the check the page runs is the
+    // check the test runs.
+    const mismatch = PF.answerMismatches(state.answer.terms, state.request, PF.CFG.token);
     if (mismatch.length) {
       $("lock").disabled = true;
       say($("ans-log"), "this answer was signed for a different request (" + mismatch.join(", ") + "). Ask the recipient for an answer to the request on screen; nothing was locked.", "bad");
