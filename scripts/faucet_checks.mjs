@@ -15,6 +15,7 @@ import { onRequestPost } from "../functions/api/faucet.js";
 const SEED = "SAAACAQDAQCQMBYIBEFAWDANBYHRAEISCMKBKFQXDAMRUGY4DUPB6NKI";
 const DEST = "GAQCCIRDEQSSMJZIFEVCWLBNFYXTAMJSGM2DKNRXHA4TUOZ4HU7D6R3A";
 const ISSUER = "GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ";
+const FAUCET = "GDKOACSXAVHY43OLMUPU4MGQD3K5N3A7BPIGCD2Q4R77B2M7LXLGFRBW";
 
 function fakeKV(seed) {
   const store = { ...seed };
@@ -48,13 +49,17 @@ function fakeD1() {
   return db;
 }
 
-function fakeFetch() {
+function fakeFetch(faucetBalance = "100.0000000") {
   return async (url, options = {}) => {
     if (String(url).includes("/transactions") && options.method === "POST") {
       return { ok: true, json: async () => ({ hash: "deadbeef", ledger: 1 }) };
     }
     if (String(url).includes("/accounts/")) {
-      return { ok: true, json: async () => ({ sequence: "1", balances: [{ asset_code: "PFT", asset_issuer: ISSUER }] }) };
+      // the destination has a trustline; the faucet's own account holds whatever this test says
+      const isFaucet = String(url).includes(FAUCET);
+      return { ok: true, json: async () => ({ sequence: "1", balances: [
+        { asset_code: "PFT", asset_issuer: ISSUER, balance: isFaucet ? faucetBalance : "0.0000000", limit: "1000000.0000000" },
+      ] }) };
     }
     return { ok: false, status: 404, json: async () => ({}) };
   };
@@ -100,6 +105,18 @@ try {
     check(res.status === 200, "KV empty and D1 empty: 200", `status ${res.status} ${body.error || ""}`);
     check(db.calls.some((c) => /INSERT INTO faucet_address/i.test(c.sql)), "and the address slot was claimed in D1");
     check(body.limits === "claimed atomically in D1", "and the response says which store answered", String(body.limits));
+  }
+  // 3. the faucet's own account cannot cover a drip: say so, and do not spend the address's slot
+  {
+    const kv = fakeKV({});
+    const db = fakeD1();
+    globalThis.fetch = fakeFetch("0.0500000");
+    const res = await onRequestPost({ request: request(DEST), env: env(kv, db) });
+    const body = await res.json();
+    check(res.status === 503, "the faucet holds less than one drip: 503", `status ${res.status} ${body.error || ""}`);
+    check(body.error === "faucet empty", "and the error names the faucet, not the wallet", String(body.error));
+    check(/holds 0\.0500000 PFT and pays 0\.1500000 PFT/.test(String(body.detail)), "and says how much it holds and how much it pays");
+    check(db.calls.length === 0, "and no address slot was claimed", `${db.calls.length} statement(s)`);
   }
 } finally {
   globalThis.fetch = originalFetch;
