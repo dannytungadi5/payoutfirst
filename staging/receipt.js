@@ -699,7 +699,10 @@ $("verify").addEventListener("click", run);
 // The box is already filled with a receipt, so the page checks it as it loads instead of leaving
 // the verdict strip empty until someone presses Verify: an empty strip reads as "unchecked", and
 // this page has no state in which a receipt is shown without a verdict.
-run();
+// A receipt in the link is the thing to check. Running the sample first and the link's receipt
+// second left two checks in flight, and the sample's answer could land last under the linked
+// receipt: the page then showed "CHAIN-VERIFIED ... payment 109" beside payment 137's JSON.
+if (!fromHash()) run();
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
 $("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); run(); });
 $("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
@@ -758,4 +761,3 @@ function fromHash() {
 }
 
 window.addEventListener("hashchange", fromHash);
-fromHash();
