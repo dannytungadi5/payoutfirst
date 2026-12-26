@@ -47,4 +47,8 @@ Filled in as the migration lands. One line per block that does not move.
 
 | Block | Reason it does not move |
 |-------|-------------------------|
-| (none yet) | |
+| Net floor from the recipient (landing `#how`, item 04) | The landing page says the app refuses to lock when the rate drops under the recipient's minimum. That guard does not exist in this build, and the escrow has no on-chain floor, so the line stays off the page until a lock is actually refused below a minimum. Tracked as the next build, not as page copy. |
+| Passkey policy account block (fourth innovation line) | The account, its allowlist and its period limit are built and proven, but there is no page that shows them yet, so a homepage line would point at nothing. It moves in when the block and `/policy` exist. |
+| The dead canonical host on the landing page (`main.payoutfirst-staging.pages.dev`) | Removed, not migrated: the host does not resolve. Every link and QR points at `payoutfirst-staging.pages.dev`. |
+| A personal profile link in the landing page footer | Removed: the page speaks for the build, and a person's profile is not part of the proof. |
+| The landing page's own navigation and hero copy as a separate page | The market, the failures and the quote lines moved into the homepage; the landing page itself is not copied over, so there is one page to keep, not two. |
