@@ -148,6 +148,8 @@ function showAnswer(text, note, bad) {
   $("answer").innerHTML = esc(text) + (note ? `<small>${esc(note)}</small>` : "");
 }
 
+let deadlineTimer = null;
+
 async function look(id) {
   $("go").disabled = true;
   $("card").className = "card hidden";
@@ -233,6 +235,13 @@ async function look(id) {
   }
   $("card").innerHTML = rows.join("");
   $("card").className = "card";
+
+  // the answer is bound to the deadline: a page left open past it would keep saying the recipient
+  // can still claim, so the page reads the contract again when the deadline passes
+  clearTimeout(deadlineTimer);
+  if (status === "LOCKED" && Number(record.deadline) * 1000 > Date.now()) {
+    deadlineTimer = setTimeout(() => look(id), Math.min(Number(record.deadline) * 1000 - Date.now() + 3000, 2147483000));
+  }
 
   const links = [];
   if (lockEv) links.push(`<a href="${esc(txLink(lockEv.txHash))}" target="_blank" rel="noreferrer">lock transaction ${esc(String(lockEv.txHash).slice(0, 10))}…</a>`);
