@@ -112,7 +112,7 @@ async function eventFor(kind, id) {
     const res = await rpcCall("getEvents", { startLedger: from, filters, limit: 100 });
     const events = (res.events || []).filter((e) => e.txHash);
     if (events.length) {
-      lastCoverage = `read the escrow's events over ledgers ${SCAN_FLOOR}–${from}`;
+      lastCoverage = `read the escrow's events over ledgers ${SCAN_FLOOR}–${events[0].ledger}`;
       return events[0];
     }
     const reached = Math.min(from + SCAN_STEP - 1, tip);

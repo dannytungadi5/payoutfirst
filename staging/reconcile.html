@@ -168,7 +168,12 @@ function readEvents(events) {
     } else if (kind === "reclaim" && Array.isArray(value) && id !== null) {
       reclaims.set(id, { payout: id, amount: big(value[1]), fee: big(value[2]), tx: e.txHash, ledger: e.ledger });
     } else if (kind === "transfer" && Array.isArray(topics) && topics.length >= 3) {
-      const amount = big(value);
+      // a transfer to a muxed address carries its amount inside a map (amount, to_muxed_id),
+      // not as a bare i128, so reading only the bare form dropped the leg and showed the payout
+      // as MISSING while the money had in fact arrived
+      const amount = value && typeof value === "object" && !Array.isArray(value) && value.amount !== undefined
+        ? big(value.amount)
+        : big(value);
       if (amount !== null) {
         transfers.push({ from: String(topics[1]), to: String(topics[2]), amount, tx: e.txHash, ledger: e.ledger });
       }
