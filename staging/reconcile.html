@@ -26,7 +26,10 @@
   .totals b{color:#fff}
   .mono{font-family:ui-monospace,monospace;font-size:11.5px}
   code{overflow-wrap:anywhere;word-break:break-word}
-  .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -2px}
+  .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -2px;max-width:100%}
+  /* the table is wider than a phone. It scrolls inside this box, so the page itself never does and
+     no column is cut off at the edge of the screen. */
+  .tablewrap table{min-width:660px}
   .scrollhint{display:none;font-size:12px;color:var(--dim,#555);margin:6px 0 0}
   @media (max-width:560px){ .scrollhint{display:block} }
   @media (max-width:560px){ body{padding:12px} h1{font-size:18px} table{font-size:12px} th,td{padding:6px} .mono{font-size:10.5px} .disc{font-size:12px} }

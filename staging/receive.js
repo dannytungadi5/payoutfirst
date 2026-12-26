@@ -167,7 +167,7 @@ async function readRequest() {
       return;
     }
     say($("req-log"), "request open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " from " + PF.short(req.sender), "good");
-    restoreAnswer(previousStored === raw);
+    restoreAnswer(sameRequestAs(previousStored, raw));
     card("c-request", "done");
     await loadFees();
     unlockFlow();
@@ -178,6 +178,20 @@ async function readRequest() {
 
 /* An answer this browser signed is put back when the request it was signed for is the one on screen:
  * a reload, or reopening the link from the URL, should not cost a second signature. */
+/* Two links can carry the same request in different encodings: padding, case, an extra parameter.
+ * The stored one is compared by what it decodes to, not by the characters it happens to use, so an
+ * equivalent link still restores the answer and a genuinely different request still does not. */
+function sameRequestAs(stored, current) {
+  if (!stored || !current) return false;
+  if (stored === current) return true;
+  try {
+    const a = PF.decodeRequest(PF.codeFromPasted(stored, "req") || stored);
+    const b = PF.decodeRequest(PF.codeFromPasted(current, "req") || current);
+    const canon = (o) => JSON.stringify(Object.keys(o).sort().reduce((acc, k) => { acc[k] = o[k]; return acc; }, {}));
+    return canon(a) === canon(b);
+  } catch (e) { return false; }
+}
+
 function restoreAnswer(sameRequest) {
   if (!sameRequest) return;
   try {
@@ -700,6 +714,27 @@ async function boot() {
       renderChoice();
     });
   });
+  // a returning visitor inherits a wallet and a request this browser kept. That is useful, but it
+  // has to be visible and it has to be undoable, so the page says what it found and offers one
+  // control that starts from nothing.
+  (function showInherited() {
+    const keys = ["pf.peer.wallet.recipient", "pf.peer.recipient.request", "pf.peer.recipient.answer", "pf.peer.payment"];
+    const found = keys.filter((k) => { try { return !!localStorage.getItem(k); } catch (e) { return false; } });
+    if (!found.length) return;
+    const box = $("inherited");
+    if (!box) return;
+    box.hidden = false;
+    const what = [];
+    if (found.includes("pf.peer.wallet.recipient")) what.push("a demo wallet");
+    if (found.includes("pf.peer.recipient.request")) what.push("the request you last opened");
+    if (found.includes("pf.peer.recipient.answer")) what.push("the answer you signed");
+    $("inherited-log").textContent = "this browser still holds " + what.join(", ") + " from an earlier visit, and this page used it. Start clean if you want to begin from nothing.";
+    $("start-clean").addEventListener("click", () => {
+      for (const k of keys) { try { localStorage.removeItem(k); } catch (e) { /* the page still works */ } }
+      location.replace(location.pathname);
+    });
+  })();
+
   $("leg2").addEventListener("input", () => { renderChoice(); });
 
   state.wallet = PF.loadWallet("recipient");

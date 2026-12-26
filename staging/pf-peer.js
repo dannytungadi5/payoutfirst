@@ -153,7 +153,16 @@ export async function sendSigned(prepared) {
     got = await server.getTransaction(sent.hash);
   }
   if (got.status !== "SUCCESS") {
-    const err = new Error("the transaction landed on chain and failed: " + txLink(sent.hash));
+    // A failed transaction carries the contract's own number in its result. Without it three very
+    // different refusals (a destination that does not exist, legs that do not add to 10000, a fee
+    // over the ceiling) all read as "failed", which tells the reader nothing they can act on.
+    let reason = null;
+    try {
+      const raw = JSON.stringify(got.resultXdr || "") + " " + JSON.stringify(got.resultMetaXdr || "");
+      const m = raw.match(/(?:Error\()?Contract,?\s*#(\d+)/i);
+      if (m) reason = explainContractError("Contract, #" + m[1], { escrow: CFG.escrow, account: CFG.account });
+    } catch (e) { /* no readable result: the plain sentence below still names the transaction */ }
+    const err = new Error((reason ? "the transaction landed on chain and the contract refused it: " + reason + " " : "the transaction landed on chain and failed: ") + txLink(sent.hash));
     err.hash = sent.hash;
     throw err;
   }

@@ -6,7 +6,9 @@
  * is not a shortfall: the page says it could not read it instead of pretending the wallet is empty.
  */
 export function shortfall({ held, missing, total }) {
-  if (missing) return null;
+  // a balance that could not be read is not a licence to send: the page cannot say what the wallet
+  // holds, so it says that and holds, instead of letting the contract refuse it later.
+  if (missing) return { unreadable: true };
   if (held === null || held === undefined) return null;
   if (!(Number(total) > 0)) return null;
   return Number(held) + 1e-9 < Number(total) ? { held: Number(held) } : null;

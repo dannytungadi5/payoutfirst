@@ -70,7 +70,7 @@ import { shortfall } from "../staging/pf-guard.js";
 check("the rule refuses a lock one stroop short", !!shortfall({ held: 0.0999999, total: 0.1 }));
 check("the rule allows a lock the balance covers exactly", !shortfall({ held: 0.1, total: 0.1 }));
 check("the rule allows a lock the balance covers with room", !shortfall({ held: 0.15, total: 0.1 }));
-check("an unreadable balance is not a refusal", !shortfall({ held: null, missing: true, total: 0.1 }));
+check("an unreadable balance holds the lock instead of allowing it", !!shortfall({ held: null, missing: true, total: 0.1 }).unreadable);
 check("the sender page imports the rule rather than carrying its own copy",
   /from "\.\/pf-guard\.js"/.test(sendSrc));
 check("the sender page asks the rule before it locks",

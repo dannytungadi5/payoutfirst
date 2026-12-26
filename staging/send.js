@@ -418,7 +418,11 @@ async function lock() {
       const held = await PF.balanceOf(state.wallet.publicKey);
       if (held && !held.missing) heldPft = Number(held.pft);
     } catch (e) { /* a balance that cannot be read is not a refusal: the contract still decides */ }
-    if (shortfall({ held: heldPft, missing: heldPft === null, total: PF.units(totalNow) })) {
+    const guardNow = shortfall({ held: heldPft, missing: heldPft === null, total: PF.units(totalNow) });
+    if (guardNow && guardNow.unreadable) {
+      throw new Error("this page could not read the wallet's balance just now, so it will not sign a lock it cannot pay for. Nothing was sent and nothing was spent. Press the button again in a moment; if it keeps failing, open the wallet page and check the balance there.");
+    }
+    if (guardNow) {
       throw new Error("this lock needs " + PF.pft(totalNow) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(heldPft * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing was sent and nothing was spent. The demo faucet sends 0.15 PFT once per address, so it will not top this wallet up again: make a request smaller than the balance you hold.");
     }
     const res = await PF.submitLock({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });

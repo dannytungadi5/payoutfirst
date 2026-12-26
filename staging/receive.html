@@ -52,6 +52,11 @@
       <button class="btn ghost" type="button" id="fund" hidden>Retry funding</button>
     </div>
     <p class="log" id="wallet-log">idle</p>
+    <div id="inherited" hidden>
+      <p class="log" id="inherited-log"></p>
+      <button type="button" class="btn ghost" id="start-clean">Start clean in this browser</button>
+      <p class="cap">This clears the demo wallet and the request this browser kept from an earlier visit. Nothing on the chain changes: a payment already locked stays locked, and this page simply stops holding the key that could claim it.</p>
+    </div>
   </section>
 
   <section class="card" id="c-request" data-state="off">
