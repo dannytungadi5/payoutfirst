@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.24 — 2026-12-26
+
+- `/receive` puts back the answer this browser signed when the request it was signed for is the one being read, including when the request comes from the `#req=` link in the URL: a reload, or reopening the link, no longer costs a second signature (`staging/receive.js`, `restoreAnswer()`, `readRequest()`, `applyRequestFromUrl()`).
+- The choose card on `/receive` never says the figures are waiting for a request while a stored request is being read back: it says it is reading, and the waiting sentence is kept for the case where there is no request at all (`staging/receive.js`, `state.reading`, `WAIT_SENTENCE` and `READING_SENTENCE`, `renderChoice()`).
+- A saved wallet that is not a Stellar key pair is rejected when it is loaded, cleared, and explained on the page, instead of being carried until a signature fails in the middle of a flow (`staging/pf-peer.js`, `loadWallet()` and `walletLoadProblem`; `staging/send.js` and `staging/receive.js` say it in the wallet log).
+- `/send` stops offering Retry funding for an address that has already had the demo faucet's one drip and holds nothing, and says that a new payment needs a new wallet instead of offering a button the faucet answers with 429 (`staging/send.js`, `LS_DRIPPED` and `showWallet()`).
+
 ## v1.0.23 — 2026-12-26
 
 - The demo widget on the front page starts at 0.1 PFT, the amount `/send` and `/receive` start at: `staging/payoutfirst-embed.js` (`DEFAULT_AMOUNT`, the state block) and the three static figures the served homepage shows before the widget paints, `staging/index.html` lines 74, 75 and 138. The amount field itself was already 0.1 since v1.0.21. The root `index.html` is a second copy of that page which the site does not serve, and it is left alone.
