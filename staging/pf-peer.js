@@ -594,9 +594,31 @@ export function termsAgainstLock(t, lock) {
  * signature. The entry alone still decodes, so an answer made before the fee was signed can be
  * recognised and refused with a reason instead of an error. */
 const b64url = (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+/* Decoding a code that came from a URL or a paste. A link in an older format, a truncated copy or a
+ * hand-edited one is not an exceptional state, it is a wrong input, so it is reported as one: the
+ * raw atob/URI errors ("URI malformed", "Invalid character") say nothing a reader can act on. */
+function decodeBase64Json(text, what) {
+  const clean = String(text || "").trim().replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = clean + "=".repeat((4 - (clean.length % 4)) % 4);
+  let json;
+  try {
+    json = decodeURIComponent(escape(atob(padded)));
+  } catch (e) {
+    throw new Error("this " + what + " is not readable: the code in it is not valid base64, which usually means the link is from an older format or was cut short when it was copied. Ask for the link again and copy the whole thing.");
+  }
+  try {
+    return JSON.parse(json);
+  } catch (e) {
+    throw new Error("this " + what + " carries a code that is not readable JSON, so it cannot be a " + what + " from this build. Ask for the link again and copy the whole thing.");
+  }
+}
 const unb64url = (s) => {
   const b64 = String(s).replace(/-/g, "+").replace(/_/g, "/");
-  return decodeURIComponent(escape(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4))));
+  try {
+    return decodeURIComponent(escape(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4))));
+  } catch (e) {
+    throw new Error("this answer is not readable: the code in it is not valid base64, which usually means the link is from an older format or was cut short when it was copied. Ask the recipient to send the whole link again.");
+  }
 };
 
 export function entryToCode(entry, terms, sig) {
@@ -716,11 +738,7 @@ export function encodeRequest(req) {
 }
 
 export function decodeRequest(code) {
-  const clean = String(code || "").trim().replace(/\s+/g, "");
-  const b64 = clean.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-  const json = decodeURIComponent(escape(atob(padded)));
-  const req = JSON.parse(json);
+  const req = decodeBase64Json(code, "payment request");
   if (!req || !req.sender || !req.net) throw new Error("that is not a payment request from this demo");
   return req;
 }
