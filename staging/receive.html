@@ -207,6 +207,23 @@ async function showWallet() {
   }
 }
 
+/* a deadline is not a fixed string: the countdown beside it has to move, or a page left open says
+   "in 4m 12s" an hour later */
+function setCountdown(el, unix, prefix, settled) {
+  if (!el) return;
+  el.dataset.unix = String(unix || "");
+  el.dataset.prefix = prefix || "";
+  el.dataset.settled = settled ? "1" : "";
+  el.textContent = (prefix || "") + (settled || !unix ? "" : " (" + countdown(unix) + ")");
+}
+setInterval(function () {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-unix]"), function (el) {
+    const unix = Number(el.dataset.unix);
+    if (!unix) return;
+    el.textContent = (el.dataset.prefix || "") + (el.dataset.settled ? "" : " (" + countdown(unix) + ")");
+  });
+}, 15000);
+
 async function createWallet() {
   if (state.busy) return;
   state.busy = true;
@@ -247,7 +264,7 @@ async function readRequest() {
     $("req-kv").hidden = false;
     $("req-sender").textContent = PF.short(req.sender);
     $("req-amount").textContent = PF.pft(req.net) + " " + PF.CFG.tokenCode;
-    $("req-deadline").textContent = fmtTime(req.deadline) + " (" + countdown(req.deadline) + ")";
+    setCountdown($("req-deadline"), req.deadline, fmtTime(req.deadline));
     $("req-hash").textContent = String(req.quote).slice(0, 16) + "…";
     $("req-paste-wrap").hidden = true;
     $("req-read").hidden = true;
@@ -452,7 +469,7 @@ function renderPayment(p) {
   const bpsNow = state.fees ? state.fees[p.route] : null;
   $("cl-fee").textContent = PF.pft(p.fee) + " " + PF.CFG.tokenCode + " on " + (PF.CFG.routeNames[p.route] || p.route) + (bpsNow === null || bpsNow === undefined ? "" : " (" + bpsNow + " bps, " + (bpsNow / 100).toFixed(2) + "%)");
   const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
-  $("cl-deadline").textContent = fmtTime(p.expiry) + (settled ? " (settled)" : " (" + countdown(p.expiry) + ")");
+  setCountdown($("cl-deadline"), p.expiry, fmtTime(p.expiry), settled);
   $("cl-hash").textContent = p.quoteHash.slice(0, 16) + "…";
   $("cl-legs").textContent = p.legs.map((l) => (l.bps / 100) + "% to " + PF.short(l.to)).join(", ");
   $("cl-dest").textContent = PF.short(p.dest);
