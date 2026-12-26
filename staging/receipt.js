@@ -696,11 +696,21 @@ $("tamper-chain").addEventListener("click", () => {
 
 // a receipt can arrive inside the link, so a shared receipt opens on its own answer instead of on
 // the sample
-const incoming = (location.hash || "").replace(/^#/, "");
-if (incoming.startsWith("r=")) {
+// A receipt arrives inside the link, and a reader can be sent a second one without a reload: the
+// first version of this only ran at load, so opening another #r= link in the same tab left the
+// previous receipt's answer on screen. Both paths go through the same function now.
+function fromHash() {
+  const incoming = (location.hash || "").replace(/^#/, "");
+  if (!incoming.startsWith("r=")) return false;
   try {
     const receipt = JSON.parse(decodeURIComponent(incoming.slice(2)));
     $("box").value = JSON.stringify(receipt, null, 2);
     run();
-  } catch (e) { /* a cut-off link leaves the sample in place, and the box says why nothing ran */ }
+    return true;
+  } catch (e) {
+    return false;   // a cut-off link leaves the sample in place
+  }
 }
+
+window.addEventListener("hashchange", fromHash);
+fromHash();
