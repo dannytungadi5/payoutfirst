@@ -167,13 +167,30 @@ export async function sendSigned(prepared) {
 
 export const walletKey = (role) => "pf.peer.wallet." + role;
 
+/* A saved wallet that cannot be parsed is worse than none: the page carries it until a keypair call
+ * or a signature fails halfway through a flow, with nothing saying why. It is checked here, cleared,
+ * and the reason is left in walletLoadProblem for the page to say out loud. */
+export let walletLoadProblem = null;
+
 export function loadWallet(role) {
+  walletLoadProblem = null;
   try {
     const raw = localStorage.getItem(walletKey(role));
     if (!raw) return null;
     const w = JSON.parse(raw);
-    return w && w.publicKey && w.secret ? w : null;
-  } catch (e) { return null; }
+    const secretOk = !!w && typeof w.secret === "string" && /^S[A-Z2-7]{55}$/.test(w.secret);
+    const keyOk = !!w && typeof w.publicKey === "string" && /^G[A-Z2-7]{55}$/.test(w.publicKey);
+    if (!secretOk || !keyOk) {
+      try { localStorage.removeItem(walletKey(role)); } catch (e2) { /* the page still works */ }
+      walletLoadProblem = "the wallet this browser had saved is not a Stellar key pair, so it could not be used and has been cleared. Create a new wallet to carry on.";
+      return null;
+    }
+    return { publicKey: w.publicKey, secret: w.secret };
+  } catch (e) {
+    try { localStorage.removeItem(walletKey(role)); } catch (e2) { /* the page still works */ }
+    walletLoadProblem = "the wallet this browser had saved could not be read, so it has been cleared. Create a new wallet to carry on.";
+    return null;
+  }
 }
 
 export function saveWallet(role, wallet) {
