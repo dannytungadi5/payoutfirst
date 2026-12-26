@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.20 — 2026-12-26
+
+- The payment card on `/send` never paints a payment the page has moved away from: a read that was already in flight when a new id appeared is dropped instead of written, so the card goes from "reading…" straight to the new payment with no stop on the old one.
+- The request line on `/send` says the request expired the moment the deadline passes while the page is open, in the same words a page loaded after the deadline uses, instead of going on saying "request open".
+- `/receipt` with no receipt in the link says its verdict is about the page's own sample, payment 109, and how to check your own; a receipt that arrives in the link still gets a verdict with no such note.
+- `/track` and `/judge` carry a Content-Security-Policy like the pages that sign: their scripts are served as `track.js` and `judge.js`, with no inline script.
+- `ARCHITECTURE.md` says what is true: every page loads the vendored SDK from this origin, and none from a CDN.
+- `/send` and `/receive` hide "Create my wallet" once a wallet exists, including when the funding step fails, and leave "Retry funding" as the button that applies.
+- A rejected answer on `/send` leaves the paste box and the Read button usable, so a different answer can be pasted without reloading the page.
+- `/reconcile` says, on a narrow screen, that the table scrolls sideways.
+
 ## v1.0.19 — 2026-12-26
 
 - The payment card on `/send` says when the payment it shows is not the one the open request is about: the note is written on every path that writes the id, so the next read no longer drops it.
