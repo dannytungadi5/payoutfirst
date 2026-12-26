@@ -38,6 +38,7 @@
     <p class="sub">This key is made in this browser and stays here. The demo faucet sends 5 PFT once per address, so a fresh wallet is enough for several test payments. Two limits are worth knowing before you start: the faucet pays an address once and rate-limits by network, and the friendbot that funds the XLM is rate-limited the same way. There is no pre-funded wallet in this build to fall back on, so if either refuses, wait a few minutes and press the retry on this page rather than making a new wallet: the button stays available and the log says which step failed.</p>
     <p class="cap">Your address</p>
     <p class="addr" id="addr">no wallet yet</p>
+    <div class="btn-line"><button class="btn ghost" type="button" id="copy-addr">Copy this address</button></div>
     <dl class="kv" id="wallet-kv" hidden>
       <div><dt>XLM</dt><dd id="w-xlm">—</dd></div>
       <div><dt>PFT</dt><dd id="w-pft">—</dd></div>
@@ -75,6 +76,7 @@
     <div class="field" id="req-out-wrap" hidden>
       <label class="cap" for="req-out">Send this link to the recipient</label>
       <textarea id="req-out" readonly spellcheck="false"></textarea>
+      <div class="btn-line"><button class="btn ghost" type="button" id="copy-req">Copy this link</button></div>
     </div>
     <p class="log" id="req-log">waiting for a wallet</p>
   </section>
