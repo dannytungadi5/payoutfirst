@@ -76,6 +76,8 @@ Both wasm hashes above were read back from testnet: the code entry was fetched f
 
 `functions/api/faucet.js` pays 5 PFT once per address and at most 5 times per IP per hour. When the D1 binding `DB` is present, the slot is claimed with `INSERT … ON CONFLICT DO NOTHING`, so two simultaneous requests cannot both win it, and the per-IP counter is a conditional update in the same store; the response names the store that answered (`limits`). Without the binding the limits live in Workers KV, which can only read and then write, and the response says so instead of implying the same guarantee. The schema for the atomic path is `migrations/0001_faucet_limits.sql`.
 
+Moving to D1 reset the per-address allowance once: the new table started empty on 2026-12-26T10:53Z, so an address that received its drip before that point can receive one more. The old KV keys were not copied into D1, because KV can only be listed through the API and those keys were not exported here; the reset is harmless on testnet, and this paragraph is the record of it rather than a gap a reader has to discover.
+
 ## Regression evidence
 
 Seven cases ran against the canonical contracts. Three of them are refusals: the host rejects them during simulation, so no transaction exists and none is claimed.
