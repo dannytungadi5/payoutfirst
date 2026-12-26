@@ -53,7 +53,7 @@
   <h2>Live payouts, grouped by to_muxed_id <span class="tag" id="sourceTag">LIVE SCAN NOT RUN</span></h2>
   <div class="tablewrap"><table>
     <thead><tr>
-      <th>payout</th><th>muxed id</th><th>muxed contract address (W)</th><th class="num">net</th><th class="num">paid to the legs</th><th>legs, from the claim event</th><th>state</th><th>tx</th>
+      <th>payout</th><th>muxed id</th><th>muxed destination</th><th class="num">net</th><th class="num">paid to the legs</th><th>legs, from the claim event</th><th>state</th><th>tx</th>
     </tr></thead>
     <tbody id="rows"><tr><td colspan="8" style="color:var(--dim)">nothing reconciled yet</td></tr></tbody>
   </table></div>
@@ -71,7 +71,7 @@
   <h2>Historical recorded payouts <span class="tag" id="historicalTag">HISTORICAL · LEGACY CONTRACT</span></h2>
   <p class="disc">These three recorded rows belong to the earlier contract shown above. They are retained for reference, not mixed into the live canonical scan or totals.</p>
   <div class="tablewrap"><table>
-    <thead><tr><th>payout</th><th>muxed id</th><th>muxed contract address (W)</th><th class="num">net owed</th><th class="num">received</th><th>state</th><th>tx</th></tr></thead>
+    <thead><tr><th>payout</th><th>muxed id</th><th>muxed destination</th><th class="num">net owed</th><th class="num">received</th><th>state</th><th>tx</th></tr></thead>
     <tbody id="historicalRows"><tr><td colspan="7" style="color:var(--dim)">loading historical evidence…</td></tr></tbody>
   </table></div>
   <div class="totals" id="historicalTotals"></div>
@@ -230,6 +230,18 @@ function wAddress(muxedId, base) {
   } catch (e) { return "W? " + e.message; }
 }
 
+// A muxed id belongs to the destination, not to the escrow. Deriving the address from the escrow
+// contract, as this page used to, produced a W address that is not where the money went: the
+// settlement transfers paid an account, tagged with the muxed id. So a contract destination gets
+// its W address built from that contract, an account destination is named as the account with the
+// id on it, and nothing is invented.
+function muxedLabel(muxedId, dest) {
+  if (!muxedId || !dest) return "—";
+  const d = String(dest);
+  if (d.startsWith("C")) return wAddress(muxedId, d);
+  return `muxed id ${muxedId} on ${d.slice(0, 6)}…${d.slice(-4)}`;
+}
+
 // Historical evidence from the earlier escrow contract. Kept as recorded, never mixed into the
 // live scan or its totals.
 const RECORDED = [
@@ -344,7 +356,7 @@ function render(events, escrow, treasury) {
     const dest = claim ? claim.dest : lock.dest;
     const txs = Array.from(new Set([lock.tx, claim && claim.tx, reclaimed && reclaimed.tx].filter(Boolean)));
     rows.push({
-      payout: payoutId, muxedId, w: muxedId && dest ? wAddress(muxedId, escrow) : "—",
+      payout: payoutId, muxedId, w: muxedLabel(muxedId, dest),
       expected: XLM(net), received: received === null ? "—" : XLM(received), st, txs,
       legs: legs.length ? legs.map((l, i) => `${l.bps / 100}% → ${l.to.slice(0, 6)}…` + (shares[i] !== undefined ? ` (${XLM(shares[i])})` : "")).join("<br>") : "—",
       route: lock.route, fee: lock.fee === null ? null : XLM(lock.fee),
