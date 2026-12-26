@@ -14,6 +14,34 @@
   .proof .cap { margin: 0; }
   .proof a { font-size: 12px; text-decoration: none; border-bottom: 1px solid var(--ink); }
   .proof a:hover { background: var(--acid); }
+
+  /* the selling block: one amount, the four routes it can take, the rules, the two endings */
+  .sell { margin: 30px 0 6px; display: grid; gap: 18px; }
+  .sell .cap { margin: 0 0 8px; }
+  .sell-flow { display: grid; grid-template-columns: minmax(130px, 190px) 1fr; gap: 12px; align-items: stretch; }
+  .flow-source { border: 1px solid var(--ink); padding: 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .flow-source b { font-size: 22px; letter-spacing: -0.02em; }
+  .flow-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .flow-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: baseline;
+    border: 1px solid var(--rule); background: #fff; padding: 8px 10px; }
+  .flow-name { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .flow-fee { font-size: 13px; }
+  .flow-bar { grid-column: 1 / -1; display: block; height: 6px; background: var(--rule); }
+  .flow-bar i { display: block; height: 100%; background: var(--ink); }
+  .flow-row.lit { border-color: var(--ink); background: var(--acid); box-shadow: 3px 3px 0 var(--ink); }
+  .flow-row.lit .flow-name::after { content: " · the recipient picked this"; font-size: 11px; letter-spacing: 0; text-transform: none; }
+  .sell-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: rule; }
+  .rules li { counter-increment: rule; display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 13px; line-height: 1.5; }
+  .rules li::before { content: counter(rule); font-weight: 700; }
+  .ends { display: grid; gap: 8px; }
+  .end { border: 1px solid var(--rule); padding: 9px 10px; }
+  .end p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; }
+  .end-tag { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: var(--ink); color: #fff; padding: 2px 6px; }
+  @media (max-width: 760px) {
+    .sell-flow { grid-template-columns: 1fr; }
+    .sell-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -39,18 +67,53 @@
     <a href="./track.html?id=109">payment 109, a real two-party payment, read from the escrow</a>
     <a href="./receipt.html#r=%7B%22kind%22%3A%22payoutfirst.receipt.chain.v1%22%2C%22network%22%3A%22testnet%22%2C%22escrow%22%3A%22CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3%22%2C%22payment_id%22%3A109%2C%22quote_hash%22%3A%2290bcac092f1f53c82a831123ea66f2eb7f0725b9e08f0bf1cbf6f83536b54bd0%22%2C%22sender%22%3A%22GCSNSAPZJODHPE6ETYPV2BCBKMAK3WHBU3LFDJXYCRVKHJXS4VS322E2%22%2C%22recipient%22%3A%22GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32%22%2C%22account%22%3A%22GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32%22%2C%22net%22%3A%2210000000%22%2C%22fee%22%3A%22125000%22%2C%22deadline%22%3A%221798262640%22%2C%22payout_address%22%3A%22GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32%22%2C%22legs%22%3A%5B%7B%22to%22%3A%22GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32%22%2C%22bps%22%3A10000%7D%5D%2C%22channel%22%3A%22bank%22%2C%22asset%22%3A%22PFT%3AGD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ%22%2C%22token%22%3A%22CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN%22%2C%22settlement_kind%22%3A%22claim%22%2C%22settlement_tx%22%3A%22fd13d11fd52d90afcd3c2c7b9c320b9f84fb8c2a2b3bb26508ef9c7c1a6191e7%22%2C%22settlement_ledger%22%3A6447471%2C%22claim_closed_at%22%3A%222026-12-26T04%3A56%3A55Z%22%2C%22lock_tx%22%3A%22a7ea4224b7ac45c9dae150bf9964890874bb32a3422d0ebc4e1344dc2a33f0df%22%2C%22lock_ledger%22%3A6447466%7D">109’s receipt, checked against the chain rather than trusted</a>
   </p>
-    <div class="intro-grid">
-      <p class="lede">When a payout crosses a border, the person receiving it usually finds out what actually lands only after the money has moved: the fee comes out of their side, the rate is set out of sight, and the split is decided for them. Here the recipient picks the route and sees the exact net before anything moves, the sender locks that quote, and the escrow contract pays only what the recipient agreed to. <a href="./send.html">Run the same flow across two browsers.</a></p>
-      <ol class="steps" aria-label="How one payment runs">
-        <li><span>01</span>The recipient picks the route and sees the net</li>
-        <li><span>02</span>The sender locks it, and both sides sign</li>
-        <li><span>03</span>The contract pays the recipient on claim</li>
+<p class="lede">When a payout crosses a border, the person receiving it usually finds out what actually lands only after the money has moved: the fee comes out of their side, the rate is set out of sight, and the split is decided for them. Here the recipient picks the route and sees the exact net before anything moves, the sender locks that quote, and the escrow contract pays only what the recipient agreed to. <a href="./send.html">Run the same flow across two browsers.</a></p>
+  </section>
+
+  <section class="sell" aria-label="What this fixes, and the four routes">
+    <div class="sell-flow">
+      <div class="flow-source">
+        <span class="cap">locked once</span>
+        <b>0.1 PFT</b>
+        <span class="fine">the amount the recipient agreed to</span>
+      </div>
+      <ol class="flow-rows">
+        <li class="flow-row" data-flow-route="bank">
+          <span class="flow-name">Bank transfer</span><span class="flow-fee">1.25%</span>
+          <span class="flow-bar"><i style="width:56%"></i></span>
+        </li>
+        <li class="flow-row" data-flow-route="ewallet">
+          <span class="flow-name">E-wallet</span><span class="flow-fee">0.90%</span>
+          <span class="flow-bar"><i style="width:40%"></i></span>
+        </li>
+        <li class="flow-row" data-flow-route="cash">
+          <span class="flow-name">Cash pickup</span><span class="flow-fee">2.25%</span>
+          <span class="flow-bar"><i style="width:100%"></i></span>
+        </li>
+        <li class="flow-row" data-flow-route="usdc">
+          <span class="flow-name">Keep as PFT</span><span class="flow-fee">0.25%</span>
+          <span class="flow-bar"><i style="width:11%"></i></span>
+        </li>
       </ol>
-      <dl class="intro-facts">
-        <div><dt>one settlement path</dt><dd>the recipient claims with claim_to; the sender can only reclaim after the deadline</dd></div>
-        <div><dt>both sides sign</dt><dd>the lock</dd></div>
-        <div><dt>split fixed</dt><dd>at lock time</dd></div>
-      </dl>
+    </div>
+    <p class="fine">One amount, four ways it can land, and the fee the escrow charges for each. The recipient picks one in the demo below, and that row lights up here.</p>
+
+    <div class="sell-grid">
+      <div>
+        <p class="cap">Three rules that make the deal honest</p>
+        <ol class="rules">
+          <li>The recipient picks the route and sees the net before anything moves.</li>
+          <li>Both sides sign the lock, and the amount, the split and the deadline are fixed then.</li>
+          <li>The escrow pays only the destination and the legs that were locked.</li>
+        </ol>
+      </div>
+      <div>
+        <p class="cap">Two ways a payment ends</p>
+        <div class="ends">
+          <div class="end"><span class="end-tag">Claimed</span><p>the recipient claims, and the escrow pays the legs on chain</p></div>
+          <div class="end"><span class="end-tag">Reclaimed</span><p>no claim by the deadline, and the sender takes it back</p></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -232,6 +295,7 @@
   </section>
 </main>
 
+<script src="./home.js" defer></script>
 <script type="module" src="./payoutfirst-embed.js"></script>
 <script src="./footer-sync.js"></script>
 <script src="./stamp.js" defer></script>
