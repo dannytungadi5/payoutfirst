@@ -4,10 +4,19 @@ extern crate std;
 use super::*;
 use soroban_sdk::{
     auth::ContractContext,
-    testutils::{Address as _, Ledger as _},
+    testutils::{Address as _, Ledger as _, MuxedAddress as _},
     symbol_short, Address, Bytes, BytesN, Env, IntoVal, MuxedAddress, Symbol, Val, Vec,
 };
 use std::boxed::Box;
+
+// A real WebAuthn assertion for this account's relying party, generated once and pinned here.
+// The key is throwaway test material: it signs nothing outside this test module.
+const TEST_SIGNER: [u8; 65] = [4, 6, 168, 170, 221, 232, 232, 204, 68, 32, 253, 246, 110, 0, 69, 152, 33, 228, 254, 168, 6, 142, 4, 106, 36, 23, 46, 143, 60, 107, 182, 202, 60, 44, 64, 52, 43, 14, 217, 136, 232, 92, 139, 216, 86, 61, 146, 26, 207, 58, 65, 202, 30, 202, 151, 181, 243, 97, 162, 22, 45, 152, 190, 235, 198];
+const TEST_SIGNATURE: [u8; 64] = [37, 243, 251, 201, 163, 115, 108, 95, 33, 28, 175, 181, 101, 7, 33, 77, 246, 91, 133, 19, 165, 199, 126, 223, 191, 62, 48, 185, 11, 70, 99, 84, 2, 144, 154, 72, 107, 143, 88, 214, 165, 108, 122, 80, 73, 65, 251, 145, 125, 116, 197, 79, 44, 168, 203, 96, 214, 102, 247, 153, 152, 205, 153, 46];
+const TEST_AUTH_DATA: [u8; 37] = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 5, 0, 0, 0, 1];
+const TEST_CLIENT_DATA: &[u8] = b"{\"type\":\"webauthn.get\",\"challenge\":\"CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk\",\"origin\":\"https://payoutfirst.test\",\"crossOrigin\":false}";
+const TEST_PAYLOAD: [u8; 32] = [9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9];
+
 
 struct Account {
     env: Env,
@@ -366,4 +375,180 @@ fn policy_refuses_a_lock_where_the_account_is_the_sender() {
 
     assert_eq!(apply(&a, &contexts), Err(Error::UnsupportedContext));
     assert_eq!(a.client.period().spent, 0);
+}
+
+/// Register an account whose stored signer is the P-256 key the pinned assertion was made with,
+/// so `__check_auth` can be exercised against a signature that really verifies.
+fn setup_with_real_signer() -> Account {
+    let env = Env::default();
+    env.mock_all_auths();
+    env.ledger().with_mut(|li| li.timestamp = 1_000_000);
+    let escrow = Address::generate(&env);
+    let mut allowlist = Vec::new(&env);
+    allowlist.push_back(Address::generate(&env));
+    allowlist.push_back(Address::generate(&env));
+    let signer = BytesN::from_array(&env, &TEST_SIGNER);
+    let origin = Bytes::from_slice(&env, b"https://payoutfirst.test");
+    let limit = 500_0000000i128;
+    let period_len = 86_400u64;
+    let address = env.register(
+        PayoutAccount,
+        PayoutAccountArgs::__constructor(
+            &signer,
+            &bytes32(&env, 3),
+            &origin,
+            &escrow,
+            &allowlist,
+            &limit,
+            &period_len,
+        ),
+    );
+    let client = PayoutAccountClient::new(&env, &address);
+    Account { env, client, address, escrow, allowlist, limit, period_len, signer }
+}
+
+fn pinned_assertion(env: &Env) -> PasskeySignature {
+    PasskeySignature {
+        authenticator_data: Bytes::from_slice(env, &TEST_AUTH_DATA),
+        client_data_json: Bytes::from_slice(env, TEST_CLIENT_DATA),
+        signature: BytesN::from_array(env, &TEST_SIGNATURE),
+    }
+}
+
+fn check(a: &Account, signature: PasskeySignature, contexts: &Vec<Context>) -> Result<(), Error> {
+    let env = a.env.clone();
+    let address = a.address.clone();
+    a.env.as_contract(&address, || check_auth(env.clone(), TEST_PAYLOAD, signature, contexts.clone()))
+}
+
+#[test]
+fn a_real_passkey_assertion_authorises_a_settlement() {
+    // The signature in this test is a real ECDSA P-256 signature over
+    // sha256(authenticatorData || sha256(clientDataJSON)), made with the key the account stores.
+    // Before this test the account suite only ever called apply_policy directly, so the WebAuthn
+    // path itself was never exercised: nothing proved that a valid assertion gets past the
+    // signature check and into the policy.
+    let a = setup_with_real_signer();
+    let destination = a.allowlist.get(0).unwrap();
+    let to = MuxedAddress::from(destination.clone());
+    let legs = legs_to(&a.env, &destination);
+    let net = 1_000_000_000i128;
+    let contexts = one_context(&a.env, claim_context(&a, 7, &to, 1, net, 25_000_000, 1_002_000, &legs));
+
+    assert_eq!(check(&a, pinned_assertion(&a.env), &contexts), Ok(()));
+    // The policy ran, so the settlement counted against the period and the receipt is the claim's.
+    assert_eq!(a.client.period().spent, net);
+    assert_eq!(a.client.last_receipt().unwrap().payment_id, 7);
+}
+
+#[test]
+fn a_real_passkey_assertion_still_meets_the_policy() {
+    // A valid signature is not a bypass: the same assertion that passes above is refused when the
+    // call it authorises breaks the policy.
+    let a = setup_with_real_signer();
+    let allowed = a.allowlist.get(0).unwrap();
+    let stranger = Address::generate(&a.env);
+    let to = MuxedAddress::from(stranger);
+    let legs = legs_to(&a.env, &allowed);
+    let contexts = one_context(&a.env, claim_context(&a, 9, &to, 3, 1_000_000_000, 0, 1_002_000, &legs));
+
+    assert_eq!(check(&a, pinned_assertion(&a.env), &contexts), Err(Error::DestinationNotAllowed));
+    assert_eq!(a.client.period().spent, 0);
+}
+
+#[test]
+fn an_assertion_for_another_challenge_is_refused() {
+    // Same key, same authenticator data, but the client data names a different challenge: the
+    // assertion is not about the call being authorised.
+    let a = setup_with_real_signer();
+    let destination = a.allowlist.get(0).unwrap();
+    let to = MuxedAddress::from(destination.clone());
+    let legs = legs_to(&a.env, &destination);
+    let contexts = one_context(&a.env, claim_context(&a, 7, &to, 1, 1_000_000_000, 0, 1_002_000, &legs));
+
+    let mut signature = pinned_assertion(&a.env);
+    signature.client_data_json = Bytes::from_slice(
+        &a.env,
+        b"{\"type\":\"webauthn.get\",\"challenge\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"origin\":\"https://payoutfirst.test\"}",
+    );
+    assert_eq!(check(&a, signature, &contexts), Err(Error::BadChallenge));
+}
+
+#[test]
+fn an_assertion_from_another_relying_party_is_refused() {
+    let a = setup_with_real_signer();
+    let destination = a.allowlist.get(0).unwrap();
+    let to = MuxedAddress::from(destination.clone());
+    let legs = legs_to(&a.env, &destination);
+    let contexts = one_context(&a.env, claim_context(&a, 7, &to, 1, 1_000_000_000, 0, 1_002_000, &legs));
+
+    let mut signature = pinned_assertion(&a.env);
+    let mut wrong_rp = [0u8; 37];
+    wrong_rp[0] = 4; // a different rpIdHash in the first 32 bytes
+    wrong_rp[36] = 1;
+    signature.authenticator_data = Bytes::from_slice(&a.env, &wrong_rp);
+    assert_eq!(check(&a, signature, &contexts), Err(Error::RpIdMismatch));
+}
+
+#[test]
+fn an_assertion_signed_by_another_key_is_refused() {
+    // The pinned signature is valid for its own key only. Flipping one byte of the signature makes
+    // the P-256 check fail, which is the check that makes the signer mean anything.
+    let a = setup_with_real_signer();
+    let destination = a.allowlist.get(0).unwrap();
+    let to = MuxedAddress::from(destination.clone());
+    let legs = legs_to(&a.env, &destination);
+    let contexts = one_context(&a.env, claim_context(&a, 7, &to, 1, 1_000_000_000, 0, 1_002_000, &legs));
+
+    let mut signature = pinned_assertion(&a.env);
+    let mut bytes = TEST_SIGNATURE;
+    bytes[10] ^= 0xff;
+    signature.signature = BytesN::from_array(&a.env, &bytes);
+
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let refused = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        check(&a, signature, &contexts)
+    }));
+    std::panic::set_hook(previous);
+    // The host refuses a bad P-256 signature; whether it surfaces as a panic or an Err, it must not
+    // authorise the call.
+    match refused {
+        Ok(result) => assert!(result.is_err(), "a forged signature was accepted"),
+        // The host refuses a bad P-256 signature by failing the call, which the test harness
+        // surfaces as a panic. Either way the call was not authorised.
+        Err(_) => {}
+    }
+}
+
+#[test]
+fn the_policy_reads_the_destination_and_ignores_the_muxed_id() {
+    // The policy binds the destination address only. A muxed id on an allowlisted address passes,
+    // and the receipt records the plain address: the account cannot tell which sub-account was
+    // tagged. That is the limit the policy page states, asserted here so the code says it too.
+    let a = setup();
+    let destination = a.allowlist.get(0).unwrap();
+    let to = MuxedAddress::new(destination.clone(), 424_242);
+    let legs = legs_to(&a.env, &destination);
+    let contexts = one_context(&a.env, claim_context(&a, 21, &to, 8, 1_000_000_000, 0, 1_002_000, &legs));
+
+    assert_eq!(apply(&a, &contexts), Ok(()));
+    let receipt = a.client.last_receipt().unwrap();
+    assert_eq!(receipt.destination, destination);
+    assert_eq!(a.client.period().spent, 1_000_000_000);
+}
+
+#[test]
+fn the_policy_does_not_read_the_fee_the_expiry_or_the_route() {
+    // The same claim passes with a fee and an expiry the policy never looks at: those are the
+    // escrow's checks, not the account's. Only the destination, the legs and the net count here.
+    let a = setup();
+    let destination = a.allowlist.get(0).unwrap();
+    let to = MuxedAddress::from(destination.clone());
+    let legs = legs_to(&a.env, &destination);
+    let contexts =
+        one_context(&a.env, claim_context(&a, 22, &to, 9, 1_000_000_000, 999_999_999, 9_999_999, &legs));
+
+    assert_eq!(apply(&a, &contexts), Ok(()));
+    assert_eq!(a.client.last_receipt().unwrap().fee, 999_999_999);
 }
