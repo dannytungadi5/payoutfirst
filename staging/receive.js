@@ -1,0 +1,652 @@
+import * as PF from "./pf-peer.js";
+
+const $ = (id) => document.getElementById(id);
+const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
+
+const LS_PAYMENT = "pf.peer.recipient.payment";
+
+const state = {
+  wallet: null,
+  // what this browser's own Claim click did: {mine:true,hash} when the click is the claim that
+  // settled the payment, {mine:false,reason} when the escrow refused it. Read by renderPayment, so
+  // a status poll cannot turn a refused click into "CLAIMED" with no owner.
+  claim: null,
+  keypair: null,
+  request: null,
+  route: "bank",
+  split: "off",
+  fees: {},
+  signed: null,        // {entry, code, terms}
+  payment: null,
+  poll: null,
+  lastCount: 0,
+  busy: false,
+};
+
+function card(id, st) {
+  const el = $(id);
+  if (el) el.setAttribute("data-state", st);
+}
+
+function fmtTime(unix) {
+  if (!unix) return "—";
+  const d = new Date(unix * 1000);
+  return d.toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" });
+}
+
+function countdown(unix) {
+  const left = Math.round(unix - Date.now() / 1000);
+  if (!isFinite(left)) return "";
+  if (left <= 0) return "passed";
+  const m = Math.floor(left / 60), s = left % 60;
+  return m > 0 ? "in " + m + "m " + s + "s" : "in " + s + "s";
+}
+
+/* ------------------------------------------------------------------ wallet */
+
+async function showWallet() {
+  if (!state.wallet) { $("addr").textContent = "no wallet yet"; $("wallet-kv").hidden = true; return; }
+  $("addr").textContent = state.wallet.publicKey;
+  $("wallet-kv").hidden = false;
+  // the same three states as the sender page: reading, could not be read, and an account that
+  // really is not on chain yet. An empty cell would hide all three.
+  $("w-xlm").textContent = "reading...";
+  $("w-pft").textContent = "reading...";
+  $("w-line").textContent = "reading...";
+  try {
+    const b = await PF.balanceOf(state.wallet.publicKey);
+    $("w-xlm").textContent = b.missing ? "not on chain yet" : b.xlm.toFixed(2);
+    $("w-pft").textContent = b.missing ? "—" : b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
+    $("w-line").textContent = b.trustline ? "yes" : "no";
+  } catch (e) {
+    $("w-xlm").textContent = "could not be read";
+    $("w-pft").textContent = "could not be read";
+    $("w-line").textContent = "could not be read";
+  }
+}
+
+/* a deadline is not a fixed string: the countdown beside it has to move, or a page left open says
+   "in 4m 12s" an hour later */
+function setCountdown(el, unix, prefix, settled) {
+  if (!el) return;
+  el.dataset.unix = String(unix || "");
+  el.dataset.prefix = prefix || "";
+  el.dataset.settled = settled ? "1" : "";
+  el.textContent = (prefix || "") + (settled || !unix ? "" : " (" + countdown(unix) + ")");
+}
+setInterval(function () {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-unix]"), function (el) {
+    const unix = Number(el.dataset.unix);
+    if (!unix) return;
+    el.textContent = (el.dataset.prefix || "") + (el.dataset.settled ? "" : " (" + countdown(unix) + ")");
+  });
+}, 15000);
+
+async function createWallet() {
+  if (state.busy) return;
+  state.busy = true;
+  $("create").disabled = true;
+  say($("wallet-log"), "creating a wallet in this browser...");
+  try {
+    await PF.sdk();
+    state.wallet = PF.loadWallet("recipient") || await PF.createWallet("recipient");
+    state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
+    say($("wallet-log"), "wallet " + PF.short(state.wallet.publicKey) + " created in this browser");
+    await showWallet();
+    say($("wallet-log"), "asking the friendbot for testnet XLM and opening a PFT trustline...");
+    const b = await PF.ensureFunded(state.keypair, {
+      withPft: false,
+      say: (line) => say($("wallet-log"), line),
+    });
+    await showWallet();
+    say($("wallet-log"), "ready: " + b.xlm.toFixed(2) + " XLM for fees, trustline " + (b.trustline ? "open" : "missing"), "good");
+    card("c-wallet", "done");
+    $("fund").hidden = false;
+    unlockFlow();
+  } catch (e) {
+    say($("wallet-log"), PF.readableError(e), "bad");
+    $("create").disabled = false;
+  }
+  state.busy = false;
+}
+
+/* ----------------------------------------------------------------- request */
+
+async function readRequest() {
+  const raw = PF.codeFromPasted($("req-paste").value, "req");
+  if (!raw) { say($("req-log"), "paste the request you were sent first", "bad"); return; }
+  try {
+    const req = PF.decodeRequest(raw);
+    if (req.escrow && req.escrow !== PF.CFG.escrow) throw new Error("this request is for a different escrow contract");
+    state.request = req;
+    let contractNow = Math.floor(Date.now() / 1000);
+    try { contractNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
+    state.clockSkew = contractNow - Math.floor(Date.now() / 1000);
+    $("req-kv").hidden = false;
+    $("req-sender").textContent = PF.short(req.sender);
+    $("req-amount").textContent = PF.pft(req.net) + " " + PF.CFG.tokenCode;
+    setCountdown($("req-deadline"), req.deadline, fmtTime(req.deadline));
+    $("req-hash").textContent = String(req.quote).slice(0, 16) + "…";
+    $("req-paste-wrap").hidden = true;
+    $("req-read").hidden = true;
+    if (requestExpired()) {
+      say($("req-log"), "this request expired at " + fmtTime(req.deadline) + ", so it cannot be signed: the escrow refuses a lock whose deadline has passed. Ask the sender for a new request.", "bad");
+      card("c-request", "done");
+      unlockFlow();
+      return;
+    }
+    say($("req-log"), "request open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " from " + PF.short(req.sender), "good");
+    card("c-request", "done");
+    await loadFees();
+    unlockFlow();
+  } catch (e) {
+    say($("req-log"), PF.readableError(e), "bad");
+  }
+}
+
+function applyRequestFromUrl() {
+  const frag = new URLSearchParams(location.hash.slice(1));
+  const req = frag.get("req");
+  if (req) {
+    $("req-paste").value = location.href;
+    readRequest();
+    return true;
+  }
+  return false;
+}
+
+/* ------------------------------------------------------------------- fees */
+
+function renderRoutes() {
+  const box = $("routes");
+  box.textContent = "";
+  PF.CFG.routes.forEach((route) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.dataset.route = route;
+    b.setAttribute("aria-pressed", route === state.route ? "true" : "false");
+    const fee = state.fees[route];
+    b.textContent = PF.CFG.routeNames[route] + (fee === undefined || fee === null ? "" : " · " + (fee / 100).toFixed(2) + "%");
+    b.addEventListener("click", () => { state.route = route; renderRoutes(); renderChoice(); });
+    box.appendChild(b);
+  });
+}
+
+async function loadFees() {
+  const out = {};
+  await Promise.all(PF.CFG.routes.map(async (route) => {
+    try { out[route] = await PF.channelBps(route); } catch (e) { out[route] = null; }
+  }));
+  state.fees = out;
+  renderRoutes();
+  renderChoice();
+}
+
+async function renderChoice() {
+  // the split is a choice about where the money goes, so the second destination is offered as soon
+  // as a split is picked, before any request is read: it is the recipient's own address list
+  const second = $("leg2").value.trim();
+  $("leg2-wrap").hidden = state.split === "off";
+  if (state.split === "off") {
+    $("leg2-log").textContent = "";
+    $("leg2-log").removeAttribute("data-tone");
+  } else if (!second) {
+    $("leg2-log").textContent = "optional: leave it empty and both legs pay to your own wallet";
+    $("leg2-log").removeAttribute("data-tone");
+  } else if (PF.isAccountId(second)) {
+    $("leg2-log").textContent = "the other share pays to " + PF.short(second);
+    $("leg2-log").removeAttribute("data-tone");
+  } else {
+    $("leg2-log").textContent = "that is not a Stellar address (it starts with G and is 56 characters), so signing is blocked until it is fixed";
+    $("leg2-log").setAttribute("data-tone", "bad");
+  }
+  if (state.wallet) {
+    const legs = PF.splitLegs(state.wallet.publicKey, state.split, second);
+    $("ch-dest").textContent = legs.map(([to, bps]) => (bps / 100) + "% to " + PF.short(to)).join(", ");
+  } else {
+    $("ch-dest").textContent = "your wallet, once you create it";
+  }
+  if (!state.request) return;
+  const net = Number(state.request.net);
+  const bps = state.fees[state.route];
+  let fee = null;
+  try { fee = await PF.feeFor(net, state.route); } catch (e) { fee = bps === null || bps === undefined ? null : Math.floor(net * bps / 10000); }
+  $("ch-net").textContent = PF.pft(net) + " " + PF.CFG.tokenCode;
+  $("ch-fee").textContent = (fee === null ? "—" : PF.pft(fee) + " " + PF.CFG.tokenCode + " on " + (PF.CFG.routeNames[state.route] || state.route) + (bps === null || bps === undefined ? "" : " (" + bps + " bps, " + (bps / 100).toFixed(2) + "%)"));
+  $("ch-total").textContent = fee === null ? "—" : PF.pft(net + fee) + " " + PF.CFG.tokenCode;
+  $("choose-log").textContent = state.signed
+    ? "you signed this channel and split; sign again if you change them"
+    : "your choice is signed in the next step";
+  card("c-choose", state.signed ? "done" : "waiting");
+  $("sign").disabled = !(state.wallet && state.request) || state.busy;
+}
+
+/* ------------------------------------------------------------------- sign */
+
+async function signLock() {
+  if (state.busy || !state.wallet || !state.request) return;
+  if (requestExpired()) {
+    $("sign").disabled = true;
+    $("sign").textContent = "Request expired, ask for a new link";
+    say($("answer-log"), "this request expired at " + fmtTime(state.request.deadline) + ": the escrow refuses a lock whose deadline has passed, so nothing was signed and nothing was sent. Ask the sender for a new request.", "bad");
+    return;
+  }
+  state.busy = true;
+  $("sign").disabled = true;
+  say($("answer-log"), "reading the contract's fee for this channel, so the number you sign is the number it charges...");
+  try {
+    const S = PF.sdkSync();
+    const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
+    const net = Number(state.request.net);
+    const route = state.route;
+    // the fee is part of what the recipient agrees to, so it is read before signing and never
+    // guessed: a page that cannot read it has no number to put in front of them
+    let fee = null;
+    let total = null;
+    let feeError = null;
+    try {
+      fee = await PF.feeFor(net, route);
+      total = await PF.totalFor(net, route);
+    } catch (e) {
+      feeError = e;
+    }
+    if (feeError || fee === null || fee === undefined || total === null || total === undefined) {
+      throw new Error("the contract's fee for " + (PF.CFG.routeNames[route] || route) + " could not be read just now, so there is no number to sign against. This is a read failure on the escrow contract, not something you did. Nothing was signed and nothing was sent; try again in a moment.");
+    }
+    fee = Number(fee);
+    total = Number(total);
+    // a payout destination cannot be undone once the money is locked, so a mistyped address stops
+    // the signature here instead of becoming a payment to a stranger
+    const second = $("leg2").value.trim();
+    if (state.split !== "off" && second && !PF.isAccountId(second)) {
+      throw new Error("the second address is not a Stellar address, so nothing was signed and nothing was sent. A payout to a mistyped address cannot be undone: fix it, or clear it to pay both legs to your own wallet.");
+    }
+    const legs = PF.splitLegs(state.wallet.publicKey, state.split, second);
+    if (total !== net + fee) {
+      throw new Error("the contract answered with a fee and a total that do not add up for " + (PF.CFG.routeNames[route] || route) + ". Nothing was signed and nothing was sent; try again in a moment, and if it keeps happening the contract's channel table is what needs a look.");
+    }
+    const args = PF.lockArgs({
+      sender: state.request.sender,
+      recipient: state.wallet.publicKey,
+      net: Number(state.request.net),
+      route: state.route,
+      quoteHash: PF.bytesFromHex(state.request.quote),
+      deadline: Number(state.request.deadline),
+      legs,
+      dest: state.wallet.publicKey,
+    });
+    const { entry, expiresAtLedger } = await PF.signLockEntry({ keypair: kp, args });
+    const lock = PF.describeLock(entry);
+    const terms = PF.termsFromLock(lock, fee, total);
+    const sig = PF.signTerms({ keypair: kp, terms });
+    const code = PF.entryToCode(entry, terms, sig);
+    state.signed = { entry, code, terms, lock, expiresAtLedger };
+    $("answer-code").hidden = false;
+    $("answer-code").textContent = code;
+    $("answer-link-wrap").hidden = false;
+    // The link goes back to the sender, so it points at the sender page: opening it there fills the
+    // paste box and reads the answer. It used to point at this page, which landed the sender on the
+    // recipient flow instead.
+    const link = location.origin + "/send#choice=" + code;
+    $("answer-link").value = link;
+    // One button that copies exactly the string the sender's paste box reads, so a 2 kB answer does
+    // not have to be selected by hand: a hand-selection that drops the tail is the failure this
+    // removes, and the paste box still refuses a truncated answer with its own sentence.
+    $("answer-copy").onclick = async function () {
+      const text = $("answer-link").value;
+      try {
+        await navigator.clipboard.writeText(text);
+        say($("answer-log"), "copied the whole answer, " + text.length + " characters. Paste it into the sender's answer box.", "good");
+      } catch (e) {
+        $("answer-link").focus();
+        $("answer-link").select();
+        say($("answer-log"), "the browser would not let the page write to the clipboard, so the answer is selected instead: copy it with your own shortcut.", "bad");
+      }
+    };
+    say($("answer-log"), "signed. You agreed to " + PF.pft(net) + " " + PF.CFG.tokenCode + " to you" + (legs.length > 1 ? " (" + legs.map(([to, bps]) => (bps / 100) + "% to " + PF.short(to)).join(", ") + ")" : "") + ", a " + PF.pft(fee) + " " + PF.CFG.tokenCode + " channel fee, and " + PF.pft(total) + " " + PF.CFG.tokenCode + " paid by the sender. Your signature covers those numbers: if the contract's fee for this channel changes before the sender locks, their page refuses the lock and asks you to sign again. Send the link above to the sender. The signature is valid until ledger " + expiresAtLedger + " (about an hour).", "good");
+    card("c-answer", "done");
+    renderChoice();
+    waitForLock();
+  } catch (e) {
+    say($("answer-log"), PF.readableError(e), "bad");
+  }
+  state.busy = false;
+  $("sign").disabled = false;
+}
+
+/* -------------------------------------------------------------- the payment */
+
+function renderPayment(p) {
+  state.payment = p;
+  // the payment id is the way back to this card after a plain reload, so it is kept with the wallet
+  try { localStorage.setItem(LS_PAYMENT, JSON.stringify({ id: String(p.id), at: Date.now() })); } catch (e) { /* the page still works */ }
+  $("claim-kv").hidden = false;
+  // the payment-id field stays: a reader who has just read one payment usually has another to
+  // read, and hiding it left no way back to a second id without a reload
+  $("cl-id").textContent = "#" + p.id;
+  $("cl-status").textContent = p.status;
+  $("cl-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
+  // what lands in this browser's wallet is the leg that names it, which is not the net when the
+  // recipient split the payout to a second address: the two numbers have to be labelled apart
+  const mine = state.wallet ? state.wallet.publicKey : null;
+  const share = mine ? p.legs.filter((l) => l.to === mine).reduce((sum, l) => sum + Math.floor(Number(p.net) * l.bps / 10000), 0) : null;
+  const others = p.legs.filter((l) => l.to !== mine);
+  if (!mine) {
+    $("cl-share").textContent = "create a wallet to see which leg pays here";
+  } else if (!share) {
+    $("cl-share").textContent = "none of the legs pay to this wallet";
+  } else {
+    $("cl-share").textContent = PF.pft(share) + " " + PF.CFG.tokenCode + (others.length ? " · " + others.map((l) => (l.bps / 100) + "% to " + PF.short(l.to) + " as a separate payee").join(", ") : "");
+  }
+  const bpsNow = state.fees ? state.fees[p.route] : null;
+  $("cl-fee").textContent = PF.pft(p.fee) + " " + PF.CFG.tokenCode + " on " + (PF.CFG.routeNames[p.route] || p.route) + (bpsNow === null || bpsNow === undefined ? "" : " (" + bpsNow + " bps, " + (bpsNow / 100).toFixed(2) + "%)");
+  const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
+  setCountdown($("cl-deadline"), p.expiry, fmtTime(p.expiry), settled);
+  $("cl-hash").textContent = p.quoteHash.slice(0, 16) + "…";
+  $("cl-legs").textContent = p.legs.map((l) => (l.bps / 100) + "% to " + PF.short(l.to)).join(", ");
+  $("cl-dest").textContent = PF.short(p.dest);
+  $("claim-links").hidden = false;
+  $("l-track").href = "./track.html?id=" + p.id;
+  // "Check the receipt" used to open the empty checker, which fills its box with the sample receipt
+  // for payment 109: the visitor asked about this payment and got a verdict about another one. The
+  // link is built from this payment's own lock and settlement transactions, once per payment.
+  if (settled && state.receiptFor !== p.id) {
+    state.receiptFor = p.id;
+    buildReceiptLink(p);
+  }
+  const claimable = p.status === "LOCKED" && p.recipient === (state.wallet && state.wallet.publicKey) && p.expiry > Date.now() / 1000;
+  $("claim-do").hidden = false;
+  $("claim-do").disabled = !claimable;
+  card("c-claim", p.status === "LOCKED" ? "waiting" : "done");
+  if (p.recipient !== (state.wallet && state.wallet.publicKey)) {
+    say($("claim-log"), "payment #" + p.id + " was locked to " + PF.short(p.recipient) + ", which is not this browser's wallet, so this page cannot claim it", "bad");
+  } else if (p.status === "CLAIMED") {
+    // CLAIMED alone does not say who claimed it, and a page that shows CLAIMED right after a refused
+    // click reads as if the click worked. The claim outcome decides the sentence.
+    const c = state.claim;
+    if (c && c.mine) {
+      say($("claim-log"), "payment #" + p.id + " is CLAIMED: the claim this browser signed is the one that settled it" + (c.hash ? " (tx " + String(c.hash).slice(0, 10) + "…)" : "") + ", and the escrow paid the legs on chain, to the address each leg names", "good");
+    } else if (c && c.reason === "already") {
+      say($("claim-log"), "payment #" + p.id + " is CLAIMED, but not by the click you just made: a claim was recorded before it, so the escrow refused yours. Nothing was paid out of the escrow by this click; the only cost a refused claim can carry is the network fee for the attempt, and that fee is spent only if the attempt reached the network. The claim that settled it was signed by " + PF.short(p.recipient) + ", the address this payment pays to. Check the settlement transaction on Track before treating this payment as yours.", "bad");
+    } else if (state.wallet && p.recipient === state.wallet.publicKey) {
+      // the payment pays to this wallet, and only that address can claim it: so this wallet signed
+      // the claim, and this page simply was not open when it landed. Saying "someone else claimed
+      // it" here would read as if the money had been taken by a stranger.
+      say($("claim-log"), "payment #" + p.id + " is CLAIMED: this wallet signed the claim and this page was reloaded after it landed. The escrow paid the legs on chain, to the address each leg names.", "good");
+    } else {
+      say($("claim-log"), "payment #" + p.id + " is CLAIMED: the escrow paid the legs on chain, to the address each leg names. This page did not sign that claim; it was signed by " + PF.short(p.recipient) + ", the address this payment pays to.", "good");
+    }
+  } else if (p.status === "RECLAIMED") {
+    say($("claim-log"), "payment #" + p.id + " was reclaimed by the sender after the deadline", "bad");
+  } else if (p.expiry <= Date.now() / 1000) {
+    $("claim-do").textContent = "Claim to my wallet (deadline passed)";
+    say($("claim-log"), "the deadline has passed, so this payment can no longer be claimed", "bad");
+  } else {
+    say($("claim-log"), "payment #" + p.id + " is held by the escrow until the deadline. Claiming is signed by this browser's wallet.", "good");
+    // while the money is still in the escrow it can still move without this page doing anything:
+    // the sender can reclaim it the moment the deadline passes, so the card keeps reading the
+    // contract instead of offering a Claim button for a payment that is already gone
+    watchStatus();
+  }
+}
+
+/* A receipt this page can hand over is the one the check page can confirm: every value below is
+ * read from the contract and the two transactions, so the checker compares them with the chain
+ * rather than with this page. If either transaction cannot be found, the link falls back to Track,
+ * which builds the same receipt from the escrow's own events. */
+async function buildReceiptLink(p) {
+  try {
+    const txs = await PF.findPaymentTxs(p);
+    if (!txs.lock || !txs.settlement) throw new Error("the lock or the settlement transaction was not found");
+    const receipt = {
+      kind: "payoutfirst.receipt.chain.v1",
+      network: "testnet",
+      escrow: PF.CFG.escrow,
+      payment_id: Number(p.id),
+      quote_hash: p.quoteHash,
+      sender: p.sender,
+      recipient: p.recipient,
+      account: p.recipient,
+      net: String(p.net),
+      fee: String(p.fee),
+      deadline: String(p.expiry),
+      payout_address: p.dest,
+      legs: p.legs.map((l) => ({ to: l.to, bps: l.bps })),
+      channel: p.route,
+      asset: PF.CFG.tokenCode + ":" + PF.CFG.tokenIssuer,
+      token: PF.CFG.token,
+      settlement_kind: p.status === "RECLAIMED" ? "reclaim" : "claim",
+      settlement_tx: txs.settlement.hash,
+      settlement_ledger: txs.settlement.ledger,
+      claim_closed_at: txs.settlement.created_at,
+      lock_tx: txs.lock.hash,
+      lock_ledger: txs.lock.ledger,
+    };
+    $("l-receipt").href = location.origin + "/receipt#r=" + encodeURIComponent(JSON.stringify(receipt));
+    $("l-receipt").textContent = "The receipt for this payment";
+  } catch (e) {
+    $("l-receipt").href = "./track.html?id=" + p.id;
+    $("l-receipt").textContent = "Open payment " + p.id + " on Track";
+  }
+}
+
+let statusPoll = null;
+function watchStatus() {
+  if (statusPoll) return;
+  statusPoll = setInterval(async () => {
+    if (!state.payment) { clearInterval(statusPoll); statusPoll = null; return; }
+    try {
+      const p = await PF.readPayment(state.payment.id);
+      if (p.status !== state.payment.status) {
+        renderPayment(p);
+        if (p.status !== "LOCKED") { clearInterval(statusPoll); statusPoll = null; }
+      }
+    } catch (e) { /* the next tick tries again */ }
+  }, 8000);
+}
+
+async function readClaimById(id) {
+  if (!id) return;
+  say($("claim-log"), "reading payment #" + id + " from the contract...");
+  // a claim outcome belongs to one payment: reading another must not inherit it
+  state.claim = null;
+  state.receiptFor = null;
+  try {
+    const p = await PF.readPayment(id);
+    renderPayment(p);
+  } catch (e) {
+    say($("claim-log"), PF.readableError(e), "bad");
+    // a failed read must not leave the previous payment's card on screen looking like an answer
+    state.payment = null;
+    $("claim-kv").hidden = true;
+    $("claim-do").hidden = true;
+    $("claim-links").hidden = true;
+  }
+}
+
+async function claim() {
+  if (state.busy || !state.payment) return;
+  state.busy = true;
+  $("claim-do").disabled = true;
+  say($("claim-log"), "signing the claim with this browser's wallet...");
+  try {
+    const S = PF.sdkSync();
+    const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
+    const res = await PF.claimPayment({ id: state.payment.id, keypair: kp });
+    // this click produced a transaction, so this click is the claim that settled the payment
+    state.claim = { mine: true, hash: res.hash };
+    say($("claim-log"), "claimed by this browser: tx " + res.hash, "good");
+    $("claim-links").hidden = false;
+    const a = document.createElement("a");
+    a.href = PF.txLink(res.hash);
+    a.textContent = "transaction";
+    $("claim-links").appendChild(a);
+    const p = await PF.readPayment(state.payment.id);
+    renderPayment(p);
+    await showWallet();
+  } catch (e) {
+    // A refused claim is not always an error the reader can act on: the usual reason is that the
+    // payment was already claimed, here or in another browser, or that the deadline passed. Read
+    // the payment back, record which of those it was, and re-render the card: otherwise the status
+    // row keeps saying LOCKED and the log keeps the contract's number with no meaning attached.
+    // a duplicate of a transaction this session already sent is not a new send: the hash is the one
+    // this session recorded earlier, and the page says so instead of implying this click produced it
+    const already = e && e.alreadySent ? "This session already submitted that exact transaction, so nothing new was sent: the hash is the one it recorded earlier. " : "";
+    const why = already + PF.readableError(e);
+    let handled = false;
+    try {
+      const now = await PF.readPayment(state.payment.id);
+      const status = String(now.status || "").toLowerCase();
+      if (status === "claimed" || now.claimed === true || now.claimTx) {
+        state.claim = { mine: false, reason: "already" };
+        handled = true;
+      } else if (Number(now.expiry) && Number(now.expiry) < Math.floor(Date.now() / 1000)) {
+        state.claim = { mine: false, reason: "deadline" };
+        handled = true;
+      }
+      if (handled) {
+        // the card now says whose claim it was; the escrow's own refusal stays on the same line so
+        // the reader sees both what the contract answered and what it means for this click
+        renderPayment(now);
+        say($("claim-log"), ($("claim-log").textContent || "") + " The escrow's answer to this click: " + why, "bad");
+      }
+    } catch (readErr) { /* the payment could not be read; the original message stands */ }
+    if (!handled) say($("claim-log"), why, "bad");
+    $("claim-do").disabled = false;
+  }
+  state.busy = false;
+}
+
+/* --------------------------------------------------------------- the watcher */
+
+/* The recipient has no message from the sender once the lock lands, so the page watches the
+ * contract: the quote hash is this request's own random id, so a payment carrying it is this
+ * payment and no other. It only reads when the payment count moves. */
+function waitForLock() {
+  if (state.poll || !state.request) return;
+  state.poll = setInterval(async () => {
+    if (!state.payment) {
+      try {
+        const n = await PF.paymentCount();
+        if (n > state.lastCount) {
+          state.lastCount = n;
+          for (let id = n; id >= Math.max(1, n - 3); id--) {
+            const p = await PF.readPayment(id);
+            if (p.quoteHash === state.request.quote) {
+              renderPayment(p);
+              clearInterval(state.poll);
+              state.poll = null;
+              return;
+            }
+          }
+        }
+      } catch (e) { /* the next tick tries again */ }
+    } else if (state.payment.status === "LOCKED") {
+      try {
+        const p = await PF.readPayment(state.payment.id);
+        if (p.status !== state.payment.status) renderPayment(p);
+      } catch (e) { /* keep the last reading */ }
+    }
+  }, 6000);
+}
+
+/* The deadline is the escrow's, not this browser's: the skew is measured once when the request is
+   read, so a clock that is a few minutes off does not decide whether signing is offered. */
+function requestExpired() {
+  if (!state.request || !Number(state.request.deadline)) return false;
+  return Number(state.request.deadline) <= Math.floor(Date.now() / 1000) + (state.clockSkew || 0);
+}
+
+function unlockFlow() {
+  const hasWallet = !!state.wallet;
+  const hasRequest = !!state.request;
+  card("c-wallet", hasWallet ? "done" : "waiting");
+  card("c-request", hasRequest ? "done" : hasWallet ? "waiting" : "off");
+  card("c-choose", hasRequest ? "waiting" : "off");
+  card("c-answer", hasRequest ? "waiting" : "off");
+  card("c-claim", "waiting");
+  $("req-read").disabled = !hasWallet;
+  $("sign").disabled = !(hasWallet && hasRequest) || !!state.signed || requestExpired();
+  $("sign").textContent = hasRequest && requestExpired() ? "Request expired, ask for a new link" : "Sign this lock";
+  $("create").hidden = hasWallet;
+  // the card has to catch up with what just happened on this page: once the wallet exists the
+  // request is signed by it, and the line that asked for a wallet is no longer true
+  if (hasWallet && hasRequest) {
+    say($("req-log"), "request open: " + PF.pft(state.request.net) + " " + PF.CFG.tokenCode + " from " + PF.short(state.request.sender), "good");
+  } else if (!hasWallet) {
+    say($("req-log"), "create a wallet first: the request is signed by it");
+  }
+  // a claim link opened before this browser had a wallet showed the terms with Claim disabled.
+  // The button is decided by the wallet, so it has to be decided again now that there is one.
+  if (state.payment) renderPayment(state.payment);
+}
+
+async function boot() {
+  card("c-wallet", "waiting");
+  card("c-request", "off");
+  card("c-choose", "off");
+  card("c-answer", "off");
+  card("c-claim", "off");
+  $("create").addEventListener("click", createWallet);
+  $("fund").addEventListener("click", createWallet);
+  $("req-read").addEventListener("click", readRequest);
+  $("sign").addEventListener("click", signLock);
+  // the page prints ids as "#116", so a reader types what they see: strip everything that is not a
+  // digit rather than handing BigInt a string it cannot convert
+  $("claim-read").addEventListener("click", () => readClaimById(String($("claim-id").value).replace(/\D/g, "")));
+  $("claim-do").addEventListener("click", claim);
+  document.querySelectorAll("#splits .chip").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.split = b.dataset.split;
+      document.querySelectorAll("#splits .chip").forEach((o) => o.setAttribute("aria-pressed", o === b ? "true" : "false"));
+      renderChoice();
+    });
+  });
+  $("leg2").addEventListener("input", () => { renderChoice(); });
+
+  state.wallet = PF.loadWallet("recipient");
+  try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
+  if (state.wallet) {
+    state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
+    await showWallet();
+  }
+  renderRoutes();
+  unlockFlow();
+
+  // a link pasted into a tab that already has this page open changes only the hash, so the same
+  // work has to happen on a hash change as on a cold load: otherwise a claim link does nothing in
+  // a tab that is already sitting on /receive
+  function applyUrlState() {
+    const claimParam = new URLSearchParams(location.hash.slice(1)).get("claim");
+    if (claimParam) {
+      // someone arriving from a claim link wants the payment, not a five step form: the steps that
+      // only make sense when you are answering a request are taken off the page
+      document.body.classList.add("claim-only");
+      $("claim-id").value = claimParam;
+      readClaimById(claimParam);
+    } else {
+      // no id in the URL: come back to the payment this browser was already looking at
+      try {
+        const stored = JSON.parse(localStorage.getItem(LS_PAYMENT) || "null");
+        if (stored && stored.id) {
+          $("claim-id").value = stored.id;
+          // This is a convenience, not a claim that the payment is current: say so, with the id,
+          // so a returning reader knows they are looking at an older payment and not a new one. It
+          // goes after the read, because the read writes its own line into the same log.
+          readClaimById(stored.id).then(function () {
+            say($("claim-log"), "showing payment " + stored.id + ", which this browser looked at earlier. It is an older payment, not a new one: paste a request above, or open a claim link, to work on a different payment.");
+          });
+        }
+      } catch (e) { /* a broken entry must not break the page */ }
+    }
+    if (!applyRequestFromUrl() && state.request === null) {
+      // nothing in the URL: leave the paste box open
+    }
+  }
+  applyUrlState();
+  window.addEventListener("hashchange", applyUrlState);
+  if (state.wallet && state.request) waitForLock();
+}
+
+boot();
