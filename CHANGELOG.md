@@ -1,15 +1,28 @@
 # Changelog
 
+## v1.0.18 — 2026-12-26
+
+- A receipt that arrives inside the link is the one checked, so the verdict belongs to the JSON on screen; a link that cannot be read is refused with an empty box instead of falling through to the sample receipt; and a run overtaken by a newer click no longer lands its verdict on top of it, because every run carries its own token and only the newest one may write.
+- The receipt verdict names every value that disagrees instead of implying there is only one.
+- A request past its deadline cannot be signed: the page measures the contract's clock when it reads the request, the button says "Request expired, ask for a new link" and is disabled, and the signing path refuses the click as well.
+- After a claim, "Check the receipt" opens that payment's receipt, built from its own lock and settlement transactions, instead of the empty checker whose box starts with another payment's sample.
+- A claim this browser's wallet signed is not reported as someone else's after a reload, and a duplicate of a transaction the session already sent is named as one rather than as a new send.
+- A new request marks the payment above it as an earlier one; the claim card shows the new status as soon as the transaction lands; every countdown on a page moves on the same second; and `/send` has copy buttons for the address and the request link.
+- `/send` refuses a deadline under five minutes or over thirty days, because the escrow stores an entry's time-to-live as (deadline - now + grace) / 5 in a u32.
+- The front page says when a channel fee could not be read, and offers the way to retry, instead of showing "reading..." forever.
+- The boot scripts of `/send` and `/receive` are served as `send.js` and `receive.js` and `/reconcile`'s page script as `reconcile.js`, so `script-src` is `'self'` on all four pages with no inline script; `/receipt` and `/reconcile` carry a Content-Security-Policy, and the duplicate headers on `/send` are gone.
+- The faucet's two limits are claimed atomically in D1 when the `DB` binding is present, with the address slot released if the per-IP limit refuses the request; without the binding the KV path stays and the response names the store that answered. Schema in `migrations/0001_faucet_limits.sql`. Moving to D1 reset the per-address allowance once, at 2026-12-26T10:53Z, so an address funded before that point can receive one more drip; the old KV keys were not seeded into D1.
+- `check_deployment.py` checks the effect of `_headers` against the headers the site sends, counts a 405 on a function route as a route that exists, hashes every served file, and reports the wasm it could not re-derive for the escrow and the account separately.
+- The dead `contractAdapter` is deleted rather than repaired; nothing in `staging/` reads `status()`, because it never reports `EXPIRED` and `payment_view` is the only status the contract guarantees; the README's wasm read is the two-call RPC procedure that actually works; the judge page no longer numbers Track as a step; and the front page's fee rows say when a read failed.
+
 ## v1.0.17 — 2026-12-26
 
 - Every countdown on a page keeps counting while it is on screen: the request line and the restored-request line on `/send`, and the request and claim deadlines on `/receive`.
 - A refused claim says whose claim it was. The page records whether its own click produced the settlement, and when a claim was recorded before it, it says so, names the address the payment pays to, and re-renders the card instead of leaving the status row on LOCKED.
-- A receipt that arrives in the link is the one checked, so the verdict belongs to the JSON on screen; a link that cannot be read is refused instead of falling through to the sample receipt, and a run overtaken by a newer click no longer lands its verdict on top of it.
-- The receipt verdict says what time it was read from the chain, and names every value that disagrees rather than implying there is only one.
 - Track reads the escrow again when a locked payment's deadline passes while the page is open.
 - The judge page says, step by step, which value is a chain fact and which is this site's own rendering.
-- `check_deployment.py` hashes every file the deployment serves, and says plainly when the wasm cannot be re-derived here.
-- Security headers: HSTS on every path, and a Content-Security-Policy on `/send`, `/receive`, `/receipt` and `/reconcile`.
+- Security headers: HSTS on every path, and a Content-Security-Policy on `/send` and `/receive`.
+- `check_deployment.py` hashes the files the deployment serves and says plainly when the wasm cannot be re-derived here; the receipt verdict says what time it was read from the chain.
 - The dead widget in `embed/` is removed; `/api/pubkey` no longer advertises a paid quote, and the README says what `/api/quote` actually answers.
 
 ## v1.0.16 — 2026-12-26
