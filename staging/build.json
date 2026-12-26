@@ -1,5 +1,5 @@
 {
-  "tag": "v1.0.6",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/releases/tag/v1.0.6",
+  "tag": "v1.0.4",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/releases/tag/v1.0.4",
   "note": "The commit and the CI run for this build are the ones the release page for this tag names, so the stamp cannot drift from the build it describes. scripts/check_deployment.py compares the deployed files against the tagged tree and fails when they differ."
 }

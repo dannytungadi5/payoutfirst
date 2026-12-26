@@ -443,7 +443,17 @@ async function run() {
       const kindState = p.settlement_kind === "claim" ? "CLAIMED" : p.settlement_kind === "reclaim" ? "RECLAIMED" : "unknown";
       matches = compare("Status", kindState, view.status) && matches;
     }
-    if (p.escrow !== KNOWN_ESCROW) line("info", "Different escrow contract", p.escrow);
+    // A different escrow contract is not a note, it is the end of the check: this page reads the
+    // escrow it knows, and a receipt naming another contract has not been verified by anything
+    // here. It fails closed rather than printing CHAIN-VERIFIED with an aside.
+    if (p.escrow !== KNOWN_ESCROW) {
+      line("fail", "Different escrow contract", String(p.escrow) + " · this page only verifies " + KNOWN_ESCROW);
+      matches = false;
+    }
+    if (p.network !== undefined && p.network !== "testnet") {
+      line("fail", "Network", String(p.network) + " · this page only reads Stellar testnet");
+      matches = false;
+    }
 
     // the asset: the token contract the escrow recorded is the chain fact, and the code the
     // receipt names has to be the name that token contract answers with
@@ -469,7 +479,9 @@ async function run() {
         } catch (e) {
           // the token contract did not answer its name: the address is still checked, and the page
           // says plainly that the code itself was not read from the chain
-          line("info", "Asset code not read from the chain", `${assetFull} · the token contract did not answer name(): ${String(e.message || e).slice(0, 120)}`);
+          // the token contract did not answer: the code cannot be confirmed, so this is not a pass
+          line("fail", "Asset code not read from the chain", `${assetFull} · the token contract did not answer name(): ${String(e.message || e).slice(0, 120)}`);
+          matches = false;
         }
       }
     } catch (e) {

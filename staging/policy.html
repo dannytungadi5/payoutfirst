@@ -66,6 +66,7 @@
     <li><strong>The limit cannot be dodged by locking.</strong> A <code>lock</code> in which this account is the sender is refused: it would move the account's own funds and let it spend without the limit applying.</li>
     <li><strong>No admin and no upgrade path.</strong> There is no setter for the signer, the allowlist, the limit or the period. Changing any of them means deploying a new account.</li>
   </ol>
+  <p class="fine"><strong>What it does not cover.</strong> The account checks the destination address against the allowlist and the amount against the period limit. It does not bind the muxed id, so a muxed id on an allowlisted address is not refused by this policy: the money still arrives at that address, but the account cannot tell you which sub-account it was tagged for.</p>
 
   <h2>The one settlement the policy authorised</h2>
   <p>Payment 8 on the canonical escrow is the settlement this account authorised. The receipt for it names the account, the quote, the asset and the settlement transaction, and <code>python3 scripts/verify_receipt.py evidence/receipt-8-v2.json</code> checks all of that against the chain:</p>
