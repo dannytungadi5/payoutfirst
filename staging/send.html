@@ -137,7 +137,7 @@
     <div class="links-inline" id="pay-links" hidden>
       <a id="l-track" href="./track.html">Track this payment</a>
       <a id="l-receipt" href="./receipt.html">Check the receipt</a>
-      <a id="l-tx" href="#" hidden>Lock transaction</a>
+      <a id="l-tx" hidden>Lock transaction</a>
     </div>
   </section>
 
@@ -421,8 +421,7 @@ async function lock() {
     $("p-claim").textContent = location.origin + "/receive.html#claim=" + id;
     $("pay-links").hidden = false;
     $("l-track").href = "./track.html?id=" + id;
-    $("l-tx").href = PF.txLink(res.hash);
-    $("l-tx").hidden = false;
+    setTxLink(res.hash, "Lock transaction");
     $("check").hidden = false;
     say($("ans-log"), "locked payment #" + id + " - tx " + res.hash, "good");
     card("c-pay", "waiting");
@@ -444,17 +443,25 @@ function storedPayment() {
 /* The transaction hashes are the proof a reader can check, so they live with the payment id rather
  * than only in the log line of the moment: a reload must still show the lock, and after a reclaim
  * the reclaim transaction replaces it. */
+/* A transaction link exists only when there is a transaction. A placeholder anchor with "#" is a
+ * dead end that looks like a link, so this either sets a real explorer target or removes the link
+ * from the page entirely. */
+function setTxLink(hash, label) {
+  const el = $("l-tx");
+  const real = /^[0-9a-f]{64}$/i.test(String(hash || ""));
+  if (!real) { el.hidden = true; el.removeAttribute("href"); el.textContent = "Lock transaction"; return; }
+  el.href = PF.txLink(hash);
+  el.textContent = label;
+  el.hidden = false;
+}
+
 function showStoredTx(id) {
   const stored = storedPayment();
   if (String(stored.id) !== String(id)) return;
   if (stored.reclaimTx) {
-    $("l-tx").href = PF.txLink(stored.reclaimTx);
-    $("l-tx").textContent = "Reclaim transaction";
-    $("l-tx").hidden = false;
+    setTxLink(stored.reclaimTx, "Reclaim transaction");
   } else if (stored.lockTx) {
-    $("l-tx").href = PF.txLink(stored.lockTx);
-    $("l-tx").textContent = "Lock transaction";
-    $("l-tx").hidden = false;
+    setTxLink(stored.lockTx, "Lock transaction");
   }
 }
 
