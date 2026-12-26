@@ -196,7 +196,8 @@ function restoreAnswer(sameRequest) {
     }
     const signer = String((answer.terms && answer.terms.signer) || "");
     if (!state.wallet || !state.wallet.publicKey || signer !== state.wallet.publicKey) {
-      say($("answer-log"), "an answer this browser saved earlier was signed by a different wallet (" + PF.short(signer || "unknown") + ") than the one on this page (" + PF.short((state.wallet && state.wallet.publicKey) || "none") + "), so it was not put back. Sign the request again with this wallet.", "bad");
+      const who = signer ? " (" + PF.short(signer) + ")" : "";
+      say($("answer-log"), "an answer this browser saved earlier was signed by a different wallet" + who + " than the one on this page (" + PF.short((state.wallet && state.wallet.publicKey) || "none") + "), so it was not put back. Sign the request again with this wallet.", "bad");
       return;
     }
     if (!PF.verifyTerms({ terms: answer.terms, sigHex: answer.sig, publicKey: state.wallet.publicKey })) {
