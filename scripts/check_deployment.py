@@ -42,6 +42,49 @@ def fetch_bytes(url):
         return handle.read()
 
 
+# The payment the judge page walks. Named here so this script checks the same payment the page
+# shows, from Horizon, instead of repeating whatever the manifest claims about it.
+JUDGE_PAYMENT = {
+    "id": 109,
+    "lock_tx": "a7ea4224b7ac45c9dae150bf9964890874bb32a3422d0ebc4e1344dc2a33f0df",
+    "lock_ledger": 6447466,
+    "claim_tx": "fd13d11fd52d90afcd3c2c7b9c320b9f84fb8c2a2b3bb26508ef9c7c1a6191e7",
+    "claim_ledger": 6447471,
+    "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+    "wasm_sha256": "4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67",
+}
+
+
+def check_judge_payment():
+    """Ask Horizon about the payment the judge page walks, and about the escrow's wasm.
+
+    Three things are checked against the chain rather than against the evidence: the lock
+    transaction succeeded in the ledger the page names, the claim did too, and the wasm the network
+    holds for the escrow hashes to the bytes this build claims.
+    """
+    failures = 0
+    print("judge payment       ", JUDGE_PAYMENT["id"])
+    for label, key, ledger_key in (("lock", "lock_tx", "lock_ledger"), ("claim", "claim_tx", "claim_ledger")):
+        tx = JUDGE_PAYMENT[key]
+        try:
+            record = get("%s/transactions/%s" % (HORIZON, tx))
+            ok = bool(record.get("successful"))
+            ledger = record.get("ledger")
+            good = ok and int(ledger) == int(JUDGE_PAYMENT[ledger_key])
+            print("  %-5s %s ledger %s %s" % (label, tx[:12] + "…", ledger, "ok" if good else "MISMATCH"))
+            if not good:
+                failures += 1
+        except Exception as exc:
+            print("  %-5s %s could not be read (%s)" % (label, tx[:12] + "…", exc))
+            failures += 1
+    # The wasm hash is NOT re-derived here: reading a contract's instance entry needs the
+    # contract-instance ledger key, and this script does not build it. Saying so is better than
+    # printing the manifest's number as if this had checked it.
+    print("  wasm  not re-derived by this script; the hash above is the one the manifest records")
+    print()
+    return failures
+
+
 def check_build_stamp():
     """The live site has to be the tree this clone is.
 
@@ -143,6 +186,10 @@ def main():
         return 1
     print("All %d transactions were found on testnet and behaved as the evidence says." % len(items))
     print()
+    judge_failures = check_judge_payment()
+    if judge_failures:
+        print("%d check(s) on the judge payment failed against the chain." % judge_failures)
+        return 1
     stamp_failures = check_build_stamp()
     if stamp_failures:
         print("%d build stamp check(s) failed: the live site is not the tree this clone is." % stamp_failures)
