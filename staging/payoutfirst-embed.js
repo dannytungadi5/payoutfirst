@@ -5,6 +5,14 @@
  * both of them, because the contract requires both sides to agree before any money moves.
  *
  * This file owns the chain and the state; pf-view.js owns the pixels.
+ *
+ * It is an ES module and must be loaded as one (`<script type="module" src="./payoutfirst-embed.js">`,
+ * which is what index.html does). Loaded as a classic script it cannot parse its `import` and will
+ * throw, so there is no non-module build of it.
+ *
+ * What it exposes is exactly one global, set at the end of this file: `window.PayoutFirst = { boot,
+ * state }`. There is no init(container, options): the page it lives on owns the markup, and this
+ * file drives it in place.
  */
 
 import { createView } from "./pf-view.js";
