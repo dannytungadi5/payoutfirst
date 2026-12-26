@@ -83,5 +83,11 @@
     "added_at_utc": "2026-12-26T00:41:00Z",
     "what": "After this run, one block was added at the top of the landing page so the proof can be checked without running the demo: three links, to a settlement that verifies against the chain (payment 99, the one this run settled), to the account policy read live, and to the reconciliation page. Nothing else changed: no evidence file, no page logic beyond that block, and no contract. The run recorded above was not re-run and its steps are exactly as they were.",
     "measured": "At 1440x900 the block sits between 743 and 764 px, so it is above the fold, and the problem statement above it still ends at 565 px. At 360, 390 and 414 px the document width equals the viewport width and every link is inside it. The receipt link opens payment 99's receipt and reads CHAIN-VERIFIED."
+  },
+  "doc_fix_after_freeze": {
+    "added_at_utc": "2026-12-26T01:02:00Z",
+    "what": "One sentence in README.md was corrected. It told a reader to clone \"the branch that carries the contracts, not the default branch\", which was left over from when the work sat on a feature branch; the clone command under it was always the plain one, so the sentence sent a reader looking for a branch that does not exist. It now says to clone the repository and check out the frozen tag, and the clone block gained the one checkout line. Nothing else in the repository changed.",
+    "stray_file_report": "A duplicate file named \"receive (2).html\" was reported in staging. Checked: the staging/ tree at this commit has no such name, and the deployed site answers that path with the landing page and a 200, which is how it answers every path that does not exist. Nothing was deleted because nothing was there.",
+    "unchanged": "The judge run recorded above was not re-run. Its steps, hashes, ledgers and payment id are exactly as they were."
   }
 }
