@@ -530,7 +530,20 @@ async function claim() {
     renderPayment(p);
     await showWallet();
   } catch (e) {
-    say($("claim-log"), PF.readableError(e), "bad");
+    // A refused claim is not always an error the reader can act on: the usual reason is that the
+    // payment was already claimed, here or in another browser, or that the deadline passed. Read
+    // the payment back and say which it is instead of printing the contract's number alone.
+    let extra = "";
+    try {
+      const now = await PF.readPayment(state.payment.id);
+      const status = String(now.status || "").toLowerCase();
+      if (status === "claimed" || now.claimed === true || now.claimTx) {
+        extra = " This payment has already been claimed: the escrow pays a payment once, so if another browser or another tab claimed it first, nothing is left for this one. Nothing was taken from your wallet.";
+      } else if (Number(now.deadline) && Number(now.deadline) < Math.floor(Date.now() / 1000)) {
+        extra = " The deadline for claiming this payment has passed, so the escrow refuses the claim and the sender can reclaim it.";
+      }
+    } catch (readErr) { /* the payment could not be read; the original message stands */ }
+    say($("claim-log"), PF.readableError(e) + extra, "bad");
     $("claim-do").disabled = false;
   }
   state.busy = false;
@@ -639,7 +652,13 @@ async function boot() {
       // no id in the URL: come back to the payment this browser was already looking at
       try {
         const stored = JSON.parse(localStorage.getItem(LS_PAYMENT) || "null");
-        if (stored && stored.id) { $("claim-id").value = stored.id; readClaimById(stored.id); }
+        if (stored && stored.id) {
+          $("claim-id").value = stored.id;
+          readClaimById(stored.id);
+          // This is a convenience, not a claim that the payment is current: say so, with the id,
+          // so a returning reader knows they are looking at an older payment and not a new one.
+          say($("claim-log"), "showing payment " + stored.id + ", which this browser looked at earlier. It is an older payment, not a new one: paste a request above, or open a claim link, to work on a different payment.");
+        }
       } catch (e) { /* a broken entry must not break the page */ }
     }
     if (!applyRequestFromUrl() && state.request === null) {
