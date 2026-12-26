@@ -206,7 +206,7 @@ function restoreAnswer(sameRequest) {
     }
     $("answer-link-wrap").hidden = false;
     $("answer-link").value = link;
-    say($("answer-log"), "this browser signed an answer to this request earlier, and its signature checks out against this wallet. The link is below; sign again if the request has changed.", "good");
+    say($("answer-log"), "this browser signed an answer to this request earlier, and its signature checks out against this wallet. The answer box above holds the link; sign again if the request has changed.", "good");
   } catch (e) { /* a broken entry must not break the page */ }
 }
 
