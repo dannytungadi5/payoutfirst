@@ -487,6 +487,10 @@ a.track { color: var(--ink); text-decoration: underline; text-underline-offset: 
 .tape a { color: var(--acid); text-decoration: none; border-bottom: 1px solid rgba(204, 255, 0, .4); }
 .tape a:hover { background: rgba(204, 255, 0, .12); }
 .mono-wrap { word-break: break-all; }
+
+/* An escrow address in a sentence is longer than a 390px column. Wrapping it keeps the page at
+   the viewport width instead of pushing a horizontal scrollbar onto every section. */
+p code, li code, dd code, td code, h3 code { overflow-wrap: anywhere; word-break: break-word; }
 .tape-txs { display: flex; flex-direction: column; gap: 2px; }
 
 /* ---------------------------------------------------------------- colophon */

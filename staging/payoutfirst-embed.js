@@ -160,13 +160,28 @@ const state = {
 let view = null;
 let timers = { clock: null, quote: null };
 
-function restoreWallets() {
+async function restoreWallets() {
+  let S = null;
+  try { S = await sdk(); } catch (e) { S = null; }
   for (const role of ["sender", "recipient"]) {
     const raw = localStorage.getItem(LS[role]);
     if (!raw) continue;
     try {
       const w = JSON.parse(raw);
-      if (w && w.publicKey && w.secret) state.wallet[role] = w;
+      if (!w || !w.publicKey || !w.secret) continue;
+      // A saved secret and a saved address can both look right and belong to different key pairs.
+      // The keypair built from the secret is the only thing that can tell, so it is compared here,
+      // the same check the main page runs: an address on screen that would not be the address that
+      // signs is worse than no wallet at all.
+      if (!S) { state.wallet[role] = w; continue; }
+      let same = false;
+      try { same = S.Keypair.fromSecret(w.secret).publicKey() === w.publicKey; } catch (e) { same = false; }
+      if (same) {
+        state.wallet[role] = w;
+      } else {
+        localStorage.removeItem(LS[role]);
+        state.log = "the saved " + role + " wallet's secret key and public key do not belong to the same key pair, so it was cleared. Create a new wallet to carry on.";
+      }
     } catch (e) { /* a broken entry must not break the page */ }
   }
   const p = localStorage.getItem(LS.payment);
@@ -887,7 +902,7 @@ async function boot() {
   wireReset();
   view.onAction("fund", retryFunding);
 
-  restoreWallets();
+  await restoreWallets();
   paint();
 
   try {

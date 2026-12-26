@@ -90,6 +90,145 @@
 
   <p class="usp" id="usp">The recipient picks the route, the sender locks the quote, and the escrow pays exactly what was agreed. No correspondent bank in the middle, and a receipt anyone can check.</p>
   <style>.usp{margin:18px 0 0;max-width:62ch;font-size:clamp(17px,2.2vw,21px);line-height:1.4;font-weight:600}</style>
+  <section class="stage" id="stage" data-phase="idle" aria-label="Two-party payment demo">
+      <svg class="wire wire-h" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength="100" class="w-ghost" d="M0,50 L100,50" />
+        <path pathLength="100" class="w-under" d="M0,50 L46,50" />
+        <path pathLength="100" class="w-line w-out" d="M0,50 L46,50" />
+        <path pathLength="100" class="w-under" d="M54,50 L100,50" />
+        <path pathLength="100" class="w-line w-in" d="M54,50 L100,50" />
+        <path pathLength="100" class="w-back" d="M46,58 L0,58" />
+        <path class="w-tip" d="M7,54 L2,58 L7,62" />
+      </svg>
+    <article class="phone" data-phone="sender">
+      <header class="phone-bar">
+        <span class="role">Sender</span>
+        <span class="addr" data-sender-addr>no wallet yet</span>
+      </header>
+      <div class="phone-screen">
+        <p class="cap">You pay</p>
+        <p class="amount"><span data-pay-total>0.10125</span><span class="unit">PFT</span></p>
+        <p class="sub" data-pay-sub>0.1000000 to the recipient, plus the route fee</p>
+
+        <div class="field">
+          <label class="cap" for="pf-amount">Amount you send</label>
+          <div class="amount-input">
+            <input id="pf-amount" data-amount value="0.1" inputmode="decimal" autocomplete="off" spellcheck="false" />
+            <span class="unit">PFT</span>
+          </div>
+        </div>
+
+        <dl class="rows">
+          <div class="row"><dt>to the recipient</dt><dd data-pay-net>—</dd></div>
+          <div class="row"><dt>route fee</dt><dd data-pay-fee>—</dd></div>
+          <div class="row"><dt>your fee cap (this page only)</dt><dd data-fee-cap>0.02 PFT</dd></div>
+          <div class="row"><dt>balance</dt><dd data-sender-balance>—</dd></div>
+        </dl>
+        <p class="fine">The fee cap is the most this page will let one payment cost you in fees. It is a guard on this page, not a rule in the contract: the contract's own ceiling is 250 bps per channel.</p>
+
+        <div class="actions">
+          <button class="btn" type="button" data-action="start">Create two testnet wallets</button>
+          <button class="btn" type="button" data-action="lock" hidden disabled>Lock</button>
+          <button class="btn ghost" type="button" data-action="reclaim" hidden disabled>Reclaim after the deadline</button>
+          <button class="btn ghost" type="button" data-action="fund" hidden>Retry funding</button>
+        </div>
+
+        <p class="hint" data-lock-hint hidden></p>
+
+        <p class="hint" data-start-hint>Creates a sender wallet and a recipient wallet in this browser, funds both from the testnet faucet and gives each a trustline. No extension, no real money.</p>
+
+        <dl class="rows tight" data-lock-meta hidden>
+          <div class="row"><dt>payment</dt><dd><a class="track" data-lock-link href="./track.html" hidden><span data-lock-id>—</span></a></dd></div>
+          <div class="row"><dt>status</dt><dd data-lock-status>—</dd></div>
+          <div class="row"><dt>deadline</dt><dd data-lock-clock>—</dd></div>
+        </dl>
+
+        <p class="log" data-log role="status">idle</p>
+      </div>
+    </article>
+
+    <div class="thread" data-thread>
+      <svg class="wire wire-v" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength="100" class="w-ghost" d="M50,0 L50,100" />
+        <path pathLength="100" class="w-under" d="M50,0 L50,44" />
+        <path pathLength="100" class="w-line w-out" d="M50,0 L50,44" />
+        <path pathLength="100" class="w-under" d="M50,56 L50,100" />
+        <path pathLength="100" class="w-line w-in" d="M50,56 L50,100" />
+        <path pathLength="100" class="w-back" d="M58,44 L58,0" />
+        <path class="w-tip" d="M54,7 L58,2 L62,7" />
+      </svg>
+      <p class="thread-state" data-thread-state>idle</p>
+      <div class="node" data-node>
+        <span class="node-k">Escrow</span>
+        <span class="node-v" data-node-hold>empty</span>
+      </div>
+    </div>
+
+    <article class="phone" data-phone="recipient">
+      <header class="phone-bar">
+        <span class="role">Recipient</span>
+        <span class="addr" data-recipient-addr>no wallet yet</span>
+      </header>
+      <div class="phone-screen">
+        <p class="cap">You receive</p>
+        <p class="amount"><span data-net-amount>0.10</span><span class="unit">PFT</span></p>
+        <p class="sub" data-net-sub>the sender pays the fee on top, so this number does not move</p>
+        <p class="idr" data-idr hidden></p>
+
+        <p class="cap gap">How it lands</p>
+        <p class="fine">Picking a channel changes the fee the escrow contract charges.</p>
+        <div class="routes" data-routes>
+          <button class="route" type="button" data-route="bank" aria-pressed="false">
+            <span class="route-name">Bank transfer</span>
+            <span class="route-fee" data-route-fee>—</span>
+            <span class="route-note" data-route-note></span>
+          </button>
+          <button class="route" type="button" data-route="ewallet" aria-pressed="false">
+            <span class="route-name">E-wallet</span>
+            <span class="route-fee" data-route-fee>—</span>
+            <span class="route-note" data-route-note></span>
+          </button>
+          <button class="route" type="button" data-route="cash" aria-pressed="false">
+            <span class="route-name">Cash pickup</span>
+            <span class="route-fee" data-route-fee>—</span>
+            <span class="route-note" data-route-note></span>
+          </button>
+          <button class="route" type="button" data-route="usdc" aria-pressed="false">
+            <span class="route-name">Keep as PFT</span>
+            <span class="route-fee" data-route-fee>—</span>
+            <span class="route-note" data-route-note></span>
+          </button>
+        </div>
+        <p class="sim"><b>All four are simulated.</b> Nothing here reaches a bank, an e-wallet or a cash desk: the escrow pays test PFT to the wallet on this page.</p>
+
+        <div class="split" role="group" aria-label="Where it lands">
+          <span class="cap">Where it lands</span>
+          <div class="split-opts">
+            <button class="chip" type="button" data-split="off" aria-pressed="true">One leg</button>
+            <button class="chip" type="button" data-split="60" aria-pressed="false">60 / 40</button>
+            <button class="chip" type="button" data-split="50" aria-pressed="false">50 / 50</button>
+          </div>
+          <p class="legs" data-legs>one leg to this wallet</p>
+        </div>
+
+        <div class="actions">
+          <button class="btn" type="button" data-action="claim" disabled>Claim to my wallet</button>
+        </div>
+
+        <div class="receipt" data-receipt hidden>
+          <span class="stamp">Paid</span>
+          <span class="receipt-id" data-receipt-id>—</span>
+          <a class="receipt-link" data-receipt-link href="./receipt.html">Open the receipt checker</a>
+        </div>
+
+        <p class="fine">A passkey claim has to satisfy the account's policy, which is on <a href="./policy.html">its own page</a>: the destinations it accepts, the limit per period, and the one settlement it authorised.</p>
+
+        <p class="log" data-claim-log role="status">idle</p>
+      </div>
+    </article>
+  </section>
+
+
   <section class="market" id="market" aria-label="Where the flow comes from, what it costs, and what goes wrong">
     <p class="eyebrow">Market fit · the last leg</p>
     <h2>Where the flow comes from, and what the last leg costs.</h2>
@@ -268,145 +407,6 @@
       </div>
     </div>
   </section>
-
-  <section class="stage" id="stage" data-phase="idle" aria-label="Two-party payment demo">
-      <svg class="wire wire-h" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path pathLength="100" class="w-ghost" d="M0,50 L100,50" />
-        <path pathLength="100" class="w-under" d="M0,50 L46,50" />
-        <path pathLength="100" class="w-line w-out" d="M0,50 L46,50" />
-        <path pathLength="100" class="w-under" d="M54,50 L100,50" />
-        <path pathLength="100" class="w-line w-in" d="M54,50 L100,50" />
-        <path pathLength="100" class="w-back" d="M46,58 L0,58" />
-        <path class="w-tip" d="M7,54 L2,58 L7,62" />
-      </svg>
-    <article class="phone" data-phone="sender">
-      <header class="phone-bar">
-        <span class="role">Sender</span>
-        <span class="addr" data-sender-addr>no wallet yet</span>
-      </header>
-      <div class="phone-screen">
-        <p class="cap">You pay</p>
-        <p class="amount"><span data-pay-total>0.10125</span><span class="unit">PFT</span></p>
-        <p class="sub" data-pay-sub>0.1000000 to the recipient, plus the route fee</p>
-
-        <div class="field">
-          <label class="cap" for="pf-amount">Amount you send</label>
-          <div class="amount-input">
-            <input id="pf-amount" data-amount value="0.1" inputmode="decimal" autocomplete="off" spellcheck="false" />
-            <span class="unit">PFT</span>
-          </div>
-        </div>
-
-        <dl class="rows">
-          <div class="row"><dt>to the recipient</dt><dd data-pay-net>—</dd></div>
-          <div class="row"><dt>route fee</dt><dd data-pay-fee>—</dd></div>
-          <div class="row"><dt>your fee cap (this page only)</dt><dd data-fee-cap>0.02 PFT</dd></div>
-          <div class="row"><dt>balance</dt><dd data-sender-balance>—</dd></div>
-        </dl>
-        <p class="fine">The fee cap is the most this page will let one payment cost you in fees. It is a guard on this page, not a rule in the contract: the contract's own ceiling is 250 bps per channel.</p>
-
-        <div class="actions">
-          <button class="btn" type="button" data-action="start">Create two testnet wallets</button>
-          <button class="btn" type="button" data-action="lock" hidden disabled>Lock</button>
-          <button class="btn ghost" type="button" data-action="reclaim" hidden disabled>Reclaim after the deadline</button>
-          <button class="btn ghost" type="button" data-action="fund" hidden>Retry funding</button>
-        </div>
-
-        <p class="hint" data-lock-hint hidden></p>
-
-        <p class="hint" data-start-hint>Creates a sender wallet and a recipient wallet in this browser, funds both from the testnet faucet and gives each a trustline. No extension, no real money.</p>
-
-        <dl class="rows tight" data-lock-meta hidden>
-          <div class="row"><dt>payment</dt><dd><a class="track" data-lock-link href="./track.html" hidden><span data-lock-id>—</span></a></dd></div>
-          <div class="row"><dt>status</dt><dd data-lock-status>—</dd></div>
-          <div class="row"><dt>deadline</dt><dd data-lock-clock>—</dd></div>
-        </dl>
-
-        <p class="log" data-log role="status">idle</p>
-      </div>
-    </article>
-
-    <div class="thread" data-thread>
-      <svg class="wire wire-v" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path pathLength="100" class="w-ghost" d="M50,0 L50,100" />
-        <path pathLength="100" class="w-under" d="M50,0 L50,44" />
-        <path pathLength="100" class="w-line w-out" d="M50,0 L50,44" />
-        <path pathLength="100" class="w-under" d="M50,56 L50,100" />
-        <path pathLength="100" class="w-line w-in" d="M50,56 L50,100" />
-        <path pathLength="100" class="w-back" d="M58,44 L58,0" />
-        <path class="w-tip" d="M54,7 L58,2 L62,7" />
-      </svg>
-      <p class="thread-state" data-thread-state>idle</p>
-      <div class="node" data-node>
-        <span class="node-k">Escrow</span>
-        <span class="node-v" data-node-hold>empty</span>
-      </div>
-    </div>
-
-    <article class="phone" data-phone="recipient">
-      <header class="phone-bar">
-        <span class="role">Recipient</span>
-        <span class="addr" data-recipient-addr>no wallet yet</span>
-      </header>
-      <div class="phone-screen">
-        <p class="cap">You receive</p>
-        <p class="amount"><span data-net-amount>0.10</span><span class="unit">PFT</span></p>
-        <p class="sub" data-net-sub>the sender pays the fee on top, so this number does not move</p>
-        <p class="idr" data-idr hidden></p>
-
-        <p class="cap gap">How it lands</p>
-        <p class="fine">Picking a channel changes the fee the escrow contract charges.</p>
-        <div class="routes" data-routes>
-          <button class="route" type="button" data-route="bank" aria-pressed="false">
-            <span class="route-name">Bank transfer</span>
-            <span class="route-fee" data-route-fee>—</span>
-            <span class="route-note" data-route-note></span>
-          </button>
-          <button class="route" type="button" data-route="ewallet" aria-pressed="false">
-            <span class="route-name">E-wallet</span>
-            <span class="route-fee" data-route-fee>—</span>
-            <span class="route-note" data-route-note></span>
-          </button>
-          <button class="route" type="button" data-route="cash" aria-pressed="false">
-            <span class="route-name">Cash pickup</span>
-            <span class="route-fee" data-route-fee>—</span>
-            <span class="route-note" data-route-note></span>
-          </button>
-          <button class="route" type="button" data-route="usdc" aria-pressed="false">
-            <span class="route-name">Keep as PFT</span>
-            <span class="route-fee" data-route-fee>—</span>
-            <span class="route-note" data-route-note></span>
-          </button>
-        </div>
-        <p class="sim"><b>All four are simulated.</b> Nothing here reaches a bank, an e-wallet or a cash desk: the escrow pays test PFT to the wallet on this page.</p>
-
-        <div class="split" role="group" aria-label="Where it lands">
-          <span class="cap">Where it lands</span>
-          <div class="split-opts">
-            <button class="chip" type="button" data-split="off" aria-pressed="true">One leg</button>
-            <button class="chip" type="button" data-split="60" aria-pressed="false">60 / 40</button>
-            <button class="chip" type="button" data-split="50" aria-pressed="false">50 / 50</button>
-          </div>
-          <p class="legs" data-legs>one leg to this wallet</p>
-        </div>
-
-        <div class="actions">
-          <button class="btn" type="button" data-action="claim" disabled>Claim to my wallet</button>
-        </div>
-
-        <div class="receipt" data-receipt hidden>
-          <span class="stamp">Paid</span>
-          <span class="receipt-id" data-receipt-id>—</span>
-          <a class="receipt-link" data-receipt-link href="./receipt.html">Open the receipt checker</a>
-        </div>
-
-        <p class="fine">A passkey claim has to satisfy the account's policy, which is on <a href="./policy.html">its own page</a>: the destinations it accepts, the limit per period, and the one settlement it authorised.</p>
-
-        <p class="log" data-claim-log role="status">idle</p>
-      </div>
-    </article>
-  </section>
-
 
   <footer class="market" id="sources" aria-label="Sources">
     <p class="eyebrow">Sources</p>

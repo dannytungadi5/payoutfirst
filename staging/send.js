@@ -343,8 +343,13 @@ async function readAnswer() {
     // the balance is read here, not only inside the lock: a shortfall the page can already see is
     // said before a press, in the same words the refusal uses, so the lock is not offered for a
     // payment this wallet cannot cover
+    // A payment that already settled has nothing left to lock: re-reading its answer after a claim
+    // used to run the balance check again and print a shortfall for money that had already left the
+    // wallet. The stored payment decides, not the balance.
+    const settledHere = !!state.payment && (state.payment.status === "CLAIMED" || state.payment.status === "RECLAIMED")
+      && String(state.payment.quoteHash || "") === String(terms.quoteHash || "");
     let short = null;
-    if (state.wallet && !feeStops && problems.length === 0) {
+    if (state.wallet && !feeStops && problems.length === 0 && !settledHere) {
       try {
         const held = await PF.balanceOf(state.wallet.publicKey);
         // the rule itself lives in pf-guard.js so a test can run it, not match its text
@@ -361,7 +366,7 @@ async function readAnswer() {
     $("lock").hidden = false;
     // a request that is open in this browser is the check that matters; without one the terms are
     // shown and the sender decides, because nothing here can prove what they asked for
-    $("lock").disabled = !state.wallet || !!feeStops || !!short || (!!state.request && problems.length > 0);
+    $("lock").disabled = !state.wallet || !!feeStops || !!short || settledHere || (!!state.request && problems.length > 0);
     card("c-answer", "done");
     if (!state.wallet) {
       say($("ans-log"), "create a wallet first: the lock is signed by it. The terms above are what the recipient signed.", "bad");
@@ -369,6 +374,8 @@ async function readAnswer() {
       say($("ans-log"), feeStops, "bad");
     } else if (problems.length) {
       say($("ans-log"), "check this before locking: " + problems.join("; "), "bad");
+    } else if (settledHere) {
+      say($("ans-log"), "this answer became payment #" + state.payment.id + ", and the escrow has already settled it (" + state.payment.status + "). There is nothing left to lock, and no balance check is shown for it.", "good");
     } else if (short && short.unreadable) {
       say($("ans-log"), "this page could not read the wallet's balance just now, so the lock stays shut: it will not sign a payment it cannot see the funds for. Nothing has been sent. Press Read the answer again in a moment, or check the balance on the wallet page.", "bad");
     } else if (short) {
@@ -615,7 +622,7 @@ async function refreshPayment() {
 
     card("c-pay", p.status === "LOCKED" ? "waiting" : "done");
     if (p.status === "CLAIMED") {
-      say($("pay-log"), "payment #" + p.id + " is CLAIMED: the recipient took it to their own wallet", "good");
+      say($("pay-log"), "payment #" + p.id + " is CLAIMED: the recipient took it to their own wallet. The escrow paid " + PF.pft(p.net) + " " + PF.CFG.tokenCode + " to the addresses the legs name, and " + PF.pft(p.fee) + " " + PF.CFG.tokenCode + " was the channel fee.", "good");
     } else if (p.status === "RECLAIMED") {
       say($("pay-log"), "payment #" + p.id + " is RECLAIMED: the money is back in your wallet", "good");
     } else if (!state.wallet) {

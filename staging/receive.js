@@ -226,6 +226,13 @@ function restoreAnswer(sameRequest) {
       say($("answer-log"), "an answer this browser saved earlier does not carry a valid signature from this wallet, so it was not put back. Sign the request again.", "bad");
       return;
     }
+    // the route on screen has to be the one the restored answer agreed to: leaving the picker on
+    // its default shows bank selected over an answer that signed e-wallet
+    if (answer.terms.route && PF.CFG.routes.includes(answer.terms.route) && state.route !== answer.terms.route) {
+      state.route = answer.terms.route;
+      renderRoutes();
+      renderChoice();
+    }
     $("answer-link-wrap").hidden = false;
     $("answer-link").value = link;
     say($("answer-log"), "this browser signed an answer to this request earlier, and its signature checks out against this wallet. The answer box above holds the link; sign again if the request has changed.", "good");

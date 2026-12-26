@@ -136,6 +136,56 @@ export async function submit(method, args, signers, contractId = CFG.escrow) {
 const SENT = new Set();
 export function sentHere(hash) { return SENT.has(String(hash || "")); }
 
+/* A transaction can land and fail for reasons no contract numbered: the address being paid has no
+ * account on testnet yet, or it holds no trustline for the token. Those are the failures a first-time
+ * reader meets, and "the transaction landed on chain and failed" tells them nothing they can act on.
+ * The addresses the call names are read out of the transaction that was submitted and checked against
+ * Horizon, so the sentence names what is missing and what to do about it. */
+const shortAddr = (a) => String(a).slice(0, 6) + "\u2026" + String(a).slice(-4);
+
+async function failedTxCause(prepared) {
+  const S = sdkSync();
+  const found = [];
+  try {
+    const op = prepared.operations[0];
+    const fn = op && op.func && typeof op.func.value === "function" ? op.func.value() : null;
+    const hf = fn && fn.invokeHostFunctionOp ? fn.invokeHostFunctionOp.hostFunction : null;
+    const call = hf && typeof hf.value === "function" ? hf.value().invokeContract : null;
+    const args = (call && typeof call.args === "function" ? call.args() : []) || [];
+    for (const a of args) {
+      let v = null;
+      try { v = S.scValToNative(a); } catch (e) { v = null; }
+      if (typeof v === "string" && /^G[A-Z2-7]{55}$/.test(v) && !found.includes(v)) found.push(v);
+    }
+  } catch (e) { /* arguments that cannot be read give no sentence from here */ }
+  for (const addr of found) {
+    try {
+      const res = await fetch(CFG.horizon + "/accounts/" + addr, { cache: "no-store" });
+      if (res.status === 404) {
+        return "the address " + shortAddr(addr) + " has no account on testnet yet, so there is nothing for the escrow to pay into. Create and fund that wallet first (the demo faucet gives it testnet XLM and the token trustline), then lock again";
+      }
+      if (res.ok) {
+        const acct = await res.json();
+        const code = CFG.tokenCode;
+        const holds = (acct.balances || []).some((b) => (b.asset_code || "XLM") === code);
+        if (!holds) return "the address " + shortAddr(addr) + " exists but holds no " + code + " trustline, so the escrow cannot pay it in " + code + ". Add the trustline in that wallet, then lock again";
+      }
+    } catch (e) { /* horizon did not answer: no sentence from here */ }
+  }
+  // the fee is paid in XLM by the source account: a balance under the reserve cannot carry a lock
+  try {
+    const res = await fetch(CFG.horizon + "/accounts/" + prepared.source, { cache: "no-store" });
+    if (res.ok) {
+      const acct = await res.json();
+      const native = (acct.balances || []).find((b) => b.asset_type === "native");
+      if (native && Number(native.balance) < 1.5) {
+        return "this wallet holds " + native.balance + " XLM, and a lock needs more than the network fee plus the minimum reserve. Add testnet XLM to " + shortAddr(prepared.source) + ", then lock again";
+      }
+    }
+  } catch (e) { /* no sentence from here */ }
+  return null;
+}
+
 export async function sendSigned(prepared) {
   const S = sdkSync();
   const server = rpcServer();
@@ -162,7 +212,15 @@ export async function sendSigned(prepared) {
       const m = raw.match(/(?:Error\()?Contract,?\s*#(\d+)/i);
       if (m) reason = explainContractError("Contract, #" + m[1], { escrow: CFG.escrow, account: CFG.account });
     } catch (e) { /* no readable result: the plain sentence below still names the transaction */ }
-    const err = new Error((reason ? "the transaction landed on chain and the contract refused it: " + reason + " " : "the transaction landed on chain and failed: ") + txLink(sent.hash));
+    // a host error (no such account, no trustline, no XLM for the fee) carries no contract number,
+    // so the sentence comes from the ledger state instead of from the result
+    let cause = reason;
+    if (!cause) { try { cause = await failedTxCause(prepared); } catch (e) { cause = null; } }
+    const err = new Error((reason
+      ? "the transaction landed on chain and the contract refused it: " + reason
+      : cause
+        ? "the transaction landed on chain and failed: " + cause
+        : "the transaction landed on chain and failed, and this page could not read the cause from the ledger") + " " + txLink(sent.hash));
     err.hash = sent.hash;
     throw err;
   }
