@@ -1,0 +1,10 @@
+{
+  "file": "staging/sdk-17.5.0.min.js",
+  "package": "@stellar/stellar-sdk",
+  "version": "17.5.0",
+  "sha256": "22e181ee26d454b446b6ce1906842d007d59a3747d9e6a87109c45749eb367d7",
+  "bytes": 838978,
+  "source": "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js",
+  "read_on": "2026-12-26",
+  "note": "Vendored so no page loads a third-party script. Every staging page that needs the SDK loads this file: track, receipt, reconcile and the send/receive pair through pf-peer.js. The hash above is the file as downloaded from the pinned version, and sha256sum on the copy in this tree gives the same value."
+}
