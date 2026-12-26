@@ -124,6 +124,16 @@
   </ul>
   <p class="fine">The first two are the site refusing; the third is the contract refusing; the fourth is the sender's page refusing to guess. Each of them fails closed: none of them falls back to a pass, a default or a first match.</p>
 
+  <h2>What is chain, and what is this site</h2>
+  <p>Every step of this walk touches two different things: the Stellar testnet ledger, which anyone can read without this site, and this site's rendering of it. Each stage below says which one you are looking at, so nothing here asks you to take a rendered number on faith.</p>
+  <ul>
+    <li><strong>Step 2, the request and the terms — mixed.</strong> The amount, the deadline and the random quote hash are written by the sender's page and signed by both wallets; they become a chain fact at the <code>lock</code> event and nowhere before it. The channel fee is not typed by either page: the recipient's page reads it from the escrow contract's fee table in a read-only simulation and signs that number. Until the lock is accepted, everything you see on the page is <em>this site's rendering of a proposal</em>.</li>
+    <li><strong>Step 6, Track — chain.</strong> Track reads the escrow contract's events from Soroban RPC and prints them; it keeps no local copy and adds no value of its own. Every row carries the transaction hash and ledger number, and each link opens the transaction on stellar.expert, which is a different operator reading the same ledger. If this site vanished, those rows would still be readable there.</li>
+    <li><strong>Step 7, the receipt — a browser fact checked against chain.</strong> The receipt itself travels in the URL you were given: that is a browser fact, not a chain fact, and it is why the page refuses a receipt it cannot read instead of passing it. Every field inside it is then re-read from the escrow contract and from the two transactions it names, and the verdict is this site's computation over those reads. The chain is the authority; the verdict is a rendering of it, which is why the page prints the field-by-field lines next to the verdict.</li>
+    <li><strong>The refusals below — chain, with one exception stated where it appears.</strong> A failed transaction on the ledger is the chain's own answer. Where a reason is named instead of read from a failed transaction, the page says so and points at the simulation that produced it.</li>
+  </ul>
+  <p class="fine">Nothing on this path is stored on a server of ours: there is no backend holding a copy of a payment, and the pages read the chain directly from your browser.</p>
+
   <div class="note">
     <strong>What this does not do</strong>
     <p>No mainnet, no real payout rails, no card or bank details. The channels are fee schedules in the escrow contract, not integrations with a bank. The receipt is a statement about the chain that you re-check yourself; it is not a signature by PayoutFirst.</p>
