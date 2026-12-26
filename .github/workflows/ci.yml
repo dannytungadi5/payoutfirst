@@ -113,6 +113,9 @@ jobs:
       - name: The contract-error wording and the balance guard
         run: node scripts/error_checks.mjs
 
+      - name: Guard checks (destination and balance before a lock)
+        run: node scripts/guard_checks.mjs
+
       - name: Byte-compile every Python file
         run: python -m compileall -q scripts functions
 

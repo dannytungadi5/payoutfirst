@@ -21,6 +21,9 @@ const state = {
   keypair: null,
   request: null,
   route: "bank",
+  // nothing is picked until the reader picks it: a default channel shows a fee for a choice
+  // nobody made, and the fee is part of what they sign
+  routePicked: false,
   split: "off",
   fees: {},
   signed: null,        // {entry, code, terms}
@@ -228,8 +231,9 @@ function restoreAnswer(sameRequest) {
     }
     // the route on screen has to be the one the restored answer agreed to: leaving the picker on
     // its default shows bank selected over an answer that signed e-wallet
-    if (answer.terms.route && PF.CFG.routes.includes(answer.terms.route) && state.route !== answer.terms.route) {
+    if (answer.terms.route && PF.CFG.routes.includes(answer.terms.route)) {
       state.route = answer.terms.route;
+      state.routePicked = true;
       renderRoutes();
       renderChoice();
     }
@@ -262,10 +266,10 @@ function renderRoutes() {
     b.type = "button";
     b.className = "chip";
     b.dataset.route = route;
-    b.setAttribute("aria-pressed", route === state.route ? "true" : "false");
+    b.setAttribute("aria-pressed", route === state.route && state.routePicked ? "true" : "false");
     const fee = state.fees[route];
     b.textContent = PF.CFG.routeNames[route] + (fee === undefined || fee === null ? "" : " · " + (fee / 100).toFixed(2) + "%");
-    b.addEventListener("click", () => { state.route = route; renderRoutes(); renderChoice(); });
+    b.addEventListener("click", () => { state.route = route; state.routePicked = true; renderRoutes(); renderChoice(); });
     box.appendChild(b);
   });
 }
@@ -314,6 +318,14 @@ async function renderChoice() {
   }
   if (wait) { wait.hidden = !!state.request; wait.textContent = WAIT_SENTENCE; }
   if (!state.request) return;
+  if (!state.routePicked) {
+    $("ch-fee").textContent = "pick a channel to see its fee";
+    $("ch-total").textContent = "\u2014";
+    $("choose-log").textContent = "no channel is picked yet: the fee depends on it, and the one you pick is the one you sign";
+    card("c-choose", "waiting");
+    $("sign").disabled = true;
+    return;
+  }
   const net = Number(state.request.net);
   const bps = state.fees[state.route];
   let fee = null;
@@ -332,6 +344,10 @@ async function renderChoice() {
 
 async function signLock() {
   if (state.busy || !state.wallet || !state.request) return;
+  if (!state.routePicked) {
+    say($("answer-log"), "no channel is picked yet, so there is no fee to sign. Pick one above; the channel and its fee are part of what your signature covers.", "bad");
+    return;
+  }
   if (requestExpired()) {
     $("sign").disabled = true;
     $("sign").textContent = "Request expired, ask for a new link";
@@ -597,6 +613,13 @@ async function claim() {
     const p = await PF.readPayment(state.payment.id);
     renderPayment(p);
     await showWallet();
+    // what landed, and what this wallet holds now: the card said what was signed, not what arrived,
+    // and a reader had to open the wallet card to find out
+    const mine = (p.legs || []).filter((l) => l.to === state.wallet.publicKey)
+      .reduce((sum, l) => sum + Math.floor(Number(p.net) * Number(l.bps) / 10000), 0);
+    let held = null;
+    try { const b = await PF.balanceOf(state.wallet.publicKey); held = b && !b.missing ? Number(b.pft) : null; } catch (e) { held = null; }
+    say($("claim-log"), "claimed by this browser: tx " + res.hash + ". " + PF.pft(mine) + " " + PF.CFG.tokenCode + " landed in this wallet" + (held === null ? "." : ", which now holds " + PF.pft(Math.round(held * 1e7)) + " " + PF.CFG.tokenCode + "."), "good");
   } catch (e) {
     // A refused claim is not always an error the reader can act on: the usual reason is that the
     // payment was already claimed, here or in another browser, or that the deadline passed. Read
@@ -725,18 +748,23 @@ async function boot() {
   // has to be visible and it has to be undoable, so the page says what it found and offers one
   // control that starts from nothing.
   (function showInherited() {
-    const keys = ["pf.peer.wallet.recipient", "pf.peer.recipient.request", "pf.peer.recipient.answer", "pf.peer.payment",
-      "pf.wallet.recipient", "pf.wallet.sender", "pf.peer.wallet.sender", "pf.peer.request"];
+    // only what this page itself keeps: the recipient wallet, the request it read, the answer it
+    // signed and the payment it was reading. The front page widget keeps its own wallets under
+    // pf.wallet.*, and clearing those from here would delete a demo this page never made.
+    const keys = [LS_REQUEST, LS_ANSWER, LS_PAYMENT, PF.walletKey("recipient")];
     const found = keys.filter((k) => { try { return !!localStorage.getItem(k); } catch (e) { return false; } });
     if (!found.length) return;
+    const what = [];
+    if (found.includes(PF.walletKey("recipient"))) what.push("a wallet this page made");
+    if (found.includes(LS_REQUEST)) what.push("the request you last opened");
+    if (found.includes(LS_ANSWER)) what.push("the answer you signed");
+    if (found.includes(LS_PAYMENT)) what.push("a payment id it was reading");
+    // a banner with nothing to say is not a banner
+    if (!what.length) return;
     const box = $("inherited");
     if (!box) return;
     box.hidden = false;
-    const what = [];
-    if (found.includes("pf.peer.wallet.recipient")) what.push("a demo wallet");
-    if (found.includes("pf.peer.recipient.request")) what.push("the request you last opened");
-    if (found.includes("pf.peer.recipient.answer")) what.push("the answer you signed");
-    $("inherited-log").textContent = "this browser still holds " + what.join(", ") + " from an earlier visit, and this page used it. Start clean clears the demo wallets and the request this browser kept, on this page and on the sender page, and leaves the chain untouched.";
+    $("inherited-log").textContent = "this browser still holds " + what.join(", ") + " from an earlier visit, and this page used it. Start clean clears exactly that, on this page, and leaves the chain and the front page demo wallets untouched.";
     $("start-clean").addEventListener("click", () => {
       for (const k of keys) { try { localStorage.removeItem(k); } catch (e) { /* the page still works */ } }
       try {
@@ -752,16 +780,27 @@ async function boot() {
   if (!state.wallet && PF.walletLoadProblem) say($("wallet-log"), PF.walletLoadProblem, "bad");
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
   if (state.wallet) {
-    state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
-    const pairProblem = PF.pairProblem(state.wallet, state.keypair);
-    if (pairProblem) {
+    // a secret can pass the shape check and still fail the keypair constructor (a wrong checksum
+    // throws there); that exception used to escape boot() and stop the page
+    let built = null;
+    try { built = PF.sdkSync().Keypair.fromSecret(state.wallet.secret); } catch (e) { built = null; }
+    if (!built) {
       try { localStorage.removeItem(PF.walletKey("recipient")); } catch (e) { /* the page still works */ }
       state.wallet = null;
       state.keypair = null;
-      say($("wallet-log"), pairProblem, "bad");
+      say($("wallet-log"), "the wallet this browser had saved does not pass its own checksum, so its secret key cannot sign anything and it has been cleared. Create a new wallet to carry on, or use start clean in this browser.", "bad");
     } else {
-      await showWallet();
-      renderChoice();
+      state.keypair = built;
+      const pairProblem = PF.pairProblem(state.wallet, state.keypair);
+      if (pairProblem) {
+        try { localStorage.removeItem(PF.walletKey("recipient")); } catch (e) { /* the page still works */ }
+        state.wallet = null;
+        state.keypair = null;
+        say($("wallet-log"), pairProblem, "bad");
+      } else {
+        await showWallet();
+        renderChoice();
+      }
     }
   }
   renderRoutes();
@@ -818,4 +857,6 @@ async function boot() {
   if (state.wallet && state.request) waitForLock();
 }
 
-boot();
+boot().catch((e) => {
+  try { say($("wallet-log"), "this page stopped while starting up: " + PF.readableError(e) + ". Nothing was signed and nothing was sent. Reload the page, or use start clean in this browser.", "bad"); } catch (e2) { /* nothing left to say it with */ }
+});

@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.26 — 2026-12-27
+
+- A saved wallet whose secret key does not pass its own checksum is caught when the page loads it, cleared, and said out loud, instead of throwing inside the keypair constructor where the exception stopped the page on "no wallet yet" (`staging/pf-peer.js`, `secretChecksumOk()`, `loadWallet()`). Both pages also wrap the keypair call and catch a failure in the first half of boot, so a broken entry can no longer leave a valid payment link in the URL with nothing on screen to act on (`staging/send.js`, `staging/receive.js`), and `/send` gains the same "Start clean in this browser" control `/receive` already had.
+- `/receive` shows the inherited-state banner only when this page itself kept something, and its Start clean clears exactly those entries: the wallet this page made, the request it read, the answer it signed and the payment it was reading. The front page widget keeps its own wallets under different keys and they are no longer deleted from here (`staging/receive.js`).
+- The destination guard is one path with four outcomes (no account, no trustline, a ledger that does not answer, an answer that cannot be read), and `scripts/guard_checks.mjs` exercises every one of them, including the two that stop the lock without a transaction (`scripts/guard_checks.mjs`, run in CI).
+- The front-page widget runs the same destination check and the same balance check before it signs, in the same words as `/send`, so a widget lock cannot be signed for a payment that is certain to be refused (`staging/payoutfirst-embed.js`, `destProblemFor()`).
+- At a phone width the route chips and the text fields are 44px tall, the size a thumb needs, and nothing is widened by it (`staging/app.css`).
+- `/receive` starts with no channel picked: the fee depends on the choice, and the choice is part of what the signature covers. A payment that has settled clears the answer card on `/send`, so a shortfall or a fee read from before the press cannot sit next to money that has already moved, and a claim says what landed in this wallet and what it holds now (`staging/receive.js`, `staging/send.js`).
+- `/pilot` says what the live read actually did: the snapshot sentence no longer stays on screen next to cells the contract had already answered (`staging/pilot.html`).
+- The receipt link on the judge page is relative, so it can only ever open this build's own page, and the walkthrough gains a step that takes the front-page widget to the receipt for a payment the reader made, told apart from the settled payment 109 example (`staging/judge.html`).
+
 ## v1.0.25 — 2026-12-27
 
 - `/send` refuses a lock whose destination cannot receive the payment, before anything is signed or sent: an address with no account on testnet, an address with no trustline for the token, and a check that could not be read each stop the lock and say what is missing. A transaction that lands and fails still carries the contract's own sentence when the refusal was a contract error, and no longer reads as "failed" with nothing to act on (`staging/pf-peer.js`, `destinationProblem()`, `failedTxCause()`, `sendSigned()`; `staging/send.js`, `lock()`).

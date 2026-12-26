@@ -600,6 +600,14 @@ async function refreshPayment() {
     $("p-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
     // a settled payment has no clock left to run: the deadline only matters while the money is held
     const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
+    if (settled) {
+      // The answer card belongs to the moment before the press. A shortfall, a "checking the fee"
+      // line or a fee read left over from that moment is a stale warning next to money that has
+      // already moved, so the card is cleared once the payment settles.
+      $("ans-kv").hidden = true;
+      $("lock").hidden = true;
+      say($("ans-log"), "payment #" + p.id + " is " + p.status + ": the escrow settled the terms this answer agreed to. There is nothing left to sign here; start a new round for another payment.", "good");
+    }
     setCountdown($("p-deadline"), p.expiry, fmtTime(p.expiry), settled);
     $("p-claim").textContent = location.origin + "/receive.html#claim=" + p.id;
     $("pay-links").hidden = false;
@@ -739,6 +747,16 @@ function startNewRound() {
 }
 
 /* The button only makes sense when there is a round to start over from. */
+/* One control that clears what this page keeps and only what this page keeps: the sender wallet,
+ * the request and the payment record. The front page widget keeps its own wallets under different
+ * keys, and those are not touched here. */
+function startClean() {
+  const keys = [PF.walletKey("sender"), LS_REQUEST, LS_PAYMENT];
+  for (const k of keys) { try { localStorage.removeItem(k); } catch (e) { /* the page still works */ } }
+  try { for (const k of Object.keys(localStorage)) { if (k.indexOf(LS_DRIPPED) === 0) localStorage.removeItem(k); } } catch (e) { /* the page still works */ }
+  location.replace(location.pathname);
+}
+
 function refreshNewRound() {
   $("newround").hidden = !(state.request || state.payment || !$("carry").hidden);
 }
@@ -772,6 +790,7 @@ async function boot() {
   if ($("copy-req")) $("copy-req").addEventListener("click", () => copy($("req-out").value, "request link"));
   $("make").addEventListener("click", makeRequest);
   $("newround").addEventListener("click", startNewRound);
+  if ($("start-clean")) $("start-clean").addEventListener("click", startClean);
   $("ans-read").addEventListener("click", readAnswer);
   $("lock").addEventListener("click", lock);
   $("check").addEventListener("click", refreshPayment);
@@ -782,15 +801,27 @@ async function boot() {
   if (!state.wallet && PF.walletLoadProblem) say($("wallet-log"), PF.walletLoadProblem, "bad");
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
   if (state.wallet) {
-    state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
-    const pairProblem = PF.pairProblem(state.wallet, state.keypair);
-    if (pairProblem) {
+    // A secret can pass the shape check and still fail the keypair constructor: a wrong checksum
+    // throws there, and that exception used to escape boot() and leave the page on "no wallet yet"
+    // with a valid payment link in the URL and no way out of it.
+    let built = null;
+    try { built = PF.sdkSync().Keypair.fromSecret(state.wallet.secret); } catch (e) { built = null; }
+    if (!built) {
       try { localStorage.removeItem(PF.walletKey("sender")); } catch (e) { /* the page still works */ }
       state.wallet = null;
       state.keypair = null;
-      say($("wallet-log"), pairProblem, "bad");
+      say($("wallet-log"), "the wallet this browser had saved does not pass its own checksum, so its secret key cannot sign anything and it has been cleared. Create a new wallet to carry on, or use start clean in this browser.", "bad");
     } else {
-      await showWallet();
+      state.keypair = built;
+      const pairProblem = PF.pairProblem(state.wallet, state.keypair);
+      if (pairProblem) {
+        try { localStorage.removeItem(PF.walletKey("sender")); } catch (e) { /* the page still works */ }
+        state.wallet = null;
+        state.keypair = null;
+        say($("wallet-log"), pairProblem, "bad");
+      } else {
+        await showWallet();
+      }
     }
   }
   let contractClock = null;
@@ -845,4 +876,8 @@ async function boot() {
   }
 }
 
-boot();
+boot().catch((e) => {
+  // a failure in the first half of boot must not leave the page silent: say it where the page
+  // already talks, and point at the one control that starts from nothing
+  try { say($("wallet-log"), "this page stopped while starting up: " + PF.readableError(e) + ". Nothing was signed and nothing was sent. Reload the page, or use start clean in this browser.", "bad"); } catch (e2) { /* nothing left to say it with */ }
+});

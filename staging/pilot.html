@@ -206,7 +206,11 @@ try {
     });
     rows.appendChild(tr);
   }
-  note.textContent = "Read from the contract at ledger " + model.read_at_ledger + " (" + model.read_at_utc + "). These rows are rendered from cost-model.json, which scripts/cost_model.mjs writes from channel_bps, fee_for and total_for on the deployed contract; no number in this table is typed by hand. Recompute it yourself: " + model.how_to_recompute + ". The treasury can change a channel rate, but only with the treasury's authorisation and never above 250 bps.";
+  // The live read below owns the note once it has an answer. Writing it here unconditionally left
+  // the snapshot sentence on screen next to cells the live read had already replaced.
+  if (!window.__pfLiveNote) {
+    note.textContent = "These rows are rendered from cost-model.json, written at ledger " + model.read_at_ledger + " (" + model.read_at_utc + "); the contract is being read again for the bps and rate columns, and each cell says whether it was read or not.";
+  }
 } catch (e) {
   rows.textContent = "";
   const tr = document.createElement("tr");
@@ -285,6 +289,7 @@ async function bps(S, server, route) {
       if (cells[2]) cells[2].textContent = (v / 100).toFixed(2) + "%";
     } catch (e) { failed += 1; mark(label, "failed", "not read"); }
   }));
+  window.__pfLiveNote = true;
   if (note) {
     note.textContent = failed
       ? failed + " of the four channels could not be read from the contract just now, and those cells say so rather than showing the file's older number. The rest were read from channel_bps on the escrow contract when this page opened."

@@ -1,0 +1,79 @@
+// Checks the destination guard that runs before a lock is signed, with a stand-in ledger: an account
+// that can receive, one that does not exist, one without the token trustline, a ledger that does not
+// answer, one that answers with an error, and an answer that cannot be parsed. The last three must
+// stop the lock rather than pass it: a transaction that will certainly fail still costs a fee.
+//
+// The widget cannot import the module, so it keeps its own copy of the same sentences; the copy is
+// compared here instead of trusted.
+import { readFileSync } from "node:fs";
+import { destinationProblem } from "../staging/pf-peer.js";
+
+const DEST = "GCOZHUGAOFLDE5YFVENNCBYUBUKB2FXOYNWX7DBT7E3G3QOODW6C2NJE";
+let failures = 0;
+const check = (ok, label, detail) => {
+  console.log((ok ? "PASS " : "FAIL ") + label + (detail ? " — " + detail : ""));
+  if (!ok) failures += 1;
+};
+
+async function withFetch(fn, run) {
+  const original = globalThis.fetch;
+  globalThis.fetch = fn;
+  try { return await run(); } finally { globalThis.fetch = original; }
+}
+
+const answer = (status, body) => async () => ({ status, ok: status >= 200 && status < 300, json: async () => body });
+
+const here = new URL(".", import.meta.url);
+const peer = readFileSync(new URL("../staging/pf-peer.js", here), "utf8");
+const embed = readFileSync(new URL("../staging/payoutfirst-embed.js", here), "utf8");
+const send = readFileSync(new URL("../staging/send.js", here), "utf8");
+
+await withFetch(answer(200, { balances: [{ asset_code: "PFT" }, { asset_type: "native" }] }), async () => {
+  check((await destinationProblem(DEST)) === null, "an account with the token trustline passes");
+});
+
+await withFetch(answer(404, {}), async () => {
+  const r = await destinationProblem(DEST);
+  check(!!r && /has no account on testnet yet/.test(r.reason), "no account: the sentence says the address has no account", r ? r.reason.slice(0, 64) : "no sentence");
+  check(!!r && /nothing was spent/.test(r.reason), "and that nothing was sent or spent");
+});
+
+await withFetch(answer(200, { balances: [{ asset_type: "native" }] }), async () => {
+  const r = await destinationProblem(DEST);
+  check(!!r && /holds no PFT trustline/.test(r.reason), "no trustline: the sentence names the token", r ? r.reason.slice(0, 64) : "no sentence");
+});
+
+await withFetch(async () => { throw new Error("offline"); }, async () => {
+  const r = await destinationProblem(DEST);
+  check(!!r && r.unreadable === true, "a ledger that does not answer is a stop, not a pass");
+  check(!!r && /could not reach the ledger/.test(r.reason), "and says the check itself could not be made");
+});
+
+await withFetch(answer(500, {}), async () => {
+  const r = await destinationProblem(DEST);
+  check(!!r && r.unreadable === true && /answered 500/.test(r.reason), "a ledger error is a stop that names the status");
+});
+
+await withFetch(async () => ({ status: 200, ok: true, json: async () => { throw new Error("bad json"); } }), async () => {
+  const r = await destinationProblem(DEST);
+  check(!!r && r.unreadable === true, "an answer that cannot be parsed is a stop");
+});
+
+// the widget's copy has to say the same things, and run before it submits anything
+for (const clause of [
+  "has no account on testnet yet, so there is nothing to pay into",
+  "exists but holds no ",
+  "could not reach the ledger to check that the destination account exists",
+  "when this page asked whether the destination account exists",
+]) {
+  check(embed.includes(clause), "the widget says: " + clause.slice(0, 48));
+}
+const guardAt = embed.indexOf("const destReason = await destProblemFor(dest);");
+const submitAt = embed.indexOf('submit("lock"');
+check(guardAt > 0 && submitAt > guardAt, "the widget checks the destination before it submits the lock");
+check(/PF\.destinationProblem\(state\.answer\.terms\.dest/.test(send) && send.indexOf("PF.destinationProblem") < send.indexOf("PF.submitLock"),
+  "the sender page checks the destination before it submits the lock");
+check(peer.includes("export async function destinationProblem"), "the guard lives in the shared module");
+
+console.log(failures === 0 ? "guard checks: all passed" : `guard checks: ${failures} failed`);
+if (failures) process.exitCode = 1;

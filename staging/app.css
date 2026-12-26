@@ -328,6 +328,16 @@ a.track { color: var(--ink); text-decoration: underline; text-underline-offset: 
 }
 .chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .chip:disabled { opacity: .5; cursor: default; }
+
+/* A chip and a text field are the two things a thumb has to hit. At a phone width they are the
+   only targets that were under 44px, so they are raised to it here, and nothing is widened. */
+@media (max-width: 560px) {
+  .chip { min-height: 44px; padding: 11px 14px; }
+  .amount-input { min-height: 44px; }
+  .amount-input input { min-height: 34px; }
+  select, .field input { min-height: 44px; }
+  .btn { min-height: 44px; }
+}
 .legs { margin: 0; font-size: 10.5px; color: var(--muted); }
 
 /* ----------------------------------------------------------------- receipt */

@@ -239,17 +239,54 @@ export const walletKey = (role) => "pf.peer.wallet." + role;
  * and the reason is left in walletLoadProblem for the page to say out loud. */
 export let walletLoadProblem = null;
 
+/* A Stellar secret is base32 with a CRC16-XModem checksum in its last two bytes. The shape check
+ * alone accepts a secret whose checksum is wrong, and the keypair constructor then throws deep inside
+ * boot(), which stops the page with "no wallet yet" on screen. The checksum is read here, before
+ * anything is built from it. */
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function crc16xmodem(bytes) {
+  let crc = 0x0000;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}
+export function secretChecksumOk(secret) {
+  const s = String(secret || "").toUpperCase();
+  if (!/^S[A-Z2-7]{55}$/.test(s)) return false;
+  const bytes = [];
+  let bits = 0;
+  let value = 0;
+  for (const ch of s) {
+    const idx = B32.indexOf(ch);
+    if (idx < 0) return false;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  if (bytes.length !== 35) return false;                 // 1 version byte, 32 key bytes, 2 checksum
+  const body = bytes.slice(0, 33);
+  const sum = bytes[33] | (bytes[34] << 8);
+  return crc16xmodem(body) === sum;
+}
+
 export function loadWallet(role) {
   walletLoadProblem = null;
   try {
     const raw = localStorage.getItem(walletKey(role));
     if (!raw) return null;
     const w = JSON.parse(raw);
-    const secretOk = !!w && typeof w.secret === "string" && /^S[A-Z2-7]{55}$/.test(w.secret);
+    const secretShape = !!w && typeof w.secret === "string" && /^S[A-Z2-7]{55}$/.test(w.secret);
     const keyOk = !!w && typeof w.publicKey === "string" && /^G[A-Z2-7]{55}$/.test(w.publicKey);
-    if (!secretOk || !keyOk) {
+    if (!secretShape || !keyOk) {
       try { localStorage.removeItem(walletKey(role)); } catch (e2) { /* the page still works */ }
       walletLoadProblem = "the wallet this browser had saved is not a Stellar key pair, so it could not be used and has been cleared. Create a new wallet to carry on.";
+      return null;
+    }
+    if (!secretChecksumOk(w.secret)) {
+      try { localStorage.removeItem(walletKey(role)); } catch (e2) { /* the page still works */ }
+      walletLoadProblem = "the wallet this browser had saved does not pass its own checksum, so its secret key cannot sign anything and it has been cleared. Create a new wallet to carry on.";
       return null;
     }
     return { publicKey: w.publicKey, secret: w.secret };

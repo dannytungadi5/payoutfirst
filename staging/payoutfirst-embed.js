@@ -347,6 +347,37 @@ async function submit(method, args, signers) {
 
 /* ------------------------------------------------------------------ wallets */
 
+/* The same destination check the sender page runs, in the same words: the escrow refuses a lock to
+ * an address with no account, or with no trustline for the token, after the sender has signed, and
+ * that refusal names nothing a reader can act on. Kept in step with staging/pf-peer.js by
+ * scripts/guard_checks.mjs. */
+async function destProblemFor(dest) {
+  const code = cfg.tokenCode;
+  const cannot = "the lock was not sent and nothing was spent.";
+  if (!dest) return null;
+  let res;
+  try {
+    res = await fetch(cfg.horizon + "/accounts/" + dest, { cache: "no-store" });
+  } catch (e) {
+    return "this page could not reach the ledger to check that the destination account exists, so " + cannot + " Try again in a moment.";
+  }
+  if (res.status === 404) {
+    return "the destination address " + short(dest) + " has no account on testnet yet, so there is nothing to pay into. The lock was not sent and nothing was spent. Create that wallet first, which gives it an address and the " + code + " trustline, then lock again.";
+  }
+  if (!res.ok) {
+    return "the ledger answered " + res.status + " when this page asked whether the destination account exists, so " + cannot + " Try again in a moment.";
+  }
+  let acct = null;
+  try { acct = await res.json(); } catch (e) {
+    return "the ledger's answer about the destination account could not be read, so " + cannot + " Try again in a moment.";
+  }
+  const holds = (acct.balances || []).some((b) => (b.asset_code || "XLM") === code);
+  if (!holds) {
+    return "the destination address " + short(dest) + " exists but holds no " + code + " trustline, so it cannot receive " + code + ". The lock was not sent and nothing was spent. Add the " + code + " trustline in that wallet, then lock again.";
+  }
+  return null;
+}
+
 async function balanceOf(publicKey) {
   const S = await sdk();
   try {
@@ -703,6 +734,25 @@ async function lock() {
     const legs = state.split === "off"
       ? [[dest, 10000]]
       : [[dest, Number(state.split) * 100], [dest, 10000 - Number(state.split) * 100]];
+    // The two guards the sender page runs, before anything is signed. A lock the escrow will refuse
+    // costs the sender a fee and names nothing a reader can act on, and a check that cannot be read
+    // is a stop rather than a pass.
+    const destReason = await destProblemFor(dest);
+    if (destReason) { state.busy = null; state.log = destReason; paint(); return; }
+    const heldPft = typeof state.wallet.sender.pft === "number" ? state.wallet.sender.pft : null;
+    if (heldPft === null) {
+      state.busy = null;
+      state.log = "this page could not read the sender wallet's balance, so it will not sign a lock it cannot pay for. Nothing was sent and nothing was spent.";
+      paint();
+      return;
+    }
+    const need = units(net) + units(Math.round(fee));
+    if (heldPft + 1e-12 < need) {
+      state.busy = null;
+      state.log = "this lock needs " + need.toFixed(7) + " " + cfg.tokenCode + " and the sender wallet holds " + heldPft.toFixed(7) + " " + cfg.tokenCode + ". Nothing was sent and nothing was spent.";
+      paint();
+      return;
+    }
     const res = await submit("lock", [
       addr(state.wallet.sender.publicKey),
       addr(state.wallet.recipient.publicKey),
