@@ -72,7 +72,7 @@ def check_build_stamp():
         failures += 1
 
     try:
-        live_judge = fetch_bytes(SITE + "/judge.html")
+        live_judge = fetch_bytes(SITE + "/judge")   # /judge.html answers 308 to this canonical URL
         with open(JUDGE, "rb") as handle:
             local_judge = handle.read()
         if hashlib.sha256(live_judge).hexdigest() == hashlib.sha256(local_judge).hexdigest():
