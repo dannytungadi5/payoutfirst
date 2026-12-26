@@ -1,4 +1,5 @@
 import * as PF from "./pf-peer.js";
+import { shortfall } from "./pf-guard.js";
 
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
@@ -346,9 +347,12 @@ async function readAnswer() {
     if (state.wallet && !feeStops && problems.length === 0) {
       try {
         const held = await PF.balanceOf(state.wallet.publicKey);
-        if (held && !held.missing && Number(held.pft) + 1e-9 < Number(signed.total) / 1e7) {
-          short = { held: Number(held.pft) };
-        }
+        // the rule itself lives in pf-guard.js so a test can run it, not match its text
+        short = shortfall({
+          held: held ? Number(held.pft) : null,
+          missing: !held || !!held.missing,
+          total: Number(signed.total) / 1e7,
+        });
       } catch (e) { /* a balance that cannot be read is not a refusal: the contract still decides */ }
     }
     const lockable = !feeStops && problems.length === 0 && !!state.wallet && !short;
@@ -414,7 +418,7 @@ async function lock() {
       const held = await PF.balanceOf(state.wallet.publicKey);
       if (held && !held.missing) heldPft = Number(held.pft);
     } catch (e) { /* a balance that cannot be read is not a refusal: the contract still decides */ }
-    if (heldPft !== null && heldPft < PF.units(totalNow)) {
+    if (shortfall({ held: heldPft, missing: heldPft === null, total: PF.units(totalNow) })) {
       throw new Error("this lock needs " + PF.pft(totalNow) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(heldPft * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing was sent and nothing was spent. The demo faucet sends 0.15 PFT once per address, so it will not top this wallet up again: make a request smaller than the balance you hold.");
     }
     const res = await PF.submitLock({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
