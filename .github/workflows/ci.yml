@@ -107,6 +107,9 @@ jobs:
       - name: The sender's answer checks
         run: node scripts/answer_checks.mjs
 
+      - name: The faucet's two limits
+        run: node scripts/faucet_checks.mjs
+
       - name: Byte-compile every Python file
         run: python -m compileall -q scripts functions
 
