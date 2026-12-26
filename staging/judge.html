@@ -45,6 +45,16 @@
   <p class="fine" id="build-stamp">This page is the frozen build; reading which one it is…</p>
 
   <div class="note">
+    <strong>One payment, three links, no wallet.</strong>
+    <p>Payment 102 settled on testnet, and every step below is that same payment. Each step says whether you are looking at the chain itself or at this site's rendering of it.</p>
+    <ol>
+      <li><a href="./track.html?id=102">The terms the escrow stored</a>: <strong>chain fact</strong>, read from the escrow contract's own record, with the lock and claim transaction hashes taken from the escrow's own events. The net, the fee, the route, the legs, the deadline and the destination are the contract's values; the page only lays them out, and it says which ledgers it read.</li>
+      <li><a href="https://stellar.expert/explorer/testnet/tx/1fc177f0049c3c6211e63fa3c184dee62bd67835b392925dbd3f97b9352286a8">The lock</a> and <a href="https://stellar.expert/explorer/testnet/tx/c6d58213cf0a28189b32bc6cee7f203ab401951654038645caac8c8b59ab0bb2">the claim</a>: <strong>chain fact</strong>, the two transactions themselves, in ledgers 6445290 and 6445297, on an explorer rather than here. If you trust nothing on this site, trust these two.</li>
+      <li><a href="./receipt.html">The receipt</a>: <strong>this site's rendering, checked against the chain</strong>. The receipt page reads the escrow contract and both of those transactions and prints PASS or FAIL for every field in the receipt it is given, so a receipt for payment 102 is checked against payment 102 and not against a sample.</li>
+    </ol>
+  </div>
+
+  <div class="note">
     <strong>Before you start: this is testnet, and it is not money.</strong>
     <p>The token is a self-issued test asset called PFT on Stellar testnet. Every wallet, fee and transaction you see is testnet only. The payout channels are simulated: choosing a channel changes the fee the escrow contract charges, not a real bank or e-wallet payout.</p>
     <p class="fine">Wallets are made in the browser and funded by the testnet friendbot. If the friendbot rate-limits your network, the wallet page says so and offers a retry; a wallet that already holds testnet XLM and a PFT trustline works without it. Nothing in this flow asks for a card, a bank account or real funds.</p>
