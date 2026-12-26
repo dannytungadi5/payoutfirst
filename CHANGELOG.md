@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.27 — 2026-12-27
+
+- An address is checked for its shape and for its own checksum before anything is looked up with it, by one function the sender page, the recipient page and the widget all call, so a mistyped character is named as a mistyped character instead of coming back as a wallet with no account. The widget carries a copy of the sentences and `scripts/guard_checks.mjs` compares it, with tests for a wrong shape, a wrong checksum, an empty address and the case where a bad address must never reach the ledger (`staging/pf-peer.js`, `addressProblem()`, `destinationProblem()`; `staging/receive.js`; `staging/payoutfirst-embed.js`).
+- Track shows the status the contract has already given before the event scan starts, and says what the scan is looking for and what it found, instead of one silent line while it works. The verdict at the end is unchanged (`staging/track.js`).
+- Capital labels go from 9.5px to 11.5px, and chips get a 40px minimum on a desktop and 44px at a phone width (`staging/app.css`).
+- At a phone width the front page's four route buttons and the widget's own controls reach 44px, from 38px and 16px (`staging/index.html`).
+
 ## v1.0.26 — 2026-12-27
 
 - A saved wallet whose secret key does not pass its own checksum is caught when the page loads it, cleared, and said out loud, instead of throwing inside the keypair constructor where the exception stopped the page on "no wallet yet" (`staging/pf-peer.js`, `secretChecksumOk()`, `loadWallet()`). Both pages also wrap the keypair call and catch a failure in the first half of boot, so a broken entry can no longer leave a valid payment link in the URL with nothing on screen to act on (`staging/send.js`, `staging/receive.js`), and `/send` gains the same "Start clean in this browser" control `/receive` already had.
