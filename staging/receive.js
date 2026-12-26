@@ -579,6 +579,8 @@ function unlockFlow() {
     // an expired request is the thing to say, whatever the wallet is doing: it is why the button
     // beside this line is disabled, and it stays true after a wallet is created
     say($("req-log"), "this request expired at " + fmtTime(state.request.deadline) + ", so it cannot be signed: the escrow refuses a lock whose deadline has passed. Ask the sender for a new request.", "bad");
+    // the card below says what it is waiting for: with an expired request there is nothing to choose
+    if ($("choose-log")) say($("choose-log"), "this request expired, so there is nothing to choose here. Ask the sender for a new request.", "bad");
   } else if (hasWallet && hasRequest) {
     say($("req-log"), "request open: " + PF.pft(state.request.net) + " " + PF.CFG.tokenCode + " from " + PF.short(state.request.sender), "good");
   } else if (!hasWallet) {
