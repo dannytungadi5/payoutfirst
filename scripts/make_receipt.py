@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a signed payout receipt for a claim that already settled.
+"""Build a signed payout receipt for a claim or a reclaim that already settled.
 
 The recipient's passkey signs a canonical payload. Everything the receipt claims can be checked
 by anyone against the escrow's own state and the ledger, with scripts/verify_receipt.py.
@@ -21,14 +21,21 @@ ESCROW = os.environ.get("PF_ESCROW", "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLM
 # No default payment and no default transaction: a receipt built from a remembered payment is how
 # the old escrow and payment 9 ended up baked into this script. Ask for both.
 if len(sys.argv) < 2:
-    print("usage: python3 scripts/make_receipt.py <payment id> [claim tx hash]")
+    print("usage: python3 scripts/make_receipt.py <payment id> <claim or reclaim tx hash> [claim|reclaim]")
     print("       PF_ESCROW overrides the escrow contract; the default is the canonical v2 escrow.")
     raise SystemExit(2)
 PAYMENT_ID = int(sys.argv[1])
 CLAIM_TX = sys.argv[2] if len(sys.argv) > 2 else None
 if CLAIM_TX is None:
-    print("a claim transaction hash is required: use the one Track shows for that payment,")
-    print("python3 scripts/make_receipt.py %d <claim tx hash>" % PAYMENT_ID)
+    print("a settlement transaction hash is required: use the one Track shows for that payment,")
+    print("python3 scripts/make_receipt.py %d <claim or reclaim tx hash> [claim|reclaim]" % PAYMENT_ID)
+    raise SystemExit(2)
+
+# Which way the payment settled. The escrow has two: claim, before the deadline, and reclaim, after
+# it. The receipt has to say which one happened, or it names the wrong transaction.
+KIND = (sys.argv[3] if len(sys.argv) > 3 else "claim").strip().lower()
+if KIND not in ("claim", "reclaim"):
+    print("the settlement kind is claim or reclaim, not %r" % KIND)
     raise SystemExit(2)
 
 
@@ -96,14 +103,18 @@ def main():
         # v2: the asset is named in full and the token contract is the chain's own record of it
         "asset": asset_code + (":" + asset_issuer if asset_issuer else ""),
         "token": strkey(record["token"]),
-        "settlement_kind": "claim",
+        "settlement_kind": KIND,
         "settlement_tx": CLAIM_TX,
         "settlement_ledger": int(tx["ledger"]),
         "ledger_time": int(tx["created_at"].replace("-", "").replace(":", "").replace("T", "").replace("Z", "")[:14])
         if False else 0,
 
-        "claim_closed_at": tx["created_at"],
+        "settlement_closed_at": tx["created_at"],
     }
+    # claim_closed_at is the key the receipt page reads today; a reclaim is not a claim, so it
+    # carries only settlement_closed_at and its kind says which way the money moved.
+    if KIND == "claim":
+        payload["claim_closed_at"] = tx["created_at"]
     payload.pop("ledger_time")
     digest = hashlib.sha256(canonical(payload)).digest()
     der = passkey.private_key.sign(digest, ec.ECDSA(ecutils.Prehashed(hashes.SHA256())))

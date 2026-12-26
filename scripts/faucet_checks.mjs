@@ -27,8 +27,9 @@ function fakeKV(seed) {
   };
 }
 
-function fakeD1() {
+function fakeD1(opts = {}) {
   const calls = [];
+  let ipCount = opts.ipUsed || 0;
   const db = {
     calls,
     prepare(sql) {
@@ -40,6 +41,13 @@ function fakeD1() {
             const seen = calls.filter((c) => /INSERT INTO faucet_address/i.test(c.sql));
             // the second insert of the same address changes nothing, like the real constraint
             return { meta: { changes: seen.length === 1 ? 1 : 0 } };
+          }
+          if (/INSERT INTO faucet_ip/i.test(sql)) {
+            // the conditional insert: it only counts while the hour is under the limit
+            const limit = Number(args[1]);
+            if (ipCount >= limit) return { meta: { changes: 0 } };
+            ipCount += 1;
+            return { meta: { changes: 1 } };
           }
           return { meta: { changes: 1 } };
         } }; },
@@ -117,6 +125,24 @@ try {
     check(body.error === "faucet empty", "and the error names the faucet, not the wallet", String(body.error));
     check(/holds 0\.0500000 PFT and pays 0\.1500000 PFT/.test(String(body.detail)), "and says how much it holds and how much it pays");
     check(db.calls.length === 0, "and no address slot was claimed", `${db.calls.length} statement(s)`);
+  }
+  // 4. this IP has already had its hourly allowance: refuse, give the address slot back, send nothing
+  {
+    const kv = fakeKV({});
+    const db = fakeD1({ ipUsed: 5 });
+    let sent = 0;
+    const inner = fakeFetch();
+    globalThis.fetch = async (url, options = {}) => {
+      if (String(url).includes("/transactions") && options.method === "POST") sent += 1;
+      return inner(url, options);
+    };
+    const res = await onRequestPost({ request: request(DEST), env: env(kv, db) });
+    const body = await res.json();
+    check(res.status === 429, "the IP is at its hourly limit: 429", `status ${res.status} ${body.error || ""}`);
+    check(body.error === "rate limited", "and the error names the limit, not the wallet", String(body.error));
+    check(/at most 5 requests per IP per hour/.test(String(body.detail)), "and says the limit in words", String(body.detail));
+    check(db.calls.some((c) => /DELETE FROM faucet_address/i.test(c.sql)), "and the address slot it took is given back");
+    check(sent === 0, "and nothing was sent", `${sent} transaction(s)`);
   }
 } finally {
   globalThis.fetch = originalFetch;

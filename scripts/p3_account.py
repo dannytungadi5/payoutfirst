@@ -48,13 +48,17 @@ NPASS = Network.TESTNET_NETWORK_PASSPHRASE
 ESCROW = "CCABWK247IQSIXEEJBSMEDJLPKFNETUJURLO42ZEXFRFRY5XIA3WWV5P"
 TREASURY = "GASUJ6FHEZWI24MSBULAC4FG7IBFWYPN5YW653QGPT4NLYKLACBQQ2TL"
 # The SAC the escrow cases already used.
+# The token contract this script funds itself with. It is only for the script's own test payment,
+# not the token the demo account and the pages use: that one is
+# CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN, named in the receipt the pages ship.
+# The two are different contracts on purpose; nothing here writes this one into the account.
 TOKEN = "CCH2TQ6LFJ4LLXXC6VRSB2ASABWJP5DE5BEPBTJPR6ZDHHA3L3N77PM3"
 
 ORIGIN = "https://payoutfirst-staging.pages.dev"
 RP_ID = "payoutfirst-staging.pages.dev"
 
 LIMIT = 250_0000000  # 250.00 per period
-PERIOD_LEN = 120  # seconds of ledger time
+PERIOD_LEN = 600  # seconds of ledger time; the account contract on testnet runs a 600-second period
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
