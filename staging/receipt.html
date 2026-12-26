@@ -37,6 +37,8 @@
   footer { margin-top:36px; padding-top:14px; border-top:1px solid var(--grid); color:var(--muted); font-size:12.5px; }
   footer a { color:var(--acid); text-decoration:none; }
   @media (max-width:560px) { h1 { font-size:21px; } .wrap { padding:20px 14px 48px; } button { width:100%; } }
+  /* a control a thumb has to hit: the tamper select measured 19px tall at a phone width */
+  @media (max-width:560px) { #tamper-field { min-height:44px; } }
 </style>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 </head>
