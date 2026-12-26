@@ -60,7 +60,7 @@ pub enum Error {
     NotSender = 10,
     /// The net amount the recipient was quoted is larger than the amount being locked.
     NetAboveAmount = 11,
-    /// The fee in basis points is above the 10% ceiling this contract allows.
+    /// The fee in basis points is above the ceiling this contract allows: MAX_CHANNEL_BPS, 250 bps (2.5%).
     FeeTooHigh = 12,
     /// The claim asked to pay somewhere other than the destination locked at lock time.
     DestinationMismatch = 13,
