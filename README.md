@@ -222,7 +222,7 @@ Every function named below exists in `contracts/escrow/src/lib.rs` in this commi
 **Open, and stated rather than hidden.**
 
 - **No external audit and no fuzzing.** The testing in this repository is unit tests plus recorded testnet transactions. This is the largest gap between this build and a live rail.
-- **The paid-quote endpoint is not in this build.** The page and the handler are deleted, so `/api/quote` returns 404 on the deployment; the code that kept used transactions in Workers KV had no compare-and-set, so two simultaneous requests carrying the same payment could both pass a replay check, which is one reason it is gone rather than disabled.
+- **The paid-quote endpoint does not sell anything in this build.** `/api/quote` answers 404 to a GET and 405 to a POST on the deployment, so no quote is issued and nothing is signed for sale; the code that kept used transactions in Workers KV had no compare-and-set, so two simultaneous requests carrying the same payment could both pass a replay check, which is one reason it is gone rather than disabled.
 - **The demo wallet is a demo wallet.** The session wallet keeps its secret in the browser's localStorage. It is not a custody product and does not claim to be.
 - **Reconciliation reads a public RPC endpoint** and says on the page when it could not finish a ledger.
 - **The account policy binds only the destination address, the legs and a per-period limit.** It does not bind the muxed id, the token, the deadline or the route. The escrow binds those four; the account does not, so an account-level limit counts a call without regard to which asset moved.
