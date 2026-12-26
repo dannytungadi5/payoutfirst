@@ -14,7 +14,9 @@ fetch("./build.json", { cache: "no-store" })
     const p = document.createElement("p");
     p.className = "pf-stamp";
     p.setAttribute("data-stamp", "");
-    p.textContent = b.commit ? b.tag + " \u00b7 " + String(b.commit).slice(0, 7) : b.tag;
+    // the tag is the version; the commit belongs on the release page, and a file cannot name the
+    // commit that contains it without the two disagreeing forever
+    p.textContent = b.tag;
     document.body.appendChild(p);
   })
   .catch(() => {});
