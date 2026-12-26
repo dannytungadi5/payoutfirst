@@ -36,35 +36,35 @@
       "tx": "608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b",
       "ledger": 6438567,
       "explorer": "https://stellar.expert/explorer/testnet/tx/608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b",
-      "detail": "claim_to · Error(Contract, #13) DestinationMismatch"
+      "detail": "claim_to \u00b7 Error(Contract, #13) DestinationMismatch"
     },
     {
       "what": "the same claim, to the destination the lock names",
       "tx": "0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08",
       "ledger": 6438568,
       "explorer": "https://stellar.expert/explorer/testnet/tx/0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08",
-      "detail": "claim_to · allowed"
+      "detail": "claim_to \u00b7 allowed"
     },
     {
       "what": "a second claim on an escrow that is already settled",
       "tx": "a03cde9a3fd6d2ca9d6fcd84f8b8f1b31bcd4e333b4edfb4f652856b5868ebd2",
       "ledger": 6438569,
       "explorer": "https://stellar.expert/explorer/testnet/tx/a03cde9a3fd6d2ca9d6fcd84f8b8f1b31bcd4e333b4edfb4f652856b5868ebd2",
-      "detail": "claim_to · Error(Contract, #6) AlreadySettled"
+      "detail": "claim_to \u00b7 Error(Contract, #6) AlreadySettled"
     },
     {
       "what": "the reclaim, after the deadline",
       "tx": "99621951b2973cc21673a1dc6ccb5ed0bb1ad09ce34931a706ea9c4129fb9593",
       "ledger": 6438620,
       "explorer": "https://stellar.expert/explorer/testnet/tx/99621951b2973cc21673a1dc6ccb5ed0bb1ad09ce34931a706ea9c4129fb9593",
-      "detail": "reclaim · allowed"
+      "detail": "reclaim \u00b7 allowed"
     },
     {
       "what": "a reclaim before the deadline",
       "tx": "ba5375fe6f0a09bcad468c60fe6a7061985af9b36b654949a33f37278e204682",
       "ledger": 6438621,
       "explorer": "https://stellar.expert/explorer/testnet/tx/ba5375fe6f0a09bcad468c60fe6a7061985af9b36b654949a33f37278e204682",
-      "detail": "reclaim · Error(Contract, #8) DeadlineNotReached"
+      "detail": "reclaim \u00b7 Error(Contract, #8) DeadlineNotReached"
     },
     {
       "what": "payment 60 lock",
@@ -116,5 +116,13 @@
       "detail": "judge path step"
     }
   ],
-  "how_to_check": "Every hash here is on Stellar testnet: open the explorer link, or read it from Horizon at https://horizon-testnet.stellar.org/transactions/<hash>. The wasm sha256 is the hash the network itself records for the deployed contract instance, read with getLedgerEntries, so it is the deployed code and not a local build."
+  "how_to_check": "Every hash here is on Stellar testnet: open the explorer link, or read it from Horizon at https://horizon-testnet.stellar.org/transactions/<hash>. The wasm sha256 is the hash the network itself records for the deployed contract instance, read with getLedgerEntries, so it is the deployed code and not a local build.",
+  "judge_payment": {
+    "payment_id": 109,
+    "lock_tx": "a7ea4224b7ac45c9dae150bf9964890874bb32a3422d0ebc4e1344dc2a33f0df",
+    "lock_ledger": 6447466,
+    "claim_tx": "fd13d11fd52d90afcd3c2c7b9c320b9f84fb8c2a2b3bb26508ef9c7c1a6191e7",
+    "claim_ledger": 6447471,
+    "note": "The payment /judge walks. scripts/check_deployment.py checks these two transactions against Horizon."
+  }
 }
