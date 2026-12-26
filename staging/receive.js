@@ -572,7 +572,11 @@ function unlockFlow() {
   $("create").hidden = hasWallet;
   // the card has to catch up with what just happened on this page: once the wallet exists the
   // request is signed by it, and the line that asked for a wallet is no longer true
-  if (hasWallet && hasRequest) {
+  if (hasRequest && requestExpired()) {
+    // an expired request is the thing to say, whatever the wallet is doing: it is why the button
+    // beside this line is disabled, and it stays true after a wallet is created
+    say($("req-log"), "this request expired at " + fmtTime(state.request.deadline) + ", so it cannot be signed: the escrow refuses a lock whose deadline has passed. Ask the sender for a new request.", "bad");
+  } else if (hasWallet && hasRequest) {
     say($("req-log"), "request open: " + PF.pft(state.request.net) + " " + PF.CFG.tokenCode + " from " + PF.short(state.request.sender), "good");
   } else if (!hasWallet) {
     say($("req-log"), "create a wallet first: the request is signed by it");
