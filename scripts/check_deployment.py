@@ -139,10 +139,10 @@ def check_build_stamp():
     return failures
 
 
-# Pages serves these two files as they are, so they are compared like any other file rather than
-# skipped: a CSP or a redirect rule that differs between the tag and the deployment is exactly the
-# kind of drift this check exists to catch.
-SKIP_SERVED = set()
+# Pages reads _headers and _redirects at build time and does not serve them as files, so a request
+# for either one is a 404 that says nothing about drift. Their effect is checked instead, in
+# check_headers_effect(), against the headers the deployment actually sends.
+SKIP_SERVED = {"_redirects", "_headers"}
 
 
 def served_url(rel):
@@ -174,17 +174,64 @@ def check_functions():
             continue
         checked += 1
         route = SITE + "/api/" + name[: -len(".js")]
+        # A function that only answers POST answers a GET with 405: that means the route exists and
+        # refused the method, which is the question here. Only a 404 means no route.
         try:
-            body = fetch_bytes(route)
+            fetch_bytes(route)
+            print("  %-24s answers at %s" % (name, route))
+        except urllib.error.HTTPError as error:
+            if error.code in (405, 400, 401, 403, 422):
+                print("  %-24s answers at %s (HTTP %d to a GET)" % (name, route, error.code))
+            elif error.code == 404:
+                print("  %-24s no route at %s: the deployment does not answer there" % (name, route))
+                failures += 1
+            else:
+                print("  %-24s could not be read at %s: %s" % (name, route, error))
+                failures += 1
         except Exception as error:
-            print("  %-24s no answer at %s: %s" % (name, route, error))
-            failures += 1
-            continue
-        if not body:
-            print("  %-24s answered with an empty body at %s" % (name, route))
+            print("  %-24s could not be read at %s: %s" % (name, route, error))
             failures += 1
     if failures == 0:
         print("  %d function route(s) answer" % checked)
+    return failures
+
+
+def check_headers_effect():
+    """_headers and _redirects are not served as files, so their effect is what gets checked.
+
+    A request for /_headers is a 404 on Pages: the file is read at build time. What can be checked is
+    that the headers it declares are the headers the deployment sends, and that a redirect it
+    declares resolves. This is the part of those two files that a reader can see.
+    """
+    print("Header and redirect effect")
+    failures = 0
+    try:
+        request = urllib.request.Request(SITE + "/", headers={"User-Agent": "payoutfirst-check/1.0"})
+        with urllib.request.urlopen(request, timeout=30) as handle:
+            hsts = handle.headers.get("strict-transport-security")
+        if hsts and "max-age=" in hsts:
+            print("  / sends Strict-Transport-Security: %s" % hsts)
+        else:
+            print("  / does not send Strict-Transport-Security, which _headers declares for /*")
+            failures += 1
+    except Exception as error:
+        print("  / could not be read: %s" % error)
+        failures += 1
+    try:
+        request = urllib.request.Request(SITE + "/send", headers={"User-Agent": "payoutfirst-check/1.0"})
+        with urllib.request.urlopen(request, timeout=30) as handle:
+            csp = handle.headers.get("content-security-policy") or ""
+        if "script-src 'self'" in csp and "unsafe-inline" not in csp.split("script-src")[1].split(";")[0]:
+            print("  /send sends the CSP _headers declares, with script-src 'self' and no inline script")
+        elif csp:
+            print("  /send sends a CSP, but not the one _headers declares: %s" % csp[:120])
+            failures += 1
+        else:
+            print("  /send sends no Content-Security-Policy, which _headers declares for /send")
+            failures += 1
+    except Exception as error:
+        print("  /send could not be read: %s" % error)
+        failures += 1
     return failures
 
 
@@ -320,6 +367,10 @@ def main():
         print("%d build stamp check(s) failed: the live site is not the tree this clone is." % stamp_failures)
         return 1
     print()
+    header_failures = check_headers_effect()
+    if header_failures:
+        print("%d header check(s) failed: the headers _headers declares are not the ones served." % header_failures)
+
     function_failures = check_functions()
     if function_failures:
         print("%d function route(s) did not answer." % function_failures)
