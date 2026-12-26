@@ -12,6 +12,7 @@ Exit code 0 means every transaction was found and behaved as the evidence says. 
 least one did not, and the table says which.
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -28,6 +29,62 @@ def get(url):
     request = urllib.request.Request(url, headers={"User-Agent": "payoutfirst-check/1.0"})
     with urllib.request.urlopen(request, timeout=30) as handle:
         return json.load(handle)
+
+
+SITE = "https://main.payoutfirst-staging.pages.dev"
+BUILD = os.path.join(ROOT, "staging", "build.json")
+JUDGE = os.path.join(ROOT, "staging", "judge.html")
+
+
+def fetch_bytes(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "payoutfirst-check/1.0"})
+    with urllib.request.urlopen(request, timeout=30) as handle:
+        return handle.read()
+
+
+def check_build_stamp():
+    """The live site has to be the tree this clone is.
+
+    The judge page states the tag it is served from, and that tag's release page names the commit
+    and the CI run. A commit written into the page would name the commit before it, so the tie is
+    the tag, and this check is what stops the tag from drifting away from the deployed files: it
+    reads the deployed build stamp, compares it with this clone's, and compares the bytes of the
+    judge page the site serves with the bytes in this tree.
+    """
+    print("Build stamp")
+    failures = 0
+    try:
+        with open(BUILD) as handle:
+            local = json.load(handle)
+    except Exception as error:
+        print("  staging/build.json could not be read in this clone: %s" % error)
+        return 1
+    try:
+        live = json.loads(fetch_bytes(SITE + "/build.json").decode("utf-8"))
+    except Exception as error:
+        print("  the live site did not serve a build stamp: %s" % error)
+        return 1
+
+    if live.get("tag") == local.get("tag"):
+        print("  live build stamp: %s, same as this clone" % live.get("tag"))
+    else:
+        print("  live build stamp: %s, this clone is %s" % (live.get("tag"), local.get("tag")))
+        failures += 1
+
+    try:
+        live_judge = fetch_bytes(SITE + "/judge.html")
+        with open(JUDGE, "rb") as handle:
+            local_judge = handle.read()
+        if hashlib.sha256(live_judge).hexdigest() == hashlib.sha256(local_judge).hexdigest():
+            print("  the judge page the site serves is byte-for-byte this tree's")
+        else:
+            print("  the judge page the site serves differs from this tree's (live %s, here %s)" % (
+                hashlib.sha256(live_judge).hexdigest()[:12], hashlib.sha256(local_judge).hexdigest()[:12]))
+            failures += 1
+    except Exception as error:
+        print("  the judge page could not be compared: %s" % error)
+        failures += 1
+    return failures
 
 
 def main():
@@ -85,6 +142,11 @@ def main():
         print("%d of %d transactions did not behave as the evidence says." % (failures, len(items)))
         return 1
     print("All %d transactions were found on testnet and behaved as the evidence says." % len(items))
+    print()
+    stamp_failures = check_build_stamp()
+    if stamp_failures:
+        print("%d build stamp check(s) failed: the live site is not the tree this clone is." % stamp_failures)
+        return 1
     return 0
 
 
