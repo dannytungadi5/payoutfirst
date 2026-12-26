@@ -13,7 +13,7 @@
     "quote_hash": "4e4c8c20636fc413b3328a81de17ff0aa7267aef0de1d15155400da0456d1263"
   },
   "limit": 50000,
-  "origin": "https://payoutfirst.pages.dev",
+  "origin": "https://payoutfirst-staging.pages.dev",
   "period": {
     "spent": 30000,
     "started_at": 1798221814
