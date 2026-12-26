@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>PayoutFirst — two screens, one payment</title>
+<meta name="description" content="The recipient picks the route and sees the exact net. The sender locks it. One thread of value runs between them, and the escrow contract decides every step." />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="stylesheet" href="./app.css" />
+<style>
+  /* the three links that let a reader check the proof without running the demo */
+  .proof { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin: 10px 0 0; }
+  .proof .cap { margin: 0; }
+  .proof a { font-size: 12px; text-decoration: none; border-bottom: 1px solid var(--ink); }
+  .proof a:hover { background: var(--acid); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="PayoutFirst">
+    <svg class="mark" viewBox="265 169 459 685" aria-hidden="true" focusable="false"><g transform="translate(86.0,6.5)"><defs><mask id="pf-mark-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect x="0" y="0" width="1024" height="1024" fill="white"/><path d="M 614.8 445.6 A 167 167 0 0 1 608.6 461.9" stroke="black" stroke-width="114" fill="none"/><path d="M 608.6 326.1 A 167 167 0 0 1 614.8 342.4" stroke="black" stroke-width="114" fill="none"/></mask></defs><path d="M 206 318 L 330 190" stroke="#0B0B0C" stroke-width="76" stroke-linecap="butt" fill="none"/><rect x="316" y="176" width="140" height="672" fill="#0B0B0C"/><rect x="236" y="782" width="300" height="66" fill="#0B0B0C"/><path d="M 456 227 A 167 167 0 0 1 456 561" stroke="#0B0B0C" stroke-width="102" fill="none" stroke-linecap="butt" mask="url(#pf-mark-mask)"/><path d="M 614.8 342.4 A 167 167 0 0 1 614.8 445.6" stroke="#CCFF00" stroke-width="102" fill="none"/></g></svg>
+    <span class="brand-name">PayoutFirst</span>
+  </a>
+  <div class="topbar-right">
+    <span class="badge">Stellar testnet</span>
+    <a class="toplink" href="./judge.html">Judge walkthrough</a>
+    <a class="toplink" href="./pilot.html">Pilot, pricing and proof</a>
+    <a class="toplink" href="https://github.com/dannytungadi5/payoutfirst">Source</a>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <p class="eyebrow">Live escrow · two parties · one payment</p>
+    <h1>Two screens.<br /><span class="marker">One payment.</span></h1>
+  <p class="proof" style="margin-top:14px"><span class="cap">Check the proof without running anything</span>
+    <a href="./receipt.html#r=%7B%22kind%22%3A%22payoutfirst.receipt.chain.v1%22%2C%22network%22%3A%22testnet%22%2C%22escrow%22%3A%22CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3%22%2C%22payment_id%22%3A99%2C%22quote_hash%22%3A%22c575d08f951f5c54a4141e6e39b99df4bd6c88c5f304d73cabaabb29ef95d4f2%22%2C%22sender%22%3A%22GA6GDXQFUJ4YUFVC7JMOZO6RJUR2OK3ES5KCPFDGLER42ETP33XA7BIC%22%2C%22recipient%22%3A%22GCZ2G6RLYCM7T4WLU3BTDRGG67UI4M342JW3OMGOR6LQRDAECTIPAF3U%22%2C%22account%22%3A%22GCZ2G6RLYCM7T4WLU3BTDRGG67UI4M342JW3OMGOR6LQRDAECTIPAF3U%22%2C%22net%22%3A%22500000%22%2C%22fee%22%3A%224500%22%2C%22deadline%22%3A%221798246679%22%2C%22payout_address%22%3A%22GCZ2G6RLYCM7T4WLU3BTDRGG67UI4M342JW3OMGOR6LQRDAECTIPAF3U%22%2C%22legs%22%3A%5B%7B%22to%22%3A%22GCZ2G6RLYCM7T4WLU3BTDRGG67UI4M342JW3OMGOR6LQRDAECTIPAF3U%22%2C%22bps%22%3A10000%7D%5D%2C%22channel%22%3A%22ewallet%22%2C%22asset%22%3A%22PFT%3AGD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ%22%2C%22token%22%3A%22CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN%22%2C%22settlement_kind%22%3A%22claim%22%2C%22settlement_tx%22%3A%224f1376298236fe59b06b473963cb832212702c09bd2cb6d3f9f1b0d6de170e31%22%2C%22settlement_ledger%22%3A6444287%2C%22claim_closed_at%22%3A%222026-12-26T00%3A31%3A34Z%22%2C%22lock_tx%22%3A%2235f6e1331be735a52bae8b502fb5a896c831a7aa3adde8a86d9143bf65952770%22%2C%22lock_ledger%22%3A6444280%7D">a settlement you can verify against the chain</a>
+    <a href="./policy.html">the account policy, read at a stated ledger</a>
+    <a href="./reconcile.html">the ledger reconciled</a>
+  </p>
+    <div class="intro-grid">
+      <p class="lede">When a payout crosses a border, the person receiving it usually finds out what actually lands only after the money has moved: the fee comes out of their side, the rate is set out of sight, and the split is decided for them. Here the recipient picks the route and sees the exact net before anything moves, the sender locks that quote, and the escrow contract pays only what the recipient agreed to. <a href="./send.html">Run the same flow across two browsers.</a></p>
+      <ol class="steps" aria-label="How one payment runs">
+        <li><span>01</span>The recipient picks the route and sees the net</li>
+        <li><span>02</span>The sender locks it, and both sides sign</li>
+        <li><span>03</span>The contract pays the recipient on claim</li>
+      </ol>
+      <dl class="intro-facts">
+        <div><dt>one settlement path</dt><dd>the recipient claims with claim_to; the sender can only reclaim after the deadline</dd></div>
+        <div><dt>both sides sign</dt><dd>the lock</dd></div>
+        <div><dt>split fixed</dt><dd>at lock time</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="stage" id="stage" data-phase="idle" aria-label="Two-party payment demo">
+      <svg class="wire wire-h" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength="100" class="w-ghost" d="M0,50 L100,50" />
+        <path pathLength="100" class="w-under" d="M0,50 L46,50" />
+        <path pathLength="100" class="w-line w-out" d="M0,50 L46,50" />
+        <path pathLength="100" class="w-under" d="M54,50 L100,50" />
+        <path pathLength="100" class="w-line w-in" d="M54,50 L100,50" />
+        <path pathLength="100" class="w-back" d="M46,58 L0,58" />
+        <path class="w-tip" d="M7,54 L2,58 L7,62" />
+      </svg>
+    <article class="phone" data-phone="sender">
+      <header class="phone-bar">
+        <span class="role">Sender</span>
+        <span class="addr" data-sender-addr>no wallet yet</span>
+      </header>
+      <div class="phone-screen">
+        <p class="cap">You pay</p>
+        <p class="amount"><span data-pay-total>1.0125</span><span class="unit">PFT</span></p>
+        <p class="sub" data-pay-sub>1.0000000 to the recipient, plus the route fee</p>
+
+        <div class="field">
+          <label class="cap" for="pf-amount">Amount you send</label>
+          <div class="amount-input">
+            <input id="pf-amount" data-amount value="1" inputmode="decimal" autocomplete="off" spellcheck="false" />
+            <span class="unit">PFT</span>
+          </div>
+        </div>
+
+        <dl class="rows">
+          <div class="row"><dt>to the recipient</dt><dd data-pay-net>—</dd></div>
+          <div class="row"><dt>route fee</dt><dd data-pay-fee>—</dd></div>
+          <div class="row"><dt>your fee cap (this page only)</dt><dd data-fee-cap>0.02 PFT</dd></div>
+          <div class="row"><dt>balance</dt><dd data-sender-balance>—</dd></div>
+        </dl>
+        <p class="fine">The fee cap is the most this page will let one payment cost you in fees. It is a guard on this page, not a rule in the contract: the contract's own ceiling is 250 bps per channel.</p>
+
+        <div class="actions">
+          <button class="btn" type="button" data-action="start">Create two testnet wallets</button>
+          <button class="btn" type="button" data-action="lock" hidden disabled>Lock</button>
+          <button class="btn ghost" type="button" data-action="reclaim" hidden disabled>Reclaim after the deadline</button>
+          <button class="btn ghost" type="button" data-action="fund" hidden>Retry funding</button>
+        </div>
+
+        <p class="hint" data-lock-hint hidden></p>
+
+        <p class="hint" data-start-hint>Creates a sender wallet and a recipient wallet in this browser, funds both from the testnet faucet and gives each a trustline. No extension, no real money.</p>
+
+        <dl class="rows tight" data-lock-meta hidden>
+          <div class="row"><dt>payment</dt><dd><a class="track" data-lock-link href="./track.html" hidden><span data-lock-id>—</span></a></dd></div>
+          <div class="row"><dt>status</dt><dd data-lock-status>—</dd></div>
+          <div class="row"><dt>deadline</dt><dd data-lock-clock>—</dd></div>
+        </dl>
+
+        <p class="log" data-log role="status">idle</p>
+      </div>
+    </article>
+
+    <div class="thread" data-thread>
+      <svg class="wire wire-v" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <path pathLength="100" class="w-ghost" d="M50,0 L50,100" />
+        <path pathLength="100" class="w-under" d="M50,0 L50,44" />
+        <path pathLength="100" class="w-line w-out" d="M50,0 L50,44" />
+        <path pathLength="100" class="w-under" d="M50,56 L50,100" />
+        <path pathLength="100" class="w-line w-in" d="M50,56 L50,100" />
+        <path pathLength="100" class="w-back" d="M58,44 L58,0" />
+        <path class="w-tip" d="M54,7 L58,2 L62,7" />
+      </svg>
+      <p class="thread-state" data-thread-state>idle</p>
+      <div class="node" data-node>
+        <span class="node-k">Escrow</span>
+        <span class="node-v" data-node-hold>empty</span>
+      </div>
+    </div>
+
+    <article class="phone" data-phone="recipient">
+      <header class="phone-bar">
+        <span class="role">Recipient</span>
+        <span class="addr" data-recipient-addr>no wallet yet</span>
+      </header>
+      <div class="phone-screen">
+        <p class="cap">You receive</p>
+        <p class="amount"><span data-net-amount>1.00</span><span class="unit">PFT</span></p>
+        <p class="sub" data-net-sub>the sender pays the fee on top, so this number does not move</p>
+        <p class="idr" data-idr hidden></p>
+
+        <p class="cap gap">How it lands</p>
+        <p class="fine">Picking a channel changes the fee the escrow contract charges.</p>
+        <div class="routes" data-routes>
+          <button class="route" type="button" data-route="bank" aria-pressed="false">
+            <span class="route-name">Bank transfer</span>
+            <span class="route-fee" data-route-fee>—</span>
+            <span class="route-note" data-route-note></span>
+          </button>
+          <button class="route" type="button" data-route="ewallet" aria-pressed="false">
+            <span class="route-name">E-wallet</span>
+            <span class="route-fee" data-route-fee>—</span>
+            <span class="route-note" data-route-note></span>
+          </button>
+          <button class="route" type="button" data-route="cash" aria-pressed="false">
+            <span class="route-name">Cash pickup</span>
+            <span class="route-fee" data-route-fee>—</span>
+            <span class="route-note" data-route-note></span>
+          </button>
+          <button class="route" type="button" data-route="usdc" aria-pressed="false">
+            <span class="route-name">Keep as PFT</span>
+            <span class="route-fee" data-route-fee>—</span>
+            <span class="route-note" data-route-note></span>
+          </button>
+        </div>
+        <p class="sim"><b>All four are simulated.</b> Nothing here reaches a bank, an e-wallet or a cash desk: the escrow pays test PFT to the wallet on this page.</p>
+
+        <div class="split" role="group" aria-label="Where it lands">
+          <span class="cap">Where it lands</span>
+          <div class="split-opts">
+            <button class="chip" type="button" data-split="off" aria-pressed="true">One leg</button>
+            <button class="chip" type="button" data-split="60" aria-pressed="false">60 / 40</button>
+            <button class="chip" type="button" data-split="50" aria-pressed="false">50 / 50</button>
+          </div>
+          <p class="legs" data-legs>one leg to this wallet</p>
+        </div>
+
+        <div class="actions">
+          <button class="btn" type="button" data-action="claim" disabled>Claim to my wallet</button>
+        </div>
+
+        <div class="receipt" data-receipt hidden>
+          <span class="stamp">Paid</span>
+          <span class="receipt-id" data-receipt-id>—</span>
+          <a class="receipt-link" href="./receipt.html">See a verified receipt</a>
+        </div>
+
+        <p class="fine">A passkey claim has to satisfy the account's policy, which is on <a href="./policy.html">its own page</a>: the destinations it accepts, the limit per period, and the one settlement it authorised.</p>
+
+        <p class="log" data-claim-log role="status">idle</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="tape" aria-label="What the ledger says">
+    <div class="tape-head">
+      <span class="tape-title">The ledger says</span>
+      <span class="tape-note">every number below is read back from the contract</span>
+    </div>
+    <dl class="tape-grid">
+      <div><dt>payment</dt><dd data-tape-id>—</dd></div>
+      <div><dt>status</dt><dd data-tape-status>—</dd></div>
+      <div><dt>quote hash</dt><dd class="mono-wrap" data-tape-hash>—</dd></div>
+      <div><dt>legs (the payout split)</dt><dd data-tape-legs>—</dd></div>
+      <div><dt>transactions</dt><dd class="tape-txs" data-tape-txs>—</dd></div>
+    </dl>
+    <p class="fine">A leg is one share of the payout: one address taking all of it, or a split such as 60% and 40% to two different addresses.</p>
+  </section>
+
+  <section class="colophon">
+    <div class="col-block">
+      <p class="cap">Testnet only</p>
+      <p class="fine">Every transaction here is on Stellar testnet against escrow <a href="https://stellar.expert/explorer/testnet/contract/CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3">CDVNBGKX…HVEQ3</a>. The token is a self-issued test asset; nothing on this page is real money, and no figure here is a claim about an anchor or a licence.</p>
+    </div>
+    <div class="col-block">
+      <p class="cap">More</p>
+      <ul class="col-links">
+        <li><a href="./judge.html">Judge walkthrough</a></li>
+        <li><a href="./pilot.html">Pilot, pricing and proof</a></li>
+        <li><a href="./send.html">Send from another browser</a></li>
+        <li><a href="./receive.html">Receive in your own wallet</a></li>
+        <li><a href="./track.html" data-footer-track>Track a payment</a></li>
+        <li><a href="./receipt.html">Check a payout receipt</a></li>
+        <li><a href="./reconcile.html">Open reconciliation</a></li>
+        <li><a href="https://github.com/dannytungadi5/payoutfirst">Source repository</a></li>
+      </ul>
+    </div>
+    <div class="col-block">
+      <p class="cap">This round</p>
+      <p class="fine">This demo keeps both wallets in this browser's storage. The <a href="./send.html">sender page</a> and the <a href="./receive.html">recipient page</a> run the same escrow with one wallet on each side. The two wallets live in this browser's storage. <button class="linkish" type="button" data-action="forget">Start a new round</button> clears them and the payment, and leaves the chain as it is.</p>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="./payoutfirst-embed.js"></script>
+<script>
+  // the footer link follows the payment the page is showing, when there is one, so a sender
+  // can share the same answer the card offers. With no payment open it stays a plain link.
+  (function () {
+    var link = document.querySelector("[data-footer-track]");
+    if (!link) return;
+    function sync() {
+      var id = document.querySelector("[data-tape-id]");
+      var text = id ? String(id.textContent || "").trim().replace(/^#/, "") : "";
+      var ok = /^[0-9]+$/.test(text);
+      link.setAttribute("href", ok ? "./track.html?id=" + text : "./track.html");
+    }
+    sync();
+    // the tape fills in after the contract answers, so watch for it rather than guess a timing
+    var tape = document.querySelector(".tape");
+    if (tape && window.MutationObserver) {
+      new MutationObserver(sync).observe(tape, { childList: true, subtree: true, characterData: true });
+    }
+  })();
+</script>
+</body>
+</html>
