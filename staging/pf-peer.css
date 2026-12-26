@@ -8,7 +8,8 @@
 .peer {
   width: min(880px, 100%);
   margin: 0 auto;
-  padding: 8px 0 72px;
+  /* a phone is 390px wide and these pages are a form: without a gutter the cards run to the glass */
+  padding: 8px clamp(14px, 4vw, 24px) 72px;
 }
 
 .peer-head { margin: 0 0 26px; }
