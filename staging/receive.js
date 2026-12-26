@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
 
 const LS_PAYMENT = "pf.peer.recipient.payment";
+const LS_REQUEST = "pf.peer.recipient.request";
+const LS_ANSWER = "pf.peer.recipient.answer";
 
 const state = {
   wallet: null,
@@ -135,6 +137,9 @@ async function readRequest() {
     const req = PF.decodeRequest(raw);
     if (req.escrow && req.escrow !== PF.CFG.escrow) throw new Error("this request is for a different escrow contract");
     state.request = req;
+    // the request this browser read is kept: a reload is the same reader coming back, and asking
+    // for the link again is the step /send does not make them repeat
+    try { localStorage.setItem(LS_REQUEST, raw); } catch (e) { /* the page still works */ }
     let contractNow = Math.floor(Date.now() / 1000);
     try { contractNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
     state.clockSkew = contractNow - Math.floor(Date.now() / 1000);
@@ -223,6 +228,9 @@ async function renderChoice() {
   } else {
     $("ch-dest").textContent = "your wallet, once you create it";
   }
+  // the four figures under this card are "—" until a request is read: say so rather than leaving a
+  // row of dashes for the reader to interpret, and take the sentence away as soon as they fill in
+  if ($("choose-wait")) $("choose-wait").hidden = !!state.request;
   if (!state.request) return;
   const net = Number(state.request.net);
   const bps = state.fees[state.route];
@@ -306,6 +314,9 @@ async function signLock() {
     // recipient flow instead.
     const link = location.origin + "/send#choice=" + code;
     $("answer-link").value = link;
+    // the answer survives a reload too: the signature is this browser's, and losing the link to it
+    // means signing again for no reason
+    try { localStorage.setItem(LS_ANSWER, link); } catch (e) { /* the page still works */ }
     // One button that copies exactly the string the sender's paste box reads, so a 2 kB answer does
     // not have to be selected by hand: a hand-selection that drops the tail is the failure this
     // removes, and the paste box still refuses a truncated answer with its own sentence.
@@ -672,7 +683,23 @@ async function boot() {
       } catch (e) { /* a broken entry must not break the page */ }
     }
     if (!applyRequestFromUrl() && state.request === null) {
-      // nothing in the URL: leave the paste box open
+      // nothing in the URL: put back the request this browser read last, and the answer it signed
+      // for it, instead of asking for both again. The paste box stays usable either way.
+      try {
+        const raw = localStorage.getItem(LS_REQUEST);
+        if (raw) {
+          $("req-paste").value = raw;
+          readRequest().then(function () {
+            try {
+              const link = localStorage.getItem(LS_ANSWER);
+              if (!link || !state.request) return;
+              $("answer-link-wrap").hidden = false;
+              $("answer-link").value = link;
+              say($("answer-log"), "this browser signed an answer to this request earlier and the link is below. Sign again if the request has changed.", "good");
+            } catch (e) { /* a broken entry must not break the page */ }
+          });
+        }
+      } catch (e) { /* a broken entry must not break the page */ }
     }
   }
   applyUrlState();
