@@ -677,7 +677,15 @@ async function boot() {
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
   if (state.wallet) {
     state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
-    await showWallet();
+    const pairProblem = PF.pairProblem(state.wallet, state.keypair);
+    if (pairProblem) {
+      try { localStorage.removeItem(PF.walletKey("recipient")); } catch (e) { /* the page still works */ }
+      state.wallet = null;
+      state.keypair = null;
+      say($("wallet-log"), pairProblem, "bad");
+    } else {
+      await showWallet();
+    }
   }
   renderRoutes();
   unlockFlow();

@@ -761,7 +761,15 @@ async function boot() {
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
   if (state.wallet) {
     state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
-    await showWallet();
+    const pairProblem = PF.pairProblem(state.wallet, state.keypair);
+    if (pairProblem) {
+      try { localStorage.removeItem(PF.walletKey("sender")); } catch (e) { /* the page still works */ }
+      state.wallet = null;
+      state.keypair = null;
+      say($("wallet-log"), pairProblem, "bad");
+    } else {
+      await showWallet();
+    }
   }
   let contractClock = null;
   try { contractClock = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }

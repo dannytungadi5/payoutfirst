@@ -193,6 +193,19 @@ export function loadWallet(role) {
   }
 }
 
+/* A secret and a public key that both look like Stellar keys can still belong to different
+ * wallets: the shapes pass, the pair does not. The keypair built from the secret is the only
+ * thing that can tell them apart, so it is compared here and the page says why when they differ. */
+export function pairProblem(wallet, keypair) {
+  if (!wallet || !keypair) return null;
+  try {
+    if (keypair.publicKey() === wallet.publicKey) return null;
+  } catch (e) {
+    return "the saved wallet's secret key could not be read, so it cannot sign anything. It has been cleared; create a new wallet to carry on.";
+  }
+  return "the saved wallet's secret key and public key do not belong to the same key pair, so the address on screen is not the address that would sign. The saved wallet has been cleared; create a new wallet to carry on.";
+}
+
 export function saveWallet(role, wallet) {
   try { localStorage.setItem(walletKey(role), JSON.stringify(wallet)); } catch (e) { /* storage full: the page still works for this tab */ }
 }
