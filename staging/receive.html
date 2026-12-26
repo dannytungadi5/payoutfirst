@@ -106,6 +106,7 @@
     <div class="field" id="answer-link-wrap" hidden>
       <label class="cap" for="answer-link">Send this link back to the sender</label>
       <textarea id="answer-link" readonly spellcheck="false"></textarea>
+      <button type="button" class="btn ghost" id="answer-copy">Copy the whole answer</button>
     </div>
     <p class="log" id="answer-log">not signed yet</p>
   </section>
@@ -396,6 +397,20 @@ async function signLock() {
     $("answer-link-wrap").hidden = false;
     const link = location.origin + location.pathname + "#choice=" + code;
     $("answer-link").value = link;
+    // One button that copies exactly the string the sender's paste box reads, so a 2 kB answer does
+    // not have to be selected by hand: a hand-selection that drops the tail is the failure this
+    // removes, and the paste box still refuses a truncated answer with its own sentence.
+    $("answer-copy").onclick = async function () {
+      const text = $("answer-link").value;
+      try {
+        await navigator.clipboard.writeText(text);
+        say($("answer-log"), "copied the whole answer, " + text.length + " characters. Paste it into the sender's answer box.", "good");
+      } catch (e) {
+        $("answer-link").focus();
+        $("answer-link").select();
+        say($("answer-log"), "the browser would not let the page write to the clipboard, so the answer is selected instead: copy it with your own shortcut.", "bad");
+      }
+    };
     say($("answer-log"), "signed. You agreed to " + PF.pft(net) + " " + PF.CFG.tokenCode + " to you" + (legs.length > 1 ? " (" + legs.map(([to, bps]) => (bps / 100) + "% to " + PF.short(to)).join(", ") + ")" : "") + ", a " + PF.pft(fee) + " " + PF.CFG.tokenCode + " channel fee, and " + PF.pft(total) + " " + PF.CFG.tokenCode + " paid by the sender. Your signature covers those numbers: if the contract's fee for this channel changes before the sender locks, their page refuses the lock and asks you to sign again. Send the link above to the sender. The signature is valid until ledger " + expiresAtLedger + " (about an hour).", "good");
     card("c-answer", "done");
     renderChoice();
