@@ -447,7 +447,7 @@ function renderPayment(p) {
   if (p.recipient !== (state.wallet && state.wallet.publicKey)) {
     say($("claim-log"), "payment #" + p.id + " was locked to " + PF.short(p.recipient) + ", which is not this browser's wallet, so this page cannot claim it", "bad");
   } else if (p.status === "CLAIMED") {
-    say($("claim-log"), "payment #" + p.id + " is CLAIMED: the net was paid to your wallet on chain", "good");
+    say($("claim-log"), "payment #" + p.id + " is CLAIMED: the escrow paid the legs on chain, to the address each leg names", "good");
   } else if (p.status === "RECLAIMED") {
     say($("claim-log"), "payment #" + p.id + " was reclaimed by the sender after the deadline", "bad");
   } else if (p.expiry <= Date.now() / 1000) {
