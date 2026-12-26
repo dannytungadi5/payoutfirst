@@ -299,7 +299,9 @@ async function renderChoice() {
     $("leg2-log").textContent = "the other share pays to " + PF.short(second);
     $("leg2-log").removeAttribute("data-tone");
   } else {
-    $("leg2-log").textContent = "that is not a Stellar address (it starts with G and is 56 characters), so signing is blocked until it is fixed";
+    // the same check the signature runs, so the hint and the refusal name the same problem
+    const bad = PF.addressProblem(second, "second address");
+    $("leg2-log").textContent = (bad || "that address cannot be used") + ", so signing is blocked until it is fixed";
     $("leg2-log").setAttribute("data-tone", "bad");
   }
   if (state.wallet) {
