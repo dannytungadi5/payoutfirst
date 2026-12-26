@@ -5,16 +5,25 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
-# Security headers for the two pages that handle keys and signatures. Everything they load is
+# Security headers for the pages that handle keys, signatures and receipts. Everything they load is
 # served from this origin; the only network they may reach is the testnet RPC, Horizon and the
-# friendbot. 'unsafe-inline' is present because both pages carry their own inline boot script;
-# there is no third-party script and no eval.
+# friendbot. X-Content-Type-Options and Referrer-Policy are set once for /* above and are not
+# repeated here.
+#
+# script-src: /send and /receive carry their own inline boot script, so 'unsafe-inline' is required
+# there today. /receipt loads only files from this origin and is served with script-src 'self'.
+# /reconcile has one inline page script, so it needs 'unsafe-inline' too. No page allows eval, and
+# no page loads a third-party script.
 /send
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
 
 /receive
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
+
+# a receipt can be pasted from anywhere, so this is the page that most needs a policy: nothing here
+# needs inline script, and it may only talk to this origin and the testnet RPC and Horizon
+/receipt
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
+/reconcile
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
