@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.22 — 2026-12-26
+
+- `/send` compares the wallet's PFT balance with the total the lock will move before it builds a transaction (`staging/send.js`, `lock()`): a wallet that cannot pay is told both numbers, that nothing was sent and nothing was spent, that the demo faucet sends 0.15 PFT once per address and will not top it up again, and to make a request smaller than the balance it holds. A balance that cannot be read is not treated as a refusal; the contract still decides.
+- A refusal the page cannot attribute no longer borrows another contract's sentence (`staging/pf-peer.js` and its copy in `staging/payoutfirst-embed.js`, `readableError()`): when the error text names neither the escrow nor the account, the page says the origin cannot be told, keeps the number, and points at the balance. A failed balance transfer used to print "the caller is not the sender recorded at lock time", which sent the reader after the wrong problem.
+- The wallet card on `/send` is re-read as soon as the lock lands (`staging/send.js`, `lock()`), so the PFT figure cannot stay at its pre-lock value while the chain already shows the money gone. `/receive` already re-read it after a claim.
+
 ## v1.0.21 — 2026-12-26
 
 - The demo faucet pays 0.15 PFT once per address instead of 5, enough to lock one 0.1 PFT payment with the channel fee on top; `/send` and the front page start at 0.1 PFT.
