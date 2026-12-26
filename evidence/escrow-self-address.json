@@ -1,0 +1,30 @@
+{
+  "claim_tested": "A Soroban contract can authorise its own address, so the escrow could satisfy lock's sender or recipient authorisation itself.",
+  "network": "stellar:testnet",
+  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "method": "Real submission from a funded testnet sender wallet through Soroban RPC sendTransaction, then getTransaction read back for the final status. Not a simulation: simulation returns success for these calls and does not settle the question.",
+  "cases": [
+    {
+      "case": "sender == escrow",
+      "tx": "af944c04a87206da0727ce08a0e33295227e93b947ddf187849b7d17f9c2973c",
+      "final_status": "FAILED",
+      "ledger": 6446691,
+      "decoded": "txFAILED; operation result invoke_host_function code -2 (trapped)",
+      "simulation_only": "SIMULATED OK",
+      "note": "The simulation succeeding and the submission failing is the false positive a reviewer can hit by testing this with simulateTransaction alone."
+    },
+    {
+      "case": "recipient == escrow",
+      "tx": "9a55fe3bfc42617b55da15a64af2062d0c22052ba9726f51acab32d439bdf970",
+      "final_status": "FAILED",
+      "ledger": 6446708,
+      "decoded": "txFAILED; operation result invoke_host_function code -2 (trapped)"
+    },
+    {
+      "case": "treasury == escrow",
+      "final_status": "NOT TESTED",
+      "reason": "Treasury is a deploy-time constructor argument (PayoutFirstEscrowArgs::__constructor(&treasury)) with no setter, so the only way to test it is to deploy a new escrow instance at a new address. That would be a different contract from the one under review, so its result would not describe this deployment. Recorded as untestable here rather than as a negative."
+    }
+  ],
+  "conclusion": "The escrow cannot authorise itself through either the sender or the recipient slot: both real submissions failed on chain. Simulation alone reports success and must not be used as the test."
+}
