@@ -696,6 +696,10 @@ async function run() {
 // holds, not a refusal: the v1 and tampered samples stay as separate buttons
 $("box").value = JSON.stringify(JUDGE_RECEIPT, null, 2);
 $("verify").addEventListener("click", run);
+// The box is already filled with a receipt, so the page checks it as it loads instead of leaving
+// the verdict strip empty until someone presses Verify: an empty strip reads as "unchecked", and
+// this page has no state in which a receipt is shown without a verdict.
+run();
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
 $("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); run(); });
 $("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
