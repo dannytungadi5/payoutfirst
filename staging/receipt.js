@@ -328,7 +328,7 @@ function readableContractError(text) {
 // Every value here can come out of a receipt someone sent in, so nothing is built as HTML: the
 // tag, the label and the detail are set as text. innerHTML here would let a crafted receipt run
 // script in the reader's browser, on the same origin that holds the demo wallet's key.
-function line(state, label, detail) {
+function writeLine(state, label, detail) {
   const li = document.createElement("li");
   const tag = document.createElement("span");
   tag.className = "tag " + state;
@@ -349,7 +349,7 @@ function line(state, label, detail) {
   $("checks").appendChild(li);
 }
 
-function verdict(ok, headline, why, tone) {
+function writeVerdict(ok, headline, why, tone) {
   const v = $("verdict");
   v.hidden = false;
   v.className = "verdict " + (tone || (ok ? "ok" : "bad"));
@@ -359,7 +359,18 @@ function verdict(ok, headline, why, tone) {
   v.scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
+// Every verdict and check line belongs to the run that wrote it. A run that is overtaken - a
+// tamper click or a second sample while the chain is still being read - must not land its answer on
+// top of the newer one: the last click wins, not the last reply.
+let runToken = 0;
+const verdict = (...a) => writeVerdict(...a);
+const line = (...a) => writeLine(...a);
+
 async function run() {
+  const gen = ++runToken;
+  const live = () => gen === runToken;
+  const verdict = (...a) => { if (live()) writeVerdict(...a); };
+  const line = (...a) => { if (live()) writeLine(...a); };
   $("checks").innerHTML = "";
   $("verdict").hidden = true;
   const raw = $("box").value.trim();
@@ -702,7 +713,7 @@ $("verify").addEventListener("click", run);
 // A receipt in the link is the thing to check. Running the sample first and the link's receipt
 // second left two checks in flight, and the sample's answer could land last under the linked
 // receipt: the page then showed "CHAIN-VERIFIED ... payment 109" beside payment 137's JSON.
-if (!fromHash()) run();
+if (fromHash() === "none") run();
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
 $("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); run(); });
 $("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
@@ -747,16 +758,20 @@ $("tamper-chain").addEventListener("click", () => {
 // previous receipt's answer on screen. Both paths go through the same function now.
 function fromHash() {
   const incoming = (location.hash || "").replace(/^#/, "");
-  if (!incoming.startsWith("r=")) return false;
+  if (!incoming.startsWith("r=")) return "none";
   try {
     const receipt = JSON.parse(decodeURIComponent(incoming.slice(2)));
     $("box").value = JSON.stringify(receipt, null, 2);
     run();
-    return true;
+    return "ok";
   } catch (e) {
-    // a cut-off link must not leave the previous answer standing unlabelled
-    try { line("info", "That link is incomplete", "Nothing was loaded from it. Paste the whole link, or paste the receipt JSON into the box."); } catch (e2) {}
-    return false;
+    // A link that cannot be read must not fall through to the sample: the visitor would get a
+    // verdict for a receipt they never opened. The box is emptied and the page refuses instead.
+    $("box").value = "";
+    $("checks").innerHTML = "";
+    line("fail", "That link is incomplete", "Nothing was loaded from it, and the sample receipt was not checked in its place.");
+    verdict(false, "INVALID", "This link does not carry a readable receipt, so nothing was checked. The box is empty on purpose: a verdict for the sample receipt would not be about the link you opened. Paste the whole link, or paste the receipt JSON into the box.");
+    return "broken";
   }
 }
 
