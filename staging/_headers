@@ -10,15 +10,15 @@
 # friendbot. X-Content-Type-Options and Referrer-Policy are set once for /* above and are not
 # repeated here.
 #
-# script-src: /send and /receive carry their own inline boot script, so 'unsafe-inline' is required
-# there today. /receipt loads only files from this origin and is served with script-src 'self'.
-# /reconcile has one inline page script, so it needs 'unsafe-inline' too. No page allows eval, and
-# no page loads a third-party script.
+# script-src is 'self' on all four: the boot scripts that used to sit inline in /send and /receive
+# are served as send.js and receive.js, and /reconcile's page script is reconcile.js. No page allows
+# inline script, eval, or a third-party script. style-src keeps 'unsafe-inline' because these pages
+# carry their own <style> blocks.
 /send
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 
 /receive
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 
 # a receipt can be pasted from anywhere, so this is the page that most needs a policy: nothing here
 # needs inline script, and it may only talk to this origin and the testnet RPC and Horizon
@@ -26,4 +26,4 @@
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 
 /reconcile
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
