@@ -79,19 +79,19 @@
       </div>
       <ol class="flow-rows">
         <li class="flow-row" data-flow-route="bank">
-          <span class="flow-name">Bank transfer</span><span class="flow-fee">1.25%</span>
+          <span class="flow-name">Bank transfer</span><span class="flow-fee" data-flow-fee>reading...</span>
           <span class="flow-bar"><i style="width:56%"></i></span>
         </li>
         <li class="flow-row" data-flow-route="ewallet">
-          <span class="flow-name">E-wallet</span><span class="flow-fee">0.90%</span>
+          <span class="flow-name">E-wallet</span><span class="flow-fee" data-flow-fee>reading...</span>
           <span class="flow-bar"><i style="width:40%"></i></span>
         </li>
         <li class="flow-row" data-flow-route="cash">
-          <span class="flow-name">Cash pickup</span><span class="flow-fee">2.25%</span>
+          <span class="flow-name">Cash pickup</span><span class="flow-fee" data-flow-fee>reading...</span>
           <span class="flow-bar"><i style="width:100%"></i></span>
         </li>
         <li class="flow-row" data-flow-route="usdc">
-          <span class="flow-name">Keep as PFT</span><span class="flow-fee">0.25%</span>
+          <span class="flow-name">Keep as PFT</span><span class="flow-fee" data-flow-fee>reading...</span>
           <span class="flow-bar"><i style="width:11%"></i></span>
         </li>
       </ol>
@@ -297,6 +297,68 @@
 
 <script src="./home.js" defer></script>
 <script type="module" src="./payoutfirst-embed.js"></script>
+<script type="module">
+/* The four channel fees on this page are the contract's, read from the escrow when the page opens.
+ * They are not typed into the markup: a number typed into a page keeps being shown after the
+ * contract's rate has changed, and nothing on the page fails to say so. If the contract does not
+ * answer, the row says it did not answer. There is no fallback number anywhere in this block. */
+const ESCROW = "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3";
+const RPC = "https://soroban-testnet.stellar.org";
+const SDK_URL = "./sdk-17.5.0.min.js";
+const PASS = "Test SDF Network ; September 2015";
+const READ_SOURCE = "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK";
+const ROWS = [["Bank transfer", "bank"], ["E-wallet", "ewallet"], ["Cash pickup", "cash"], ["Keep as PFT", "usdc"]];
+function feeCell(label) {
+  for (const row of document.querySelectorAll(".flow")) {
+    const name = row.querySelector(".flow-name");
+    if (name && name.textContent.trim() === label) return row.querySelector(".flow-fee");
+  }
+  return null;
+}
+function paint(label, state, text, title, bps) {
+  const el = feeCell(label);
+  if (!el) return;
+  el.textContent = text;
+  el.setAttribute("data-fee-state", state);
+  el.setAttribute("title", title);
+  if (bps !== undefined) el.setAttribute("data-bps", String(bps));
+}
+function loadSdk(url) {
+  if (window.StellarSdk) return Promise.resolve(window.StellarSdk);
+  return new Promise(function (resolve, reject) {
+    const s = document.createElement("script");
+    s.src = url;
+    s.onload = function () { return window.StellarSdk ? resolve(window.StellarSdk) : reject(new Error("the Stellar SDK did not load")); };
+    s.onerror = function () { return reject(new Error("the Stellar SDK could not be loaded")); };
+    document.head.appendChild(s);
+  });
+}
+async function channelBps(S, server, route) {
+  const source = await server.getAccount(READ_SOURCE);
+  const contract = new S.Contract(ESCROW);
+  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: PASS })
+    .addOperation(contract.call("channel_bps", S.nativeToScVal(route, { type: "symbol" }))).setTimeout(60).build();
+  const sim = await server.simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return Number(S.scValToNative(sim.result.retval));
+}
+(async function () {
+  for (const row of ROWS) paint(row[0], "reading", "reading...", "reading the fee from the escrow contract");
+  let S;
+  try { S = await loadSdk(SDK_URL); }
+  catch (e) { for (const row of ROWS) paint(row[0], "failed", "not read", "the contract did not answer the fee: " + e.message); return; }
+  const server = new S.rpc.Server(RPC);
+  await Promise.all(ROWS.map(async function (row) {
+    try {
+      const bps = await channelBps(S, server, row[1]);
+      paint(row[0], "read", (bps / 100).toFixed(2) + "%", "read from the escrow contract just now: " + bps + " bps", bps);
+    } catch (e) {
+      paint(row[0], "failed", "not read", "the contract did not answer the fee: " + (e && e.message ? e.message : e));
+    }
+  }));
+})();
+</script>
+
 <script src="./footer-sync.js"></script>
 <script src="./stamp.js" defer></script>
 </body>
