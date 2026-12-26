@@ -55,4 +55,4 @@ PayoutFirst is an escrow payout rail on Stellar testnet. A recipient picks how t
 
 ## Known limits
 
-`web/` is the earlier build. It points at superseded contracts and is not deployed; it is kept for reference. `staging/reconcile.html` loads a vendored copy of the Stellar SDK while `staging/track.html` loads the same SDK from a CDN, so the repository carries about 900 KB that the other pages do not need. The paid-quote service is disabled in this deployment. `status()` reports `LOCKED`, `CLAIMED` or `RECLAIMED` and never `EXPIRED`, so read `payment_view` whenever the deadline matters.
+`web/` is the earlier build. It points at superseded contracts and is not deployed; it is kept for reference. `staging/reconcile.html` and `staging/track.html` load the same vendored copy of the Stellar SDK, `staging/sdk-17.5.0.min.js`, from this origin; no page loads it from a CDN, so `script-src 'self'` holds on every page that reads the chain. The paid-quote service is disabled in this deployment. `status()` reports `LOCKED`, `CLAIMED` or `RECLAIMED` and never `EXPIRED`, so read `payment_view` whenever the deadline matters.
