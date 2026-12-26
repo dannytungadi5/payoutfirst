@@ -418,6 +418,10 @@ async function lock() {
     if (String(t.sender) !== String(r.sender)) mismatch.push("sender");
     if (Number(t.net) !== Number(r.net)) mismatch.push("amount");
     if (Number(t.deadline) !== Number(r.deadline)) mismatch.push("deadline");
+    // The signed terms carry the token, and the escrow moves whatever token the lock names. An
+    // answer for another asset would otherwise pass every other check while the page says PFT.
+    if (String(t.token) !== String(r.token)) mismatch.push("token");
+    if (String(t.token) !== String(PF.CFG.token)) mismatch.push("token");
     if (mismatch.length) {
       $("lock").disabled = true;
       say($("ans-log"), "this answer was signed for a different request (" + mismatch.join(", ") + "). Ask the recipient for an answer to the request on screen; nothing was locked.", "bad");
