@@ -47,7 +47,7 @@
   <p class="eyebrow">Account contract · read-only</p>
   <h1>The policy one account enforces on a claim</h1>
   <p class="lede">This page shows one account's policy, as that account enforces it: which destinations it will accept, and how much it will receive per period. The account checks the policy inside <code>__check_auth</code>, at the moment it checks the passkey signature, so a quote that would send the money anywhere else is refused before the escrow moves anything. Below it, a second account carries the same policy with a key we hold, and its three transactions show the policy accepting one call and refusing two.</p>
-  <p class="lede">Everything on this page is read from the account contract on Stellar testnet. Reading it needs no wallet, no key and no authorisation: every function below is a simulation.</p>
+  <p class="lede">This page has two kinds of content, and each says which it is where you meet it. The allowance figures are a snapshot: nine read-only simulations of the account contract, taken at the ledger printed directly above them, so a spent figure shows what it was at that ledger and not what it is now. The settlement record below them is a fixed past claim. Nothing here needs a wallet, a key or an authorisation, and nothing here is read live as you look at it.</p>
 
   <h2>The passkey account</h2>
   <p class="fine">This is the account the demo's policy was written for. Its signing key is not in this repository, so this block shows its policy and the one settlement it authorised, not refusals.</p>
@@ -56,7 +56,7 @@
       <tr><td colspan="2">Reading the policy from the contract...</td></tr>
     </tbody>
   </table>
-  <p class="fine" id="policy-note">The numbers above are read from the contract, not typed by hand.</p>
+  <p class="fine" id="policy-note">Snapshot, not live: these numbers are rendered from read-only calls made at the ledger printed above, and no value here is typed by hand.</p>
 
   <h2>What the policy guarantees</h2>
   <ol>
@@ -93,7 +93,7 @@
       <tr><td colspan="2">Reading the second account's policy from the contract...</td></tr>
     </tbody>
   </table>
-  <p class="fine" id="policy2-note">The numbers above are read from the contract, not typed by hand.</p>
+  <p class="fine" id="policy2-note">Snapshot, not live: the same read-only calls, taken at the ledger printed above.</p>
 
   <h3 style="font-size:15px;margin:22px 0 6px;letter-spacing:.02em">What the policy did with three calls</h3>
   <table>
@@ -159,7 +159,7 @@ try {
   } else {
     add("last settlement it authorised", "none yet");
   }
-  note.textContent = "Read from the account contract at ledger " + p.read_at_ledger + " (" + p.read_at_utc + "). These rows are rendered from policy.json, a snapshot of nine read-only simulations of the account contract; no value here is typed by hand. Read them again yourself: " + p.how_to_recompute + ". The spent figure only moves when a claim settles, and the limit is fixed at deploy time.";
+  note.textContent = "Snapshot, not live. Read from the account contract at ledger " + p.read_at_ledger + " (" + p.read_at_utc + "). These rows are rendered from policy.json, a snapshot of nine read-only simulations of the account contract; no value here is typed by hand. Read them again yourself: " + p.how_to_recompute + ". The spent figure only moves when a claim settles, and the limit is fixed at deploy time.";
 } catch (e) {
   rows.textContent = "";
   const tr = document.createElement("tr");
@@ -202,7 +202,7 @@ try {
   add2("period length", q.period_len + " seconds");
   add2("spent this period", money(q.period.spent) + " PFT");
   add2("last settlement it authorised", q.last_receipt ? "payment " + q.last_receipt.payment_id + ", " + money(q.last_receipt.net) + " PFT to " + short(q.last_receipt.destination) : "none yet");
-  note2.textContent = "Read from the second account contract at ledger " + q.read_at_ledger + " (" + q.read_at_utc + "). Rendered from policy2.json, a snapshot of the same read-only calls; no value here is typed by hand.";
+  note2.textContent = "Snapshot, not live. Read from the second account contract at ledger " + q.read_at_ledger + " (" + q.read_at_utc + "). Rendered from policy2.json, a snapshot of the same read-only calls; no value here is typed by hand.";
 
   const evidence = await (await fetch("./policy2-evidence.json", { cache: "no-store" })).json();
   caseRows.textContent = "";
