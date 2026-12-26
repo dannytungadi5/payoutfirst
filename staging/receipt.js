@@ -676,8 +676,14 @@ async function run() {
   }
   if (chain) {
     if (matches && txOk && bindOk && lockOk) {
+      // The page opens on its own sample receipt, so the verdict has to say so: a reader who
+      // arrived with no link must not take payment 109 for the receipt they came to check, and
+      // must be told how to check their own.
+      const sample = fromSample
+        ? `This is the page's own sample receipt, payment ${p.payment_id}, checked to show what a verdict looks like. It is not a receipt you opened. To check your own, open the receipt link you were sent, or paste its JSON into the box above and press Verify. `
+        : "";
       verdict(true, "CHAIN-VERIFIED",
-        `Every value in this receipt was read again from the chain and agreed: payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} to ${String(p.payout_address).slice(0, 8)}…, the lock transaction ${String(p.lock_tx).slice(0, 10)}… locked those terms in ledger ${p.lock_ledger}, and the ${String(p.settlement_kind || "claim")} transaction ${String(p.settlement_tx).slice(0, 10)}… settled it in ledger ${p.settlement_ledger}. This receipt is checked directly against the Stellar testnet ledger and the escrow contract. It carries no attestor signature, unlike the signed sample receipt. Read from the chain at ${new Date().toLocaleTimeString()}: a payment can be claimed after this check, so reload to check again.`);
+        sample + `Every value in this receipt was read again from the chain and agreed: payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} to ${String(p.payout_address).slice(0, 8)}…, the lock transaction ${String(p.lock_tx).slice(0, 10)}… locked those terms in ledger ${p.lock_ledger}, and the ${String(p.settlement_kind || "claim")} transaction ${String(p.settlement_tx).slice(0, 10)}… settled it in ledger ${p.settlement_ledger}. This receipt is checked directly against the Stellar testnet ledger and the escrow contract. It carries no attestor signature, unlike the signed sample receipt. Read from the chain at ${new Date().toLocaleTimeString()}: a payment can be claimed after this check, so reload to check again.`);
     } else if (unreadable) {
       verdict(false, "COULD NOT FINISH",
         "Part of the chain could not be read from this browser, so the receipt could not be fully checked. Nothing here says the receipt is wrong - it says the check could not finish. The lines below name what could not be read.", "unknown");
@@ -706,7 +712,10 @@ async function run() {
 // the box starts with a real signed receipt, so the first click on Verify shows a result that
 // holds, not a refusal: the v1 and tampered samples stay as separate buttons
 $("box").value = JSON.stringify(JUDGE_RECEIPT, null, 2);
-$("verify").addEventListener("click", run);
+// where the receipt in the box came from: the page's own sample, or one this visitor opened. Only
+// the verdict needs to know, and only to say which it is.
+let fromSample = true;
+$("verify").addEventListener("click", () => { fromSample = false; run(); });
 // The box is already filled with a receipt, so the page checks it as it loads instead of leaving
 // the verdict strip empty until someone presses Verify: an empty strip reads as "unchecked", and
 // this page has no state in which a receipt is shown without a verdict.
@@ -714,10 +723,10 @@ $("verify").addEventListener("click", run);
 // second left two checks in flight, and the sample's answer could land last under the linked
 // receipt: the page then showed "CHAIN-VERIFIED ... payment 109" beside payment 137's JSON.
 if (fromHash() === "none") run();
-$("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
-$("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); run(); });
-$("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); run(); });
-$("sample-chain").addEventListener("click", () => { $("box").value = JSON.stringify(CHAIN_SAMPLE, null, 2); run(); });
+$("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); fromSample = true; run(); });
+$("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); fromSample = true; run(); });
+$("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); fromSample = true; run(); });
+$("sample-chain").addEventListener("click", () => { $("box").value = JSON.stringify(CHAIN_SAMPLE, null, 2); fromSample = true; run(); });
 
 /* Change exactly one field of the receipt in the box and verify it again. A chain receipt is not
  * signed, so nothing here is forgery: it is the reader's own experiment, and the page reports which
@@ -747,6 +756,7 @@ $("tamper-chain").addEventListener("click", () => {
   }
   const after = r[field];
   $("box").value = JSON.stringify(r, null, 2);
+  fromSample = false;
   $("tamper-note").textContent = "Changed exactly one field: " + field + " from " + JSON.stringify(before) + " to " + JSON.stringify(after) + ". Every other value is the real receipt. The answer below is what the chain says about this version.";
   run();
 });
@@ -762,6 +772,7 @@ function fromHash() {
   try {
     const receipt = JSON.parse(decodeURIComponent(incoming.slice(2)));
     $("box").value = JSON.stringify(receipt, null, 2);
+    fromSample = false;
     run();
     return "ok";
   } catch (e) {

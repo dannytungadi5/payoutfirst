@@ -47,6 +47,13 @@ setInterval(function () {
   });
 }, 1000);
 
+/* One sentence for a request that is past its deadline, whether the page was loaded after it
+   expired or it expired while the page sat open. The same words in both places, or a page left
+   open keeps saying "request open" about a request the contract will refuse. */
+function expiredRequestLine(req) {
+  return "the request you made expired at " + fmtTime(req.deadline) + ": the contract refuses a lock whose deadline has passed, so this link can no longer be paid. Create a new request.";
+}
+
 /* a log line that carries a countdown has to keep counting: it is written once and then stays on
    screen, so the parenthetical is rewritten in place, and only while that same sentence is the one
    showing. A line that was replaced by another message stops being rewritten. */
@@ -66,6 +73,15 @@ function tickLog(el, unix, mark) {
 }
 setInterval(function () {
   Array.prototype.forEach.call(document.querySelectorAll("[data-tick-unix]"), paintLog);
+  // a request can run out while this page is open. The line that says it is open has to stop saying
+  // that the moment it does, with the sentence a page loaded after the deadline would show.
+  if (state.request && Number(state.request.deadline) && state.requestLive) {
+    const now = Math.floor(Date.now() / 1000) + (state.clockSkew || 0);
+    if (Number(state.request.deadline) <= now) {
+      state.requestLive = false;
+      say($("req-log"), expiredRequestLine(state.request), "bad");
+    }
+  }
 }, 1000);
 
 /* ------------------------------------------------------------------ wallet */
@@ -146,6 +162,7 @@ async function makeRequest() {
   say($("req-log"), "writing the request...");
   try {
     const now = await PF.contractNow();
+    state.clockSkew = now - Math.floor(Date.now() / 1000);
     const problem = deadlineProblem($("window").value);
     if (problem) { say($("req-log"), problem + ". Pick a deadline between five minutes and thirty days.", "bad"); state.busy = false; $("make").disabled = false; return; }
     const deadline = now + Number($("window").value);
@@ -188,6 +205,7 @@ async function makeRequest() {
       $("p-id").textContent = "#" + state.payment.id + " (an earlier payment, not this request)";
       say($("pay-log"), "payment #" + state.payment.id + " above is from an earlier round. It is still on the chain and still yours to reclaim after its deadline, but this page is now working on a new request.", "");
     }
+    state.requestLive = true;
     tickLog($("req-log"), deadline, "request for ");
     card("c-request", "done");
     card("c-answer", "waiting");
@@ -464,6 +482,11 @@ function earlierPaymentNote(p) {
 
 async function refreshPayment() {
   if (!state.payment || !state.payment.id) return;
+  // The payment this read is about, fixed at the start: a read that was already in flight when the
+  // page moved to another payment comes back with the old one, and painting it would put the
+  // previous payment's status on the card under the new id. That is the flash a reader sees as the
+  // card going back to the old payment between "reading" and the answer.
+  const wanted = String(state.payment.id);
   // A different payment id means everything on this card belongs to the previous payment until the
   // read comes back: the status, the log, the links. Clearing it first is the difference between
   // "reading" and showing payment #154's id over payment #132's RECLAIMED.
@@ -480,7 +503,10 @@ async function refreshPayment() {
     say($("pay-log"), "reading payment #" + state.payment.id + " from the contract…");
   }
   try {
-    const p = await PF.readPayment(state.payment.id);
+    const p = await PF.readPayment(wanted);
+    // the page moved on while this read was in flight: the answer is about a payment the card is no
+    // longer showing, so it is dropped rather than painted
+    if (!state.payment || String(state.payment.id) !== wanted) return;
     state.payment = p;
     $("pay-kv").hidden = false;
     $("p-id").textContent = "#" + p.id + earlierPaymentNote(p);
@@ -528,6 +554,7 @@ async function refreshPayment() {
       say($("pay-log"), "payment #" + p.id + " is held by the escrow; the recipient can claim it until the deadline", "good");
     }
   } catch (e) {
+    if (!state.payment || String(state.payment.id) !== wanted) return;
     say($("pay-log"), PF.readableError(e), "bad");
   }
 }
@@ -673,6 +700,8 @@ async function boot() {
   }
   let contractClock = null;
   try { contractClock = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
+  // the request lines count against the contract's clock, not this browser's
+  if (contractClock !== null) state.clockSkew = contractClock - Math.floor(Date.now() / 1000);
 
   try {
     const raw = localStorage.getItem(LS_REQUEST);
@@ -686,12 +715,13 @@ async function boot() {
         // stands instead of trusting the clock in this browser or a stored status
         const now = contractClock === null ? Math.floor(Date.now() / 1000) : contractClock;
         if (req.deadline - now > 0) {
+          state.requestLive = true;
           say($("req-log"), "an earlier request is still open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " until " + fmtTime(req.deadline) + " (" + countdown(req.deadline) + "). Create a new one to replace it.");
           // the sentence carries a countdown and stays on screen until something replaces it, so it
           // keeps counting through the shared log ticker
           tickLog($("req-log"), req.deadline, "an earlier request is still open");
         } else {
-          say($("req-log"), "the request you made expired at " + fmtTime(req.deadline) + ": the contract refuses a lock whose deadline has passed, so this link can no longer be paid. Create a new request.", "bad");
+          say($("req-log"), expiredRequestLine(req), "bad");
         }
         card("c-request", "done");
       }
