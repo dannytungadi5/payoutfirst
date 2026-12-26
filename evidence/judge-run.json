@@ -78,5 +78,10 @@
     "The judge page's step 1 says a fresh wallet shows 'a PFT balance of 0'. It does not: the demo faucet sends 5 PFT once per address, and the page says so itself ('The demo faucet sends 5 PFT once per address'). The step was followed as written; the balance read 5. The judge page text is wrong and is being corrected.",
     "The claim link was opened in the browser that had signed the answer, which is the browser the judge path puts you in. The earlier defect where a cold browser showed an empty claim card was fixed in 0585a47; this run did not re-test the cold-browser case, so this run log does not claim it.",
     "The receipt in step 7 is a chain receipt: it is checked against the contract and both transactions and carries no signature. The page says so on its face."
-  ]
+  ],
+  "since_the_run": {
+    "added_at_utc": "2026-12-26T00:41:00Z",
+    "what": "After this run, one block was added at the top of the landing page so the proof can be checked without running the demo: three links, to a settlement that verifies against the chain (payment 99, the one this run settled), to the account policy read live, and to the reconciliation page. Nothing else changed: no evidence file, no page logic beyond that block, and no contract. The run recorded above was not re-run and its steps are exactly as they were.",
+    "measured": "At 1440x900 the block sits between 743 and 764 px, so it is above the fold, and the problem statement above it still ends at 565 px. At 360, 390 and 414 px the document width equals the viewport width and every link is inside it. The receipt link opens payment 99's receipt and reads CHAIN-VERIFIED."
+  }
 }
