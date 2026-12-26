@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.16 — 2026-12-26
+
+- A new request gives the paste box and the Read button back, so the answer it asks for can be pasted without reloading the page.
+- One button on `/receive` copies the whole answer; the answer link points at `/send` instead of back at the receive page.
+- The answer-versus-request comparison is one function, `answerMismatches`, called by the page and exercised by `scripts/answer_checks.mjs` in CI, including an answer signed over another token.
+- `/receipt` defaults to payment 109, the payment `/judge` walks, and fills its verdict as the page loads.
+- `/policy` says what is live and what is a snapshot where the reader meets it, and no longer names the old origin.
+- The account contract has 20 tests, including a real P-256 WebAuthn assertion through `__check_auth`.
+- The production Pages project no longer deploys automatically, and the stale `main.payoutfirst-staging.pages.dev` alias that served v1.0.7 was retired.
+
 ## v1.0.15 — 2026-12-26
 
 - A new request now clears the answer read against the previous one and disables Lock, and Lock re-checks the answer against the request on screen before signing, so a stale signature cannot lock the old amount.
