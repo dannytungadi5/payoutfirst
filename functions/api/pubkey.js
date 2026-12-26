@@ -6,8 +6,9 @@
  * makes no claim about a service that is not running.
  *
  * The key is read from QUOTE_PUBLIC_KEY when it is set. When it is not, the matching public key is
- * derived here from the signing key the server already holds, so this endpoint can never answer
- * null while quotes are being signed. The private key itself is never returned or logged.
+ * derived here from a signing key that may be configured on this deployment. That is a configuration
+ * fact, not a running service: no endpoint in this build signs a quote, so the key this answers with
+ * verifies nothing today. The private key itself is never returned or logged.
  */
 const b64urlToB64 = (s) => String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4);
 
