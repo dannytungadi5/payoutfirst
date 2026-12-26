@@ -618,6 +618,7 @@ async function start() {
   }
   state.busy = null;
   paint();
+  return { role, faucet };
 }
 
 // the faucet refuses while it is rate-limiting, and the only honest way out is to ask again
@@ -649,7 +650,6 @@ async function retryFunding() {
   }
   state.busy = null;
   paint();
-  return { role, faucet };
 }
 
 async function quoteSoon() {
