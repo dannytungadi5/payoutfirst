@@ -12,12 +12,14 @@ Both receipt links carry the receipt inside the link and re-check it against the
 
 | Criterion | Where the proof is |
 | --- | --- |
-| It runs end to end, two parties, two wallets | [judge path](https://payoutfirst-staging.pages.dev/judge), [run log](evidence/judge-run.json) |
+| It runs end to end, two parties, two wallets | [judge path](https://payoutfirst-staging.pages.dev/judge), [run log, payment 109](evidence/judge-run-109.json) |
 | The recipient's terms are the ones locked | fee binding in `staging/send.html` (`termsAgainstLock`, `verifyTerms`), tested in the run log |
 | A settlement cannot be redirected | `claim_to` in `contracts/escrow/src/lib.rs`, receipts checked by `scripts/verify_receipt.py` |
 | The receipt is checkable without us | [receipt page](https://payoutfirst-staging.pages.dev/receipt), verdicts CHAIN-VERIFIED / INVALID / COULD NOT FINISH |
 | Pricing comes from the contract | [pilot page](https://payoutfirst-staging.pages.dev/pilot), `fee_for` and `channel_bps` |
 | The account policy is reusable | [docs/policy-account.md](docs/policy-account.md), `scripts/policy_read.py` |
+
+The payment the judge page walks is 109 on testnet: its lock is `a7ea4224b7ac45c9dae150bf9964890874bb32a3422d0ebc4e1344dc2a33f0df` at ledger 6447466 and its claim is `fd13d11fd52d90afcd3c2c7b9c320b9f84fb8c2a2b3bb26508ef9c7c1a6191e7` at ledger 6447471, and [`evidence/judge-run-109.json`](evidence/judge-run-109.json) is that run. [`evidence/judge-run.json`](evidence/judge-run.json) is the earlier run, on payment 99, kept as the record of that deployment.
 
 `staging/` is the app: the live deployment serves exactly that folder. `web/` is an archived earlier front end, not the app: it is kept for reference and is not what is deployed or submitted. Which evidence files are canonical for this build, and which are a record of earlier deployments, is listed in [`evidence/README.md`](evidence/README.md).
 
