@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.23 — 2026-12-26
+
+- The demo widget on the front page starts at 0.1 PFT, the amount `/send` and `/receive` start at: `staging/payoutfirst-embed.js` (`DEFAULT_AMOUNT`, the state block) and the three static figures the served homepage shows before the widget paints, `staging/index.html` lines 74, 75 and 138. The amount field itself was already 0.1 since v1.0.21. The root `index.html` is a second copy of that page which the site does not serve, and it is left alone.
+- The amount goes back to 0.1 after a claim and after "start a new round" (`staging/payoutfirst-embed.js`, `claim()` and `forget()`, through `defaultAmount()`), instead of keeping the amount of the payment that just settled.
+- After the faucet answers that it sent a drip, the widget reads the sender balance until the drip is visible, so "Retry funding" disappears on the rule it already had (hidden when the sender holds PFT) instead of staying on screen and asking a second time for the 429 (`staging/payoutfirst-embed.js`, `fundOne()`).
+- The recipient page says, above the four figures of the choose card, that they wait for a request, and takes the sentence away as soon as one is read (`staging/receive.html`, `staging/receive.js`, `renderChoice()`).
+- `/send` says a shortfall before the lock is pressed, not only after: the answer card compares the signed total with the wallet balance, disables the lock, and names both numbers with the way out (`staging/send.js`, `readAnswer()`). The wallet card also says what is left when it holds less than a 0.1 PFT payment, without assuming where the PFT came from (`staging/send.js`, `showWallet()`).
+- `/receive` recovers after a reload the way `/send` does: the request this browser read and the answer it signed are kept and put back, instead of asking for the link again (`staging/receive.js`, `LS_REQUEST` and `LS_ANSWER`).
+- The contract-error wording lives in one module, `staging/pf-errors.js`, imported by `staging/pf-peer.js`; the embed keeps a copy because it is a single drop-in file, and `scripts/error_checks.mjs` (run in CI) fails if the two drift, if an unattributed error borrows a named contract's meaning, or if the balance guard is removed from `/send`.
+- The corridor figure on `/pilot` says "about US$11.41 of the US$200" and the README matches, because 5.71% of US$200 is US$11.42 and the published pair is a rounded percentage against the published cost (`staging/pilot.html`, `README.md`).
+
 ## v1.0.22 — 2026-12-26
 
 - `/send` compares the wallet's PFT balance with the total the lock will move before it builds a transaction (`staging/send.js`, `lock()`): a wallet that cannot pay is told both numbers, that nothing was sent and nothing was spent, that the demo faucet sends 0.15 PFT once per address and will not top it up again, and to make a request smaller than the balance it holds. A balance that cannot be read is not treated as a refusal; the contract still decides.
