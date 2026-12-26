@@ -33,6 +33,25 @@ Added to the list above, because the migration would otherwise drop them:
 | 13 | Source footer: the publisher link behind every number, and the escrow contract id | Lets a reader check the numbers without leaving for a search engine | landing footer |
 | 14 | No personal names, no assistant or model names anywhere on the page | The page speaks for the build, not for the people who made it | rule, applied to every block above |
 
+## Status, 27 Dec 02:16 WITA
+
+| Block | Status |
+|-------|--------|
+| 1 Hero with the number | moved: 5.71%, USD 11.41, link to the corridor page |
+| 2 Six sourced numbers | moved: six cards, publisher and link on each |
+| 3 Failure panel | moved: four documented cases, no invented rate |
+| 4 Innovation block | moved as two sections: three quote lines in one row, the passkey account below |
+| 5 One-line USP | moved |
+| 6 Six-step flow | moved |
+| 7 Live demo | was already on the page |
+| 8 Proof and tests | moved: contract id, payment 196 lock and claim, payment 109, policy claim, the verifier |
+| 9 Honest FAQ | moved: six questions |
+| 10 What is not built | moved: four named gaps |
+| 11 Build stamp | present, still names v1.0.24 until a v1.0.25 release exists |
+| 12 Receipt checker entry | present |
+| 13 Source footer | moved |
+| 14 No personal names | holds |
+
 ## Rules for the migration
 
 - Every block above either moves, or is listed under "Dropped" with the reason. Nothing leaves the page silently.
