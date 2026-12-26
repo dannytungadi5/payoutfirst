@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.0.19 — 2026-12-26
+
+- The payment card on `/send` says when the payment it shows is not the one the open request is about: the note is written on every path that writes the id, so the next read no longer drops it.
+- The sign button on `/receive` stops being offered the moment the deadline passes while the page is open, not only when the page is loaded.
+- `/send` and `/receive` keep a gutter at 390 px: the content column is inset, and the document no longer runs edge to edge.
+- The demo wallet introduction on `/send` is one paragraph instead of two that said the same thing.
+- The faucet checks the wallet and its trustline before it claims the address slot, and gives the slot back when the send fails.
+- The faucet's two limits are exercised in CI by `scripts/faucet_checks.mjs`, against a stand-in KV, a stand-in D1 and a stand-in Horizon: an address the old KV namespace already paid is refused 429 without touching D1, and an address neither store knows is claimed in D1.
+- The recipient's choose card says the request expired instead of waiting for a request that is already past its deadline.
+- The front page's footer script is its own file under `script-src 'self'`, and `/` carries the same policy as the pages that sign.
+- `staging/plumbing.js` is deleted; no page loaded it, and `ARCHITECTURE.md` says so.
+- The README records the one-time reset of the per-address allowance when the faucet limits moved to D1 (2026-12-26T10:53Z).
+- `/send` no longer offers a two-minute deadline, which the five-minute floor refuses.
+
 ## v1.0.18 — 2026-12-26
 
 - A receipt that arrives inside the link is the one checked, so the verdict belongs to the JSON on screen; a link that cannot be read is refused with an empty box instead of falling through to the sample receipt; and a run overtaken by a newer click no longer lands its verdict on top of it, because every run carries its own token and only the newest one may write.
