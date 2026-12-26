@@ -406,7 +406,7 @@ async function lock() {
   }
   state.busy = true;
   $("lock").disabled = true;
-  say($("ans-log"), "checking the signed fee against the contract, then signing your half of the lock...");
+  say($("ans-log"), "checking the destination account and the signed fee against the ledger, then signing your half of the lock...");
   try {
     const S = PF.sdkSync();
     const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
@@ -434,6 +434,11 @@ async function lock() {
     if (guardNow) {
       throw new Error("this lock needs " + PF.pft(totalNow) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(heldPft * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing was sent and nothing was spent. The demo faucet sends 0.15 PFT once per address, so it will not top this wallet up again: make a request smaller than the balance you hold.");
     }
+    // The destination is checked before a transaction is built. A lock to an address with no account,
+    // or with no trustline for the token, is refused by the host after the sender has signed: that
+    // refusal names nothing a reader can act on, and the sender still pays the fee for the attempt.
+    const destProblem = await PF.destinationProblem(state.answer.terms.dest || state.answer.terms.recipient);
+    if (destProblem) throw new Error(destProblem.reason);
     const res = await PF.submitLock({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
     const id = String(res.returned);
     state.payment = { id };

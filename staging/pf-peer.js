@@ -765,6 +765,38 @@ export async function signLockEntry({ keypair, args, validForLedgers = CFG.signa
 
 /* The lock itself, sent by the sender: the recipient's signed entry arrives from the other
  * browser, the sender signs its own, and only then does any money move. */
+/* A lock is refused by the host when the address it pays has no account, or has no trustline for the
+ * token. That refusal arrives after the sender has signed and after a transaction has been submitted,
+ * and it names nothing a reader can act on. Both conditions are readable from Horizon before anything
+ * is built, so they are read there, and an answer this page could not read is a stop rather than a
+ * pass: a transaction that will certainly fail still costs the sender a fee. */
+export async function destinationProblem(dest) {
+  const code = CFG.tokenCode;
+  const cannot = "the lock was not sent and nothing was spent.";
+  if (!dest) return null;
+  let res;
+  try {
+    res = await fetch(CFG.horizon + "/accounts/" + dest, { cache: "no-store" });
+  } catch (e) {
+    return { unreadable: true, reason: "this page could not reach the ledger to check that the destination account exists, so " + cannot + " Try again in a moment." };
+  }
+  if (res.status === 404) {
+    return { reason: "the destination address " + short(dest) + " has no account on testnet yet, so there is nothing to pay into. " + cannot + " Create that wallet first, which gives it an address and the " + code + " trustline, then lock again." };
+  }
+  if (!res.ok) {
+    return { unreadable: true, reason: "the ledger answered " + res.status + " when this page asked whether the destination account exists, so " + cannot + " Try again in a moment." };
+  }
+  let acct = null;
+  try { acct = await res.json(); } catch (e) {
+    return { unreadable: true, reason: "the ledger's answer about the destination account could not be read, so " + cannot + " Try again in a moment." };
+  }
+  const holds = (acct.balances || []).some((b) => (b.asset_code || "XLM") === code);
+  if (!holds) {
+    return { reason: "the destination address " + short(dest) + " exists but holds no " + code + " trustline, so it cannot receive " + code + ". " + cannot + " Add the " + code + " trustline in that wallet, then lock again." };
+  }
+  return null;
+}
+
 export async function submitLock({ args, recipientEntry, senderKeypair }) {
   const S = sdkSync();
   const server = rpcServer();
