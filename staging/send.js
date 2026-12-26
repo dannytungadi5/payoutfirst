@@ -45,7 +45,7 @@ setInterval(function () {
     if (!unix) return;
     el.textContent = (el.dataset.prefix || "") + (el.dataset.settled ? "" : " (" + countdown(unix) + ")");
   });
-}, 15000);
+}, 1000);
 
 /* a log line that carries a countdown has to keep counting: it is written once and then stays on
    screen, so the parenthetical is rewritten in place, and only while that same sentence is the one
@@ -181,6 +181,13 @@ async function makeRequest() {
     $("req-out").value = location.origin + "/receive.html#req=" + code;
     $("req-out-wrap").hidden = false;
     say($("req-log"), "request for " + PF.pft(net) + " " + PF.CFG.tokenCode + " open until " + fmtTime(deadline) + " (" + countdown(deadline) + "). Send the link to the recipient.", "good");
+    // The payment card above still shows the last payment this browser looked at, and a fresh
+    // request next to it reads as if that payment were part of this round. It is not: it stays on
+    // screen because it is still on the chain, so the card says which payment it is.
+    if (state.payment && state.payment.id) {
+      $("p-id").textContent = "#" + state.payment.id + " (an earlier payment, not this request)";
+      say($("pay-log"), "payment #" + state.payment.id + " above is from an earlier round. It is still on the chain and still yours to reclaim after its deadline, but this page is now working on a new request.", "");
+    }
     tickLog($("req-log"), deadline, "request for ");
     card("c-request", "done");
     card("c-answer", "waiting");
@@ -604,6 +611,19 @@ function unlockFlow() {
 async function boot() {
   $("create").addEventListener("click", createWallet);
   $("fund").addEventListener("click", createWallet);
+  // the two things this page asks a person to hand over are a link and an address, and both are long
+  // enough that selecting them by hand is where a copy goes wrong
+  const copy = async (text, label) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      say($("wallet-log"), label + " copied");
+    } catch (e) {
+      say($("wallet-log"), "this browser would not let the page copy: select the text and copy it yourself", "bad");
+    }
+  };
+  if ($("copy-addr")) $("copy-addr").addEventListener("click", () => copy($("addr").textContent, "address"));
+  if ($("copy-req")) $("copy-req").addEventListener("click", () => copy($("req-out").value, "request link"));
   $("make").addEventListener("click", makeRequest);
   $("newround").addEventListener("click", startNewRound);
   $("ans-read").addEventListener("click", readAnswer);
