@@ -154,7 +154,7 @@ Clone the repository and check out the frozen tag. `main` and the tag point at t
 ```
 git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
-git checkout v1.0.14
+git checkout v1.0.15
 ```
 
 Build both contracts:
@@ -223,6 +223,7 @@ Every function named below exists in `contracts/escrow/src/lib.rs` in this commi
 - **The paid-quote endpoint is not in this build.** The page and the handler are deleted, so `/api/quote` returns 404 on the deployment; the code that kept used transactions in Workers KV had no compare-and-set, so two simultaneous requests carrying the same payment could both pass a replay check, which is one reason it is gone rather than disabled.
 - **The demo wallet is a demo wallet.** The session wallet keeps its secret in the browser's localStorage. It is not a custody product and does not claim to be.
 - **Reconciliation reads a public RPC endpoint** and says on the page when it could not finish a ledger.
+- **The account policy binds only the destination address, the legs and a per-period limit.** It does not bind the muxed id, the token, the deadline or the route. The escrow binds those four; the account does not, so an account-level limit counts a call without regard to which asset moved.
 - **The account policy ignores the muxed id.** At `lock` the recipient account checks the recipient, the net and the legs, and at `claim_to` it checks the destination address and nothing else: `to.id()` is never read in `contracts/account/src/lib.rs`. So a lock whose destination sits outside the allowlist is still co-signed, because the parts the policy reads pass, and then every claim on that payment is refused until the sender reclaims it. The escrow itself does compare the id at `claim_to` (`to.id() != escrow.dest_muxed_id`), so the muxed id is enforced by the escrow and ignored by the policy.
 - **The destination need not appear in the legs.** `lock` does not require the destination to be one of the legs, so a payment can name destination A while the legs pay 100% to B. It settles, A receives nothing, and the claim event still carries A and its muxed id, because the event reports the recorded destination rather than the addresses the legs paid.
 - **The token is not bound.** `lock` takes whatever token address it is given, stores it on the payment, and later transfers from that token. The escrow holds one balance per token with no separation between payers, so what one payment locked and what another claims come out of the same pool, and the recipient account's per-period limit counts the call without regard to which asset moved.
