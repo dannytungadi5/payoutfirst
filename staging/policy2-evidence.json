@@ -4,8 +4,8 @@
   "account": "CCL2NG555WC76OIIGR2H6AQ6TPEB3A4AFJ4543X3MAVITDDJ3DNAQNYA",
   "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
   "token": "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
-  "origin": "https://payoutfirst.pages.dev",
-  "rp_id": "payoutfirst.pages.dev",
+  "origin": "https://payoutfirst-staging.pages.dev",
+  "rp_id": "payoutfirst-staging.pages.dev",
   "cases": [
     {
       "status": "SUCCESS",
