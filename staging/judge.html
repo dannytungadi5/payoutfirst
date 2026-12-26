@@ -100,7 +100,7 @@
     </li>
     <li>
       <h2>See the contract refuse, in transactions you can open</h2>
-      <p>The refusals are not screenshots and they are not unit tests: each one below was submitted to testnet, landed in a ledger, and failed. Each is paired with the same call to what the lock names, which went through, so the only thing that differs between the two is the argument the contract refuses.</p>
+      <p>The refusals are not screenshots and they are not unit tests. Where a case has a failed transaction it is linked with the ledger it landed in; where the escrow's refusal carries no diagnostic event, the error code comes from the contract's own simulation of that exact call, which the note below explains rather than hides. Each case is paired with the same call to what the lock names, which went through, so the only thing that differs between the two is the argument the contract refuses.</p>
       <ul class="fine">
         <li><code>claim_to</code>, to a destination the lock does not name: the contract's simulation for those exact arguments returns <strong>Error(Contract, #13) <span class="errname">DestinationMismatch</span></strong>, and the submitted transaction is <a href="https://stellar.expert/explorer/testnet/tx/608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b">FAILED in ledger 6438567</a>.</li>
         <li><code>claim_to</code>, the same claim to the destination the lock names: <a href="https://stellar.expert/explorer/testnet/tx/0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08">SUCCESS in ledger 6438568</a>.</li>
