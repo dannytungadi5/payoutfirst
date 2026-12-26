@@ -8,6 +8,13 @@
 <meta name="description" content="The recipient picks the route and sees the exact net. The sender locks it. One thread of value runs between them, and the escrow contract decides every step." />
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 <link rel="stylesheet" href="./app.css" />
+<style>
+  /* the three links that let a reader check the proof without running the demo */
+  .proof { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin: 18px 0 0; }
+  .proof .cap { margin: 0; }
+  .proof a { font-size: 12px; text-decoration: none; border-bottom: 1px solid var(--ink); }
+  .proof a:hover { background: var(--acid); }
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -40,6 +47,11 @@
         <div><dt>split fixed</dt><dd>at lock time</dd></div>
       </dl>
     </div>
+  <p class="proof"><span class="cap">Check the proof without running anything</span>
+    <a href="./receipt.html#r=%7B%22kind%22%3A%22payoutfirst.receipt.chain.v1%22%2C%22network%22%3A%22testnet%22%2C%22escrow%22%3A%22CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3%22%2C%22payment_id%22%3A99%2C%22quote_hash%22%3A%22c575d08f951f5c54a4141e6e39b99df4bd6c88c5f304d73cabaabb29ef95d4f2%22%2C%22sender%22%3A%22GA6GDXQFUJ4YUFVC7JMOZO6RJUR2OK3ES5KCPFDGLER42ETP33XA7BIC%22%2C%22recipient%22%3A%22GCZ2G6RLYCM7T4WLU3BTDRGG67UI4M342JW3OMGOR6LQRDAECTIPAF3U%22%2C%22account%22%3A%22GCZ2G6RLYCM7T4WLU3BTDRGG67UI4M342JW3OMGOR6LQRDAECTIPAF3U%22%2C%22net%22%3A%22500000%22%2C%22fee%22%3A%224500%22%2C%22deadline%22%3A%221798246679%22%2C%22payout_address%22%3A%22GCZ2G6RLYCM7T4WLU3BTDRGG67UI4M342JW3OMGOR6LQRDAECTIPAF3U%22%2C%22legs%22%3A%5B%7B%22to%22%3A%22GCZ2G6RLYCM7T4WLU3BTDRGG67UI4M342JW3OMGOR6LQRDAECTIPAF3U%22%2C%22bps%22%3A10000%7D%5D%2C%22channel%22%3A%22ewallet%22%2C%22asset%22%3A%22PFT%3AGD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ%22%2C%22token%22%3A%22CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN%22%2C%22settlement_kind%22%3A%22claim%22%2C%22settlement_tx%22%3A%224f1376298236fe59b06b473963cb832212702c09bd2cb6d3f9f1b0d6de170e31%22%2C%22settlement_ledger%22%3A6444287%2C%22claim_closed_at%22%3A%222026-12-26T00%3A31%3A34Z%22%2C%22lock_tx%22%3A%2235f6e1331be735a52bae8b502fb5a896c831a7aa3adde8a86d9143bf65952770%22%2C%22lock_ledger%22%3A6444280%7D">a settlement you can verify against the chain</a>
+    <a href="./policy.html">the account policy, read live</a>
+    <a href="./reconcile.html">the ledger reconciled</a>
+  </p>
   </section>
 
   <section class="stage" id="stage" data-phase="idle" aria-label="Two-party payment demo">
