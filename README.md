@@ -39,7 +39,8 @@ The payment the judge page walks is 109 on testnet: its lock is `a7ea4224b7ac45c
 2. `lock` takes the sender's signature and the recipient's.
 3. Before the deadline, the recipient calls `claim_to` with the same quote: destination, payout id, quote hash, net, fee, expiry and legs. Anything that does not match the stored record is refused.
 4. After the deadline, the sender calls `reclaim` and gets the net plus the fee back.
-5. Anyone can read the payment. `read_payment(id)` returns the whole record, and `payment_view(id)` returns the status, quote hash, net, fee, expiry, destination, payout id and legs. `payment_view(id)` is the only status the contract guarantees: `status(id)` returns `LOCKED`, `CLAIMED` or `RECLAIMED` and does not report `EXPIRED`, so read `payment_view` whenever the deadline matters.
+5. The escrow's TTL arithmetic assumes a deadline measured in days, not years: it stores an entry's time-to-live as `(deadline - now + grace) / 5` in a `u32`, so a deadline absurdly far out can wrap that value and leave the escrow entry expiring before its own deadline. The contract is not changed for this build; `staging/send.html` refuses a deadline under five minutes or over thirty days, and that page-level limit is the guard.
+6. Anyone can read the payment. `read_payment(id)` returns the whole record, and `payment_view(id)` returns the status, quote hash, net, fee, expiry, destination, payout id and legs. `payment_view(id)` is the only status the contract guarantees: `status(id)` returns `LOCKED`, `CLAIMED` or `RECLAIMED` and does not report `EXPIRED`, so read `payment_view` whenever the deadline matters.
 
 ## The recipient account
 
@@ -137,7 +138,7 @@ Six figures, one argument: the flow into Indonesia is large, most of it starts i
 
 ## Verify it yourself
 
-- Read the code the network is running: `stellar contract fetch --id CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3 --network testnet` and hash the bytes. The result is `4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67`, 15,123 bytes. The account answers to `834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9`, 14,780 bytes.
+- Read the code the network is running. `stellar contract fetch` does not return a contract's wasm in CLI 30.1.0, so the read is two RPC calls against `https://soroban-testnet.stellar.org`: `getLedgerEntries` for the contract's instance entry, whose executable names the wasm hash, then `getLedgerEntries` for the `contractCode` entry carrying that hash, and `sha256` over the bytes it returns. The escrow answers `4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67` over 15,123 bytes, and the account contract `834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9` over 14,780 bytes. What that proves is that the network is running those bytes; it does not prove they were built from this tree, because CI runs `cargo test` and not a hashed build.
 - Read any payment with `payment_view(id)` on the escrow. The quote hash, net, fee, expiry, destination, payout id and legs are contract state, not a screenshot.
 - Open any transaction hash above on a testnet explorer. A refusal is listed as a refusal, without a hash, because it never reached the ledger.
 
