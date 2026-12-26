@@ -294,9 +294,13 @@ async function readAnswer() {
   const box = String($("ans-paste").value || "");
   const codes = box.split(/\s+/).filter((s) => /#choice=/.test(s) || /^pf\d/.test(s));
   if (new Set(codes).size > 1) {
-    say($("ans-log"), "this box holds " + codes.length + " answers. Clear it and paste the one you want read: this page will not pick one for you, and reading the wrong one would show you terms nobody agreed to.", "bad");
+    say($("ans-log"), "this box holds " + new Set(codes).size + " answers. Clear it and paste the one you want read: this page will not pick one for you, and reading the wrong one would show you terms nobody agreed to.", "bad");
     $("ans-kv").hidden = true;
     $("lock").hidden = true;
+    return;
+  }
+  try { PF.sdkSync(); } catch (e) {
+    say($("ans-log"), "the Stellar SDK is still loading; press Read the answer again in a moment.", "bad");
     return;
   }
   const raw = PF.codeFromPasted(box, "choice");

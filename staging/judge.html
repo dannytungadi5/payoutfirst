@@ -139,8 +139,15 @@
 fetch("./build.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (b) {
   var el = document.getElementById("build-stamp");
   if (!el) return;
-  el.innerHTML = 'This page is the build frozen as <a href="' + b.release_url + '"><code>' + b.tag +
-    '</code></a>: the release page for that tag names the commit it points at and the CI run on that commit.';
+  el.textContent = '';
+  el.appendChild(document.createTextNode('This page is the build frozen as '));
+  var a = document.createElement('a');
+  a.href = String(b.release_url || '#');
+  var code = document.createElement('code');
+  code.textContent = String(b.tag || 'unknown');
+  a.appendChild(code);
+  el.appendChild(a);
+  el.appendChild(document.createTextNode(': the release page for that tag names the commit it points at and the CI run on that commit.'));
 }).catch(function () {
   var el = document.getElementById("build-stamp");
   if (el) el.textContent = "The build stamp could not be read, so this page is not claiming which build it is.";

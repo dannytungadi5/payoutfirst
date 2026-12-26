@@ -45,7 +45,7 @@
     <input id="id" inputmode="numeric" placeholder="payment id, e.g. 8" autocomplete="off" spellcheck="false">
     <button id="go" type="submit">Look it up</button>
   </form>
-  <p class="hint">You can also share a link that opens straight to the answer: <span class="mono">?id=8</span>. Nothing is stored, here or on a server.</p>
+  <p class="hint">You can also share a link that opens straight to the answer: <span class="mono">?id=104</span>. Nothing is stored, here or on a server.</p>
 
   <div id="answer" class="answer hidden"></div>
   <div id="card" class="card hidden"></div>
@@ -54,7 +54,7 @@
 
   <footer>github.com/dannytungadi5/payoutfirst · testnet only · no real money</footer>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js"></script>
+<script src="./sdk-17.5.0.min.js"></script>
 <script type="module">
 const S = window.StellarSdk;
 const RPC = "https://soroban-testnet.stellar.org";
@@ -128,13 +128,14 @@ const when = (secs) => secs ? new Date(Number(secs) * 1000).toISOString().replac
 const short = (s) => (s ? String(s).slice(0, 8) + "…" + String(s).slice(-4) : "—");
 const txLink = (h) => "https://stellar.expert/explorer/testnet/tx/" + h;
 
+const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 function kv(k, v, cls) {
-  return `<div class="kv"><span>${k}</span><span class="${cls || ""}">${v}</span></div>`;
+  return `<div class="kv"><span>${esc(k)}</span><span class="${esc(cls || "")}">${esc(v)}</span></div>`;
 }
 
 function showAnswer(text, note, bad) {
   $("answer").className = "answer" + (bad ? " bad" : "");
-  $("answer").innerHTML = text + (note ? `<small>${note}</small>` : "");
+  $("answer").innerHTML = esc(text) + (note ? `<small>${esc(note)}</small>` : "");
 }
 
 async function look(id) {
@@ -222,8 +223,8 @@ async function look(id) {
   // a payment always records its sender, and the sender page is where that side of the flow lives:
   // without this link the reader of a Track page has no way back into it
   if (view && view.sender) links.push(`<a href="/send.html#payment=${id}">open this payment on the sender page</a>`);
-  links.push(`<a href="/receipt.html">check a receipt for this payment</a>`);
-  $("links").innerHTML = links.join("");
+  links.push(`<a href="/receipt.html">open the receipt checker</a>`);
+  $("links").innerHTML = links.map(esc).join("");
   $("links").className = "links";
 
   $("go").disabled = false;

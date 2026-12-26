@@ -56,6 +56,7 @@
 
   <section class="card" id="c-request" data-state="off">
     <h2><span class="num">02</span> The payment request</h2>
+    <p class="fine">A wallet comes first, in step 01: reading a request needs the key it was addressed to.</p>
     <p class="sub">The request carries who is paying, how much, and the deadline. It carries no money and no key: it is a quote, and it is the same quote hash the contract will hold you to.</p>
     <dl class="kv" id="req-kv" hidden>
       <div><dt>sender</dt><dd id="req-sender">—</dd></div>
@@ -450,6 +451,7 @@ function renderPayment(p) {
   } else if (p.status === "RECLAIMED") {
     say($("claim-log"), "payment #" + p.id + " was reclaimed by the sender after the deadline", "bad");
   } else if (p.expiry <= Date.now() / 1000) {
+    $("claim-do").textContent = "Claim to my wallet (deadline passed)";
     say($("claim-log"), "the deadline has passed, so this payment can no longer be claimed", "bad");
   } else {
     say($("claim-log"), "payment #" + p.id + " is held by the escrow until the deadline. Claiming is signed by this browser's wallet.", "good");

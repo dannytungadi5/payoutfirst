@@ -79,7 +79,7 @@
   <pre id="historicalEvents">loading…</pre>
   <pre id="historicalLog">Historical records only; excluded from live reconciliation.</pre>
 </section>
-<script src="sdk.js"></script>
+<script src="./sdk-17.5.0.min.js"></script>
 <script>
 const RPC = "https://soroban-testnet.stellar.org";
 // A default scan starts well before the escrow contract's first event, not 3000 ledgers back, so a
@@ -276,6 +276,7 @@ function txCell(list) {
 }
 
 function renderRecorded() {
+const esc = (s) => String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
   $("historicalRows").innerHTML = RECORDED.map((r) => `<tr>
       <td class="mono">${r.payout}</td>
       <td class="mono">${r.muxedId}</td>
@@ -356,10 +357,10 @@ function render(events, escrow, treasury) {
     const dest = claim ? claim.dest : lock.dest;
     const txs = Array.from(new Set([lock.tx, claim && claim.tx, reclaimed && reclaimed.tx].filter(Boolean)));
     rows.push({
-      payout: payoutId, muxedId, w: muxedLabel(muxedId, dest),
-      expected: XLM(net), received: received === null ? "—" : XLM(received), st, txs,
-      legs: legs.length ? legs.map((l, i) => `${l.bps / 100}% → ${l.to.slice(0, 6)}…` + (shares[i] !== undefined ? ` (${XLM(shares[i])})` : "")).join("<br>") : "—",
-      route: lock.route, fee: lock.fee === null ? null : XLM(lock.fee),
+      payout: esc(payoutId), muxedId: esc(muxedId), w: esc(muxedLabel(muxedId, dest)),
+      expected: esc(XLM(net)), received: received === null ? "—" : esc(XLM(received)), st: esc(st), txs,
+      legs: legs.length ? legs.map((l, i) => `${esc(l.bps / 100)}% → ${esc(l.to.slice(0, 6))}…` + (shares[i] !== undefined ? ` (${esc(XLM(shares[i]))})` : "")).join("<br>") : "—",
+      route: esc(lock.route), fee: lock.fee === null ? null : esc(XLM(lock.fee)),
     });
   }
 
@@ -370,8 +371,8 @@ function render(events, escrow, treasury) {
       <td class="num">${r.expected}</td>
       <td class="num">${r.received}</td>
       <td class="mono">${r.legs}</td>
-      <td class="s-${r.st}">${r.st.replaceAll("_", " ")}</td>
-      <td>${r.txs.length ? r.txs.map((h) => `<a class="mono" href="https://stellar.expert/explorer/testnet/tx/${h}" target="_blank" rel="noreferrer">${h.slice(0, 10)}…</a>`).join("<br>") : "—"}</td>
+      <td class="s-${r.st}">${esc(r.st.replaceAll("_", " "))}</td>
+      <td>${r.txs.length ? r.txs.map((h) => `<a class="mono" href="https://stellar.expert/explorer/testnet/tx/${h}" target="_blank" rel="noreferrer">${esc(h.slice(0, 10))}…</a>`).join("<br>") : "—"}</td>
     </tr>`).join("") : '<tr><td colspan="8" style="color:var(--dim)">no lock events in this window</td></tr>';
 
   $("totals").innerHTML = `<span>settled net <b>${XLM(settledNet)}</b></span>` +

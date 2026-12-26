@@ -714,7 +714,9 @@ function fromHash() {
     run();
     return true;
   } catch (e) {
-    return false;   // a cut-off link leaves the sample in place
+    // a cut-off link must not leave the previous answer standing unlabelled
+    try { line("info", "That link is incomplete", "Nothing was loaded from it. Paste the whole link, or paste the receipt JSON into the box."); } catch (e2) {}
+    return false;
   }
 }
 

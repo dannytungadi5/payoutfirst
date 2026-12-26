@@ -146,6 +146,7 @@ try {
   add("passkey signer", p.signer, true);
   add("relying party hash", p.rp_id_hash, true);
   add("origin", p.origin, true);
+  add("origin, explained", "the WebAuthn origin this account's passkey was registered for, and the value the account contract requires in clientDataJSON. It is the demo account's configuration, not the address of this page.", true);
   add("allowlist", p.allowlist.length ? p.allowlist.join(", ") : "(empty, so nothing is allowed)", true);
   add("limit per period", money(p.limit) + " PFT");
   add("period length", p.period_len + " seconds");

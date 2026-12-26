@@ -24,7 +24,7 @@ const CFG = {
   // when the feed is down; a fixed rate can be multiplied out by hand and checked against the
   // landing. The payout channels are simulated, and the page says so.
   rates: { bank: 16120.5, ewallet: 15980, cash: 16040, usdc: null },
-  sdkUrl: "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js",
+  sdkUrl: "./sdk-17.5.0.min.js",
   passphrase: "Test SDF Network ; September 2015",
   // the sender's own ceiling for a route fee, in PFT. Above it the lock stays shut; the contract
   // has no such cap, so this is the sender's policy, not the contract's, and the page says so.

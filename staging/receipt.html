@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://soroban-testnet.stellar.org https://horizon-testnet.stellar.org; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <title>PayoutFirst — receipt check</title>
 <style>
   :root { --paper:#0b0b0d; --ink:#f2f2ef; --muted:#8a8a93; --acid:#c8ff00; --coral:#ff5b3a; --grid:#1d1d21; }
@@ -88,7 +88,7 @@
   </footer>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js"></script>
+<script src="./sdk-17.5.0.min.js"></script>
 <script type="module" src="./receipt.js"></script>
 </body>
 </html>

@@ -22,7 +22,7 @@ export const CFG = {
   horizon: "https://horizon-testnet.stellar.org",
   rpc: "https://soroban-testnet.stellar.org",
   friendbot: "https://friendbot.stellar.org",
-  sdkUrl: "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/dist/stellar-sdk.min.js",
+  sdkUrl: "./sdk-17.5.0.min.js",
   passphrase: "Test SDF Network ; September 2015",
   // a funded account this demo only ever reads from: a simulation needs a source account, and it
   // must not be one of the two parties, so that a read can never be mistaken for their action
