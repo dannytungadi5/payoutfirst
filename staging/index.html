@@ -162,6 +162,19 @@
     </div>
   </section>
 
+
+  <section class="market" id="flow" aria-label="The six steps of one payment">
+    <p class="eyebrow">The flow</p>
+    <h2>One payment, six steps, both sides.</h2>
+    <div class="market-grid">
+      <div class="mcard"><p class="mval">1</p><p class="mline">The sender sets the amount and picks nothing else: the route is the recipient's call.</p><p class="msrc"><a href="./send.html">sender page</a></p></div>
+      <div class="mcard"><p class="mval">2</p><p class="mline">The sender locks the quote. The amount, the split, the deadline and the quote hash are written into the payment in that one transaction.</p><p class="msrc"><a href="./send.html">sender page</a></p></div>
+      <div class="mcard"><p class="mval">3</p><p class="mline">The recipient opens the request and sees the net for every route before signing anything.</p><p class="msrc"><a href="./receive.html">recipient page</a></p></div>
+      <div class="mcard"><p class="mval">4</p><p class="mline">The recipient signs an answer for the route they chose. The answer carries their terms and their signature, and it expires.</p><p class="msrc"><a href="./receive.html">recipient page</a></p></div>
+      <div class="mcard"><p class="mval">5</p><p class="mline">The claim pays the destination and the legs recorded at lock time. Anything else fails on chain.</p><p class="msrc"><a href="./track.html?id=109">payment 109 on the ledger</a></p></div>
+      <div class="mcard"><p class="mval">6</p><p class="mline">Anyone can check the receipt against the escrow contract and the two transactions it names, with no server in the answer.</p><p class="msrc"><a href="./receipt.html">receipt checker</a></p></div>
+    </div>
+  </section>
   <section class="market" id="policy" aria-label="The passkey account and the policy a claim has to satisfy">
     <p class="eyebrow">Account policy</p>
     <h2>A passkey account, with a policy the claim has to satisfy.</h2>
@@ -174,6 +187,18 @@
     <p class="msrc">Proven with payment 8 on testnet. This account cannot be tried inside the demo widget yet: the widget pays a plain address, and the policy account is exercised through the policy page and its recorded transactions.</p>
   </section>
 
+
+  <section class="market" id="proof" aria-label="Proof and tests">
+    <p class="eyebrow">Proof and tests</p>
+    <h2>What can be checked, and where.</h2>
+    <p class="lede">Every line below is on Stellar testnet and readable by anyone. The escrow contract is <code>CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3</code>.</p>
+    <div class="market-grid">
+      <div class="mcard"><p class="mval">Payment 196</p><p class="mline">A two-party payment made on this build: 0.1 PFT locked, claimed, and checked back against the chain.</p><p class="msrc">lock <a href="https://stellar.expert/explorer/testnet/tx/176e6552af091d99293077a3e1033ba4bfe973e5f2a1381c0ea717f6aaf333b9">176e6552af&hellip;</a> in ledger 6455590<br />claim <a href="https://stellar.expert/explorer/testnet/tx/a22c233c1bf413f09fbba0a98f24754f7a543031129599cccb2afd4b2945d5f4">a22c233c1b&hellip;</a> in ledger 6455594</p></div>
+      <div class="mcard"><p class="mval">Payment 109</p><p class="mline">The recorded walkthrough payment, read back from the escrow by the judge page and by the track page.</p><p class="msrc"><a href="./track.html?id=109">track 109</a> &middot; <a href="./judge.html">the walk</a></p></div>
+      <div class="mcard"><p class="mval">Policy claim</p><p class="mline">The claim that had to satisfy the passkey account's allowlist and period limit before it could pay out.</p><p class="msrc"><a href="https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a">4e3d8b59&hellip;</a> &middot; <a href="./policy.html">policy page</a></p></div>
+      <div class="mcard"><p class="mval">The verifier</p><p class="mline">A receipt checked against the contract and the two transactions it names. It answers by exit code: 0 VALID, 1 INVALID, anything else means it reached no verdict.</p><p class="msrc"><a href="./receipt.html">check one yourself</a></p></div>
+    </div>
+  </section>
   <section class="market" id="faq" aria-label="The questions a judge asks first">
     <p class="eyebrow">FAQ</p>
     <h2>The questions a judge asks first.</h2>
