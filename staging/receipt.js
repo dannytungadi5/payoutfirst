@@ -684,7 +684,7 @@ async function run() {
     } else {
       verdict(false, "INVALID",
         badFields.length
-          ? "This receipt does not agree with the chain. " + badFields.join(", ") + (badFields.length === 1 ? " is the value that disagrees" : " are the values that disagree") + ", and the lines above show the receipt's value against the chain's. Treat the receipt as wrong."
+          ? "This receipt does not agree with the chain. " + badFields.join(", ") + (badFields.length === 1 ? " is the value that disagrees" : " are the values that disagree") + ", and the lines above show the receipt's value against the chain's. The list names every disagreement this check found, and there can be more than one: the first one named is not the only one. Treat the receipt as wrong."
           : "This receipt does not agree with the chain, and the disagreement is in the transactions it names rather than in a value read from the contract. The lines above say which check failed. Treat the receipt as wrong.");
     }
     $("verify").disabled = false;
