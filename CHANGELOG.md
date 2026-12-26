@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.0.25 — 2026-12-27
+
+- `/send` refuses a lock whose destination cannot receive the payment, before anything is signed or sent: an address with no account on testnet, an address with no trustline for the token, and a check that could not be read each stop the lock and say what is missing. A transaction that lands and fails still carries the contract's own sentence when the refusal was a contract error, and no longer reads as "failed" with nothing to act on (`staging/pf-peer.js`, `destinationProblem()`, `failedTxCause()`, `sendSigned()`; `staging/send.js`, `lock()`).
+- The balance guard keeps its rule that a balance it cannot read is a refusal, and the sender page says what that means before the press instead of printing a number it does not have (`staging/pf-guard.js`, `staging/send.js`).
+- `/receive` restores the answer this browser signed and names which failure it is when it cannot: address not found, a different wallet, or a signature that does not verify. The route picker and the choice card follow the restored answer instead of their defaults (`staging/receive.js`, `restoreAnswer()`, `sameRequestAs()`).
+- A returning visitor gets one control that clears the demo state on both pages, and nothing is deleted without it (`staging/receive.html`, `staging/receive.js`, `start-clean`).
+- The front page puts the demo above the explanation sections, so the first input is about one screen down at 1440x900 and at 390x844 instead of seven and ten. Long addresses in running text wrap, and the document holds the viewport width at 390 (`staging/index.html`, `staging/app.css`).
+- The reconciliation table scrolls inside its own box at 390 instead of pushing the page sideways (`staging/reconcile.html`).
+- `/pilot` reads the channel fees from the escrow contract when the page opens instead of rendering the rates from a file shipped with the page, and says "not read" when the contract does not answer (`staging/pilot.html`).
+- `/policy` names the WebAuthn origin and relying party the account on chain was registered for, and says the registration is bound to that origin, so a passkey made on a preview host cannot satisfy the account (`staging/policy.json`, `staging/policy2-evidence.json`, `staging/policy.html`).
+- The receipt builder can describe a reclaim as well as a claim (`scripts/make_receipt.py`); the faucet checks cover the per-IP hourly limit as well as the per-address one (`scripts/faucet_checks.mjs`); the account script builds a 600-second period, which is what the accounts on chain run (`scripts/p3_account.py`); the escrow's ceiling comment says 250 bps, the value the constant holds (`contracts/escrow/src/lib.rs`).
+- README names the tag this repository ships, and ARCHITECTURE no longer describes the paid-quote service as one that is running (`README.md`, `ARCHITECTURE.md`).
+
 ## v1.0.24 — 2026-12-26
 
 - `/receive` puts back the answer this browser signed when the request it was signed for is the one being read, including when the request comes from the `#req=` link in the URL: a reload, or reopening the link, no longer costs a second signature (`staging/receive.js`, `restoreAnswer()`, `readRequest()`, `applyRequestFromUrl()`).
