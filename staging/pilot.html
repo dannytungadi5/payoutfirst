@@ -45,9 +45,9 @@
   <h2>1. The pilot</h2>
   <table>
     <tr><th>Decision</th><th>Choice</th><th>Basis</th></tr>
-    <tr><td>Corridor</td><td>United States → Indonesia, one-way payouts to a recipient wallet</td><td>Chosen for the worked case in section 3; not a claim that it is the best corridor</td></tr>
+    <tr><td>Corridor</td><td>United States → Indonesia, one-way payouts to a recipient wallet</td><td>A corridor with a published cost benchmark (World Bank, section 5) and a large e-wallet payout market; not a claim that it is the best corridor</td></tr>
     <tr><td>Payer</td><td>A small business paying a contractor, or a platform paying its sellers</td><td>Repeat payouts to known recipients, where a wrong amount is a support ticket</td></tr>
-    <tr><td>Channel partner type</td><td>An e-wallet or bank payout aggregator that already holds the recipient's account details</td><td>PayoutFirst does not hold bank or wallet credentials; the partner does</td></tr>
+    <tr><td>Channel partner type</td><td>A licensed Indonesian e-wallet or bank payout aggregator that already holds the recipient's account details</td><td>PayoutFirst does not hold bank or wallet credentials; the partner does</td></tr>
     <tr><td>What runs on chain</td><td>Quote hash, both signatures, the lock, the claim or reclaim, and the receipt</td><td>Live in the frozen build; see section 4</td></tr>
     <tr><td>What does not</td><td>The actual bank or e-wallet credit</td><td>The channels are fee schedules in the contract, not integrations. <span class="tag">simulated</span></td></tr>
   </table>
@@ -118,7 +118,46 @@
   </table>
   <p class="fine">Corridor figure: World Bank, Remittance Prices Worldwide, corridor United States → Indonesia, data collected 13–20 August 2025, total average cost 5.71% for a US$200 transfer, with fee and exchange-rate margin reported separately (<a href="https://remittanceprices.worldbank.org/corridor/United-States/Indonesia">remittanceprices.worldbank.org/corridor/United-States/Indonesia</a>, read 25 December 2026). That figure is market context for what the corridor costs today. It is not a saving PayoutFirst delivers, and this build does no FX conversion at all, so the exchange-rate margin is outside what it can address.</p>
 
-  <h2>6. What would have to be true for this to be real</h2>
+  <h2>6. The like-for-like price, against the alternative a buyer uses today</h2>
+  <p>Compared like for like: the same US$200 sent from the United States to a recipient in Indonesia, the same promise that the recipient ends up with money in their own account, and the same end currency. The alternative is a bank or money-transfer operator on that corridor; the figure is the published average total cost to the sender, which includes the sending fee, the margin taken on the rate, and any receiving charge.</p>
+  <table>
+    <tr><th>For a US$200 send, United States → Indonesia</th><th>Total cost to the sender</th><th>Source and date</th></tr>
+    <tr><td>Published corridor average, all providers</td><td>5.71% — US$11.41 of the US$200</td><td>World Bank, Remittance Prices Worldwide, corridor United States → Indonesia, data collected 13–20 August 2025</td></tr>
+    <tr><td>Published average across all corridors into Indonesia</td><td>5.13%</td><td>World Bank, Remittance Prices Worldwide, same collection round</td></tr>
+    <tr><td>This build's payout channel fee</td><td>Read from the contract in section 3, per channel; the recipient's net is the full amount sent, and the fee sits on top of it for the sender</td><td>The escrow contract itself, <code>channel_bps</code> and <code>fee_for</code>, read at the ledger named in section 3</td></tr>
+  </table>
+  <p class="fine">What this comparison is not. The corridor average covers the whole transfer, including conversion; this build prices the payout channel only and does not quote an exchange rate, so the two figures are not the same product and the table says so rather than subtracting one from the other. The honest statement is narrower: on this corridor a US$200 send costs the sender about 5.71% today, and this build's on-chain cost is the channel fee plus two Stellar network fees, with conversion still to be supplied by whoever does the FX. No volume, corridor size or partner revenue is claimed anywhere on this page.</p>
+
+  <h2>7. A 30-day pilot, in steps</h2>
+  <ol>
+    <li><strong>Days 1–5, one partner, one corridor.</strong> Sign one licensed Indonesian e-wallet or bank payout aggregator for one corridor and one payout channel. The partner credits the recipient's account against a settlement it can verify on chain. Nothing else changes in the contract.</li>
+    <li><strong>Days 6–10, the partner's payout leg.</strong> Wire the partner's own credit confirmation back to a payment id, so a settlement has two records: the chain's and the partner's. No real money moves in this step; it is the partner's sandbox against our testnet deployment.</li>
+    <li><strong>Days 11–15, ten real payouts with real money, capped.</strong> Ten US$200 payouts to real recipients, sent by one payer, with the recipient choosing the channel and signing the terms. The cap is the point: it is small enough to refund by hand if the partner leg fails.</li>
+    <li><strong>Days 16–22, the failure drills.</strong> Deliberately let one payment expire and reclaim it, refuse one claim to a destination that is not allowlisted, and settle one payment late. Each drill has to produce a record a support desk can read without us.</li>
+    <li><strong>Days 23–30, the price test.</strong> Offer the same payer the next twenty payouts at the pilot price, and measure whether they send them here rather than through their existing provider. That answer, not a survey, is the pilot's result.</li>
+  </ol>
+
+  <h2>8. The willingness-to-pay test, and what would prove it</h2>
+  <p>The question a pilot has to answer is not whether recipients like knowing the net in advance. It is whether a payer will move volume for it, at a price that covers the partner's cost. The test, stated so it can fail:</p>
+  <ul>
+    <li><strong>What is measured:</strong> how many of the next twenty payouts the payer routes through this rail after the ten-payout trial, at a stated price per payout.</li>
+    <li><strong>What counts as a pass:</strong> the payer sends at least half of them here without being offered a discount, and the partner's fee plus the channel fee is covered by what the payer pays.</li>
+    <li><strong>What counts as a fail:</strong> the payer returns to the existing provider once the trial ends, or sends only the payments they care least about. Either means the recipient's choice is not worth money to the payer, and the honest conclusion is that the market-fit claim is wrong.</li>
+    <li><strong>What is not evidence:</strong> praise in a meeting, a letter of intent with no volume behind it, or a survey. None of those are on this page because none of them would settle the question.</li>
+  </ul>
+
+  <h2>9. What testnet proves, and what is still missing for real money</h2>
+  <table>
+    <tr><th>Proven on Stellar testnet in this build</th><th>Still missing before this could move real money</th></tr>
+    <tr><td>The recipient's terms are the ones locked: the quote hash, net, fee, destination and legs are written at lock and checked again at claim, and a claim that differs is refused.</td><td><strong>An anchor or a licensed payout partner.</strong> The bank and e-wallet channels are fee schedules in the contract, not connections. A partner has to hold the recipient's account details and credit them.</td></tr>
+    <tr><td>Both sides sign: the lock needs the sender's and the recipient's authorisation, and the recipient's account policy is enforced inside <code>__check_auth</code>.</td><td><strong>Licensing and supervision.</strong> Sending money for others is regulated in both countries; the pilot would run under the partner's authorisation, not this project's.</td></tr>
+    <tr><td>The split is the agreed split, paid to the stroop, and the receipt re-checks it against the ledger.</td><td><strong>KYC and AML.</strong> Nothing here identifies a sender or a recipient. A real rail needs onboarding, sanctions screening, transaction monitoring and a record that survives an audit.</td></tr>
+    <tr><td>Refusals are real transactions: a wrong destination, a replay, a changed fee and an expired payment each fail on chain, with the failure recorded.</td><td><strong>Custody.</strong> The recipient's key is made in a browser and stays there, which is fine for a demo and not a custody arrangement. A real product needs recovery, key management and a support path when a key is lost.</td></tr>
+    <tr><td>The price comes from the contract, not from a page.</td><td><strong>FX.</strong> No exchange rate is quoted or executed here, and on this corridor the rate margin is where most of the cost sits.</td></tr>
+    <tr><td>An external audit of the escrow and the policy account has not been done.</td><td><strong>An audit.</strong> This is the largest single gap between a testnet build and a live rail.</td></tr>
+  </table>
+
+  <h2>10. What would have to be true for this to be real</h2>
   <ul>
     <li><strong>A payout partner in the corridor.</strong> An e-wallet or bank aggregator that will credit recipients against a settlement it can verify on chain, under contract, with its own compliance checks. <span class="tag">target, not committed</span></li>
     <li><strong>A licence or a partner who holds one.</strong> Sending money for others is regulated; the pilot would run on the partner's authorisation, not ours.</li>
