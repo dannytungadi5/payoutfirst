@@ -16,7 +16,9 @@
   .doc p, .doc li { line-height: 1.65; }
   .doc .lede { max-width: 66ch; }
   .doc .fine { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-  .doc table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 14px; }
+  .doc table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 14px;
+    table-layout: fixed; }
+  .doc table th, .doc table td { overflow-wrap: anywhere; word-break: break-word; }
   .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
   .doc th { font: 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .doc td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -26,8 +28,8 @@
   .doc ul { padding-left: 20px; }
   .doc .tag { font: 10px/1.6 ui-monospace, monospace; letter-spacing: .08em; padding: 1px 7px; border: 1px solid var(--grid); border-radius: 999px; color: var(--muted); }
   @media (max-width: 720px) {
-    .doc table { display: table; table-layout: fixed; width: 100%; font-size: 12px; }
-    .doc table th, .doc table td { overflow-wrap: anywhere; word-break: break-word; padding: 5px 4px; }
+    .doc table { font-size: 12px; }
+    .doc table th, .doc table td { padding: 5px 4px; }
     .doc th, .doc td { padding: 6px 8px; }
     .doc th { white-space: nowrap; }
   }
