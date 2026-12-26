@@ -66,7 +66,7 @@
     <li><strong>The limit cannot be dodged by locking.</strong> A <code>lock</code> in which this account is the sender is refused: it would move the account's own funds and let it spend without the limit applying.</li>
     <li><strong>No admin and no upgrade path.</strong> There is no setter for the signer, the allowlist, the limit or the period. Changing any of them means deploying a new account.</li>
   </ol>
-  <p class="fine"><strong>What it does not cover.</strong> The account checks the destination address against the allowlist and the amount against the period limit. It does not bind the muxed id, so a muxed id on an allowlisted address is not refused by this policy: the money still arrives at that address, but the account cannot tell you which sub-account it was tagged for.</p>
+  <p class="fine"><strong>What it does not cover.</strong> The account checks the destination address against the allowlist and the amount against the period limit. It does not bind the muxed id, so a muxed id on an allowlisted address is not refused by this policy: the money still arrives at that address, but the account cannot tell you which sub-account it was tagged for. It also does not bind the token, the deadline or the route: this policy reads the destination address, the legs and a per-period limit, and nothing else. The escrow binds the token, the deadline and the route; the account does not.</p>
 
   <h2>Limits that remain</h2>
   <ol>
