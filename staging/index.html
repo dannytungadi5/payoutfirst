@@ -87,6 +87,9 @@
     @media (max-width:520px){.market{padding:0 16px}.market-grid{grid-template-columns:1fr}}
   </style>
 
+
+  <p class="usp" id="usp">The recipient picks the route, the sender locks the quote, and the escrow pays exactly what was agreed. No correspondent bank in the middle, and a receipt anyone can check.</p>
+  <style>.usp{margin:18px 0 0;max-width:62ch;font-size:clamp(17px,2.2vw,21px);line-height:1.4;font-weight:600}</style>
   <section class="market" id="market" aria-label="Where the flow comes from, what it costs, and what goes wrong">
     <p class="eyebrow">Market fit · the last leg</p>
     <h2>Where the flow comes from, and what the last leg costs.</h2>
@@ -169,6 +172,30 @@
       <div class="mcard"><p class="mval">Two functions</p><p class="mline">One entry point signs with a passkey, one is the claim the escrow calls. The policy is checked in the second, so the guarantee does not depend on the first being used.</p><p class="msrc">claim transaction <a href="https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a">4e3d8b59&hellip;</a></p></div>
     </div>
     <p class="msrc">Proven with payment 8 on testnet. This account cannot be tried inside the demo widget yet: the widget pays a plain address, and the policy account is exercised through the policy page and its recorded transactions.</p>
+  </section>
+
+  <section class="market" id="faq" aria-label="The questions a judge asks first">
+    <p class="eyebrow">FAQ</p>
+    <h2>The questions a judge asks first.</h2>
+    <div class="market-grid">
+      <div class="mcard"><p class="mval">Is this real money?</p><p class="mline">No. Everything runs on Stellar testnet against a test asset this build issues itself. No figure here is a claim about an anchor, a licence or a live corridor.</p></div>
+      <div class="mcard"><p class="mval">Who holds the money?</p><p class="mline">The escrow contract does, between the lock and the claim. Neither side can move it out except along the terms recorded in the payment: the recipient claims, or the sender reclaims after the deadline.</p></div>
+      <div class="mcard"><p class="mval">What stops the sender changing the deal?</p><p class="mline">The quote is hashed into the payment when it is locked, and the escrow pays the destination and the legs recorded then. A different destination or split fails on chain.</p></div>
+      <div class="mcard"><p class="mval">Is the exchange rate live?</p><p class="mline">No. The rupiah figures are a fixed simulated rate the page states, so the arithmetic can be checked by hand. A live FX feed is not part of this build.</p></div>
+      <div class="mcard"><p class="mval">Does the recipient set a minimum?</p><p class="mline">Not on chain. There is no floor in the escrow yet, so a claim below a recipient's minimum cannot be refused by the contract, and the page does not claim otherwise.</p></div>
+      <div class="mcard"><p class="mval">What has not been tested?</p><p class="mline">Firefox and Safari are untested, and no part of this has run on mainnet. The demo's own wallets live in this browser's storage, which is why clearing site data loses them.</p></div>
+    </div>
+  </section>
+
+  <section class="market" id="not-built" aria-label="What is not built yet">
+    <p class="eyebrow">What is not built yet</p>
+    <h2>The gaps, named.</h2>
+    <div class="market-grid">
+      <div class="mcard"><p class="mval">No on-chain net floor</p><p class="mline">The recipient cannot yet refuse a claim below a minimum inside the contract. Until that exists, the page makes no such promise.</p></div>
+      <div class="mcard"><p class="mval">The policy account is not in the widget</p><p class="mline">The passkey account and its policy are proven through the policy page and its transactions, but the demo widget pays a plain address.</p></div>
+      <div class="mcard"><p class="mval">No live payout rails</p><p class="mline">Bank, e-wallet and cash pickup are simulated channels with stated fees. No anchor, bank or payout partner is connected.</p></div>
+      <div class="mcard"><p class="mval">Two browsers untested</p><p class="mline">Chrome was exercised end to end. Firefox and Safari have not been run, so nothing here claims they work.</p></div>
+    </div>
   </section>
   <section class="sell" aria-label="What this fixes, and the four routes">
     <div class="sell-flow">
@@ -355,6 +382,11 @@
     </article>
   </section>
 
+
+  <footer class="market" id="sources" aria-label="Sources">
+    <p class="eyebrow">Sources</p>
+    <p class="msrc">Remittance volumes and corridor shares: Bank Indonesia, SEKI table V.31. Costs of sending: World Bank, Remittance Prices Worldwide, corridor page and Q3 2025 report. Stablecoin transfer costs: IMF Working Paper WP/26/230. Escrow contract on testnet: CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3. Every number on this page carries its own link.</p>
+  </footer>
   <section class="tape" aria-label="What the ledger says">
     <div class="tape-head">
       <span class="tape-title">The ledger says</span>
