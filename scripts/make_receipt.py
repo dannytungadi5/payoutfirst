@@ -16,9 +16,20 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric import utils as ecutils
 from stellar_sdk import Address, Keypair, StrKey
 
-ESCROW = os.environ.get("PF_ESCROW", "CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA")
-PAYMENT_ID = int(sys.argv[1]) if len(sys.argv) > 1 else 9
-CLAIM_TX = sys.argv[2] if len(sys.argv) > 2 else "039aa771f89936088f716782675aeaf25305f0d528df2dc39f77f4658f2b8f10"
+ESCROW = os.environ.get("PF_ESCROW", "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3")
+
+# No default payment and no default transaction: a receipt built from a remembered payment is how
+# the old escrow and payment 9 ended up baked into this script. Ask for both.
+if len(sys.argv) < 2:
+    print("usage: python3 scripts/make_receipt.py <payment id> [claim tx hash]")
+    print("       PF_ESCROW overrides the escrow contract; the default is the canonical v2 escrow.")
+    raise SystemExit(2)
+PAYMENT_ID = int(sys.argv[1])
+CLAIM_TX = sys.argv[2] if len(sys.argv) > 2 else None
+if CLAIM_TX is None:
+    print("a claim transaction hash is required: use the one Track shows for that payment,")
+    print("python3 scripts/make_receipt.py %d <claim tx hash>" % PAYMENT_ID)
+    raise SystemExit(2)
 
 
 def strkey(value):
