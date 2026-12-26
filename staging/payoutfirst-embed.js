@@ -351,10 +351,51 @@ async function submit(method, args, signers) {
  * an address with no account, or with no trustline for the token, after the sender has signed, and
  * that refusal names nothing a reader can act on. Kept in step with staging/pf-peer.js by
  * scripts/guard_checks.mjs. */
+/* The same shape-and-checksum test the sender page runs, kept in step by scripts/guard_checks.mjs. */
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function crc16xmodem(bytes) {
+  let crc = 0x0000;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}
+function addressChecksumOk(address) {
+  const a = String(address || "").toUpperCase();
+  if (!/^G[A-Z2-7]{55}$/.test(a)) return false;
+  const bytes = [];
+  let bits = 0;
+  let value = 0;
+  for (const ch of a) {
+    const idx = B32.indexOf(ch);
+    if (idx < 0) return false;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  if (bytes.length !== 35 || bytes[0] !== 48) return false;
+  return crc16xmodem(bytes.slice(0, 33)) === (bytes[33] | (bytes[34] << 8));
+}
+function addressProblem(value, what) {
+  const label = what || "address";
+  const a = String(value == null ? "" : value).trim();
+  if (!a) return "no " + label + " was given";
+  if (!/^G[A-Z2-7]{55}$/.test(a.toUpperCase())) {
+    return "the " + label + " is not a Stellar account address: it has to start with G and be 56 characters of the base32 alphabet";
+  }
+  if (!addressChecksumOk(a)) {
+    return "the " + label + " is not a Stellar account address: its checksum does not match the rest of it, which is what a mistyped character looks like";
+  }
+  return null;
+}
+
 async function destProblemFor(dest) {
   const code = cfg.tokenCode;
   const cannot = "the lock was not sent and nothing was spent.";
   if (!dest) return null;
+  const bad = addressProblem(dest, "destination address");
+  if (bad) return bad + ", so " + cannot;
   let res;
   try {
     res = await fetch(cfg.horizon + "/accounts/" + dest, { cache: "no-store" });

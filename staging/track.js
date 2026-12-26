@@ -126,10 +126,20 @@ async function look(id) {
   const dest = String(view.dest || "");
   const settledAt = Number(record.settled_at || 0);
 
+  // The contract answers in a second or two and the event scan that follows can take ten. The status
+  // the contract already gave is shown first, and the scan says what it is looking for, so the page
+  // is never one silent line while it works. The verdict at the end is unchanged.
+  showAnswer("The contract says payment " + id + " is " + status + ".", "Reading the lock and the settlement from the escrow's own events…", false);
+  const progress = (line) => { $("log").className = "log"; $("log").textContent = line; };
+  progress("looking for the lock transaction in the escrow's events…");
+
   // the lock and the settlement, each from the escrow's own event for this payment
   let lockEv = null, settleEv = null, lookupError = "";
   try {
     lockEv = await eventFor("lock", id);
+    progress(lockEv
+      ? "lock found in ledger " + lockEv.ledger + "; looking for the settlement transaction…"
+      : "no lock event yet; looking for the settlement transaction…");
     if (status === "CLAIMED") settleEv = await eventFor("claimto", id);
     if (status === "RECLAIMED") settleEv = await eventFor("reclaim", id);
   } catch (e) {

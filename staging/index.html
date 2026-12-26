@@ -42,6 +42,11 @@
     .sell-flow { grid-template-columns: 1fr; }
     .sell-grid { grid-template-columns: 1fr; }
   }
+  /* a thumb target at a phone width: the four route buttons measured 38px and the widget's own
+     start button 16px, both under the 44px a thumb needs */
+  @media (max-width: 560px) {
+    .route, [data-action="start"], [data-action="lock"], [data-action="claim"], [data-action="reclaim"] { min-height: 44px; }
+  }
 </style>
 </head>
 <body>

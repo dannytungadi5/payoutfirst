@@ -252,23 +252,52 @@ function crc16xmodem(bytes) {
   }
   return crc;
 }
-export function secretChecksumOk(secret) {
-  const s = String(secret || "").toUpperCase();
-  if (!/^S[A-Z2-7]{55}$/.test(s)) return false;
+function base32Body(s) {
   const bytes = [];
   let bits = 0;
   let value = 0;
   for (const ch of s) {
     const idx = B32.indexOf(ch);
-    if (idx < 0) return false;
+    if (idx < 0) return null;
     value = (value << 5) | idx;
     bits += 5;
     if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
   }
-  if (bytes.length !== 35) return false;                 // 1 version byte, 32 key bytes, 2 checksum
-  const body = bytes.slice(0, 33);
+  return bytes.length === 35 ? bytes : null;             // 1 version byte, 32 key bytes, 2 checksum
+}
+function strkeyChecksumOk(s, versionByte) {
+  if (!s || s.length !== 56) return false;
+  const bytes = base32Body(s);
+  if (!bytes || bytes[0] !== versionByte) return false;
   const sum = bytes[33] | (bytes[34] << 8);
-  return crc16xmodem(body) === sum;
+  return crc16xmodem(bytes.slice(0, 33)) === sum;
+}
+export function secretChecksumOk(secret) {
+  const s = String(secret || "").toUpperCase();
+  if (!/^S[A-Z2-7]{55}$/.test(s)) return false;
+  return strkeyChecksumOk(s, 144);                       // 18 << 3: ed25519 seed
+}
+export function addressChecksumOk(address) {
+  const a = String(address || "").toUpperCase();
+  if (!/^G[A-Z2-7]{55}$/.test(a)) return false;
+  return strkeyChecksumOk(a, 48);                        // 6 << 3: ed25519 public key
+}
+
+/* An address has to be a Stellar account address before anything is looked up with it: the shape,
+ * and the CRC16 checksum inside it. A mistyped address that passes the shape check costs a network
+ * round trip and comes back as "no account", which reads like an empty wallet rather than a typo.
+ * One function decides this so every page says the same thing about the same input. */
+export function addressProblem(value, what) {
+  const label = what || "address";
+  const a = String(value == null ? "" : value).trim();
+  if (!a) return "no " + label + " was given";
+  if (!/^G[A-Z2-7]{55}$/.test(a.toUpperCase())) {
+    return "the " + label + " is not a Stellar account address: it has to start with G and be 56 characters of the base32 alphabet";
+  }
+  if (!addressChecksumOk(a)) {
+    return "the " + label + " is not a Stellar account address: its checksum does not match the rest of it, which is what a mistyped character looks like";
+  }
+  return null;
 }
 
 export function loadWallet(role) {
@@ -812,6 +841,8 @@ export async function destinationProblem(dest) {
   const cannot = "the lock was not sent and nothing was spent.";
   const cannotCap = "The lock was not sent and nothing was spent.";
   if (!dest) return null;
+  const bad = addressProblem(dest, "destination address");
+  if (bad) return { reason: bad + ", so " + cannot };
   let res;
   try {
     res = await fetch(CFG.horizon + "/accounts/" + dest, { cache: "no-store" });

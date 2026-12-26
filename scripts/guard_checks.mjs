@@ -6,7 +6,7 @@
 // The widget cannot import the module, so it keeps its own copy of the same sentences; the copy is
 // compared here instead of trusted.
 import { readFileSync } from "node:fs";
-import { destinationProblem } from "../staging/pf-peer.js";
+import { addressProblem, destinationProblem } from "../staging/pf-peer.js";
 
 const DEST = "GCOZHUGAOFLDE5YFVENNCBYUBUKB2FXOYNWX7DBT7E3G3QOODW6C2NJE";
 let failures = 0;
@@ -59,8 +59,21 @@ await withFetch(async () => ({ status: 200, ok: true, json: async () => { throw 
   check(!!r && r.unreadable === true, "an answer that cannot be parsed is a stop");
 });
 
+// address validation happens before any lookup, with one sentence wherever it runs
+check(addressProblem("GCOZHUGAOFLDE5YFVENNCBYUBUKB2FXOYNWX7DBT7E3G3QOODW6C2NJE") === null, "a valid account address passes the address check");
+check(/has to start with G and be 56 characters/.test(addressProblem("G123") || ""), "a wrong shape is refused", String(addressProblem("G123")));
+const BAD_SUM = "GCOZHUGAOFLDE5YFVENNCBYUBUKB2FXOYNWX7DBT7E3G3QOODW6C2NJD";
+check(/checksum does not match/.test(addressProblem(BAD_SUM) || ""), "a wrong checksum is refused", String(addressProblem(BAD_SUM)));
+check(/no destination address was given/.test(addressProblem("", "destination address") || ""), "an empty address is refused");
+await withFetch(async () => { throw new Error("the ledger should not be asked"); }, async () => {
+  const r = await destinationProblem(BAD_SUM);
+  check(!!r && /checksum does not match/.test(r.reason), "a bad checksum never reaches the ledger", r ? r.reason.slice(0, 64) : "no sentence");
+});
+
 // the widget's copy has to say the same things, and run before it submits anything
 for (const clause of [
+  "has to start with G and be 56 characters of the base32 alphabet",
+  "its checksum does not match the rest of it, which is what a mistyped character looks like",
   "has no account on testnet yet, so there is nothing to pay into",
   "exists but holds no ",
   "could not reach the ledger to check that the destination account exists",

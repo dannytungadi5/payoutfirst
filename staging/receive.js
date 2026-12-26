@@ -381,8 +381,11 @@ async function signLock() {
     // a payout destination cannot be undone once the money is locked, so a mistyped address stops
     // the signature here instead of becoming a payment to a stranger
     const second = $("leg2").value.trim();
-    if (state.split !== "off" && second && !PF.isAccountId(second)) {
-      throw new Error("the second address is not a Stellar address, so nothing was signed and nothing was sent. A payout to a mistyped address cannot be undone: fix it, or clear it to pay both legs to your own wallet.");
+    if (state.split !== "off" && second) {
+      // one check decides this, the same one the sender page and the widget run, so a bad address is
+      // described the same way wherever it was typed
+      const bad = PF.addressProblem(second, "second address");
+      if (bad) throw new Error(bad + ", so nothing was signed and nothing was sent. A payout to a mistyped address cannot be undone: fix it, or clear it to pay both legs to your own wallet.");
     }
     const legs = PF.splitLegs(state.wallet.publicKey, state.split, second);
     if (total !== net + fee) {
