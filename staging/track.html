@@ -214,6 +214,12 @@ async function look(id) {
     kv(back ? "returned to the sender" : "settled", settledAt ? when(settledAt) : back ? "not returned" : "not settled"),
     kv(back ? "legs, never paid" : "legs", (view.legs || []).map((l) => `${Number(l.bps) / 100}% → ${short(String(l.to))}`).join(", ") || "—"),
   ];
+  // two legs can legitimately name one address: the split is the route the sender set, not two
+  // recipients, and saying nothing here made it read like a bug
+  const legAddrs = new Set((view.legs || []).map((l) => String(l.to)));
+  if ((view.legs || []).length > 1 && legAddrs.size === 1) {
+    rows.push(kv("why one address twice", "both legs name the same address: the sender set the split as a route, not as two recipients, and the escrow pays each leg's share to the address that leg names"));
+  }
   $("card").innerHTML = rows.join("");
   $("card").className = "card";
 
