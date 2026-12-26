@@ -60,7 +60,7 @@
 
   <h2>What the policy guarantees</h2>
   <ol>
-    <li><strong>Only two calls, ever.</strong> The policy allows exactly two functions on the escrow contract it was built with: <code>lock</code>, where the account is the recipient co-signing a quote, and <code>claim_to</code>, where the account receives the money. Any other contract, or any other function, is refused before the signature is looked at.</li>
+    <li><strong>Only two calls, ever.</strong> The policy allows exactly two functions on the escrow contract it was built with: <code>lock</code>, where the account is the recipient co-signing a quote, and <code>claim_to</code>, where the account receives the money. The order inside the account is: verify the passkey assertion, then check the call. Any other contract, or any other function, is refused before any of the call's arguments are read.</li>
     <li><strong>The destination and every leg are on the allowlist.</strong> <code>claim_to</code> is refused unless the destination and every payout leg are listed, so a compromised or mistaken quote cannot redirect the money.</li>
     <li><strong>A per-period limit.</strong> The net of a <code>claim_to</code> has to fit inside the limit for the current period. The period length is fixed when the account is deployed.</li>
     <li><strong>The limit cannot be dodged by locking.</strong> A <code>lock</code> in which this account is the sender is refused: it would move the account's own funds and let it spend without the limit applying.</li>
