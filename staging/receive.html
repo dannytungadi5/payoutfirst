@@ -566,20 +566,28 @@ async function claim() {
   } catch (e) {
     // A refused claim is not always an error the reader can act on: the usual reason is that the
     // payment was already claimed, here or in another browser, or that the deadline passed. Read
-    // the payment back and say which it is instead of printing the contract's number alone.
-    let extra = "";
+    // the payment back, record which of those it was, and re-render the card: otherwise the status
+    // row keeps saying LOCKED and the log keeps the contract's number with no meaning attached.
+    const why = PF.readableError(e);
+    let handled = false;
     try {
       const now = await PF.readPayment(state.payment.id);
       const status = String(now.status || "").toLowerCase();
       if (status === "claimed" || now.claimed === true || now.claimTx) {
         state.claim = { mine: false, reason: "already" };
-        extra = " This payment was already claimed before you pressed Claim, so the escrow refused this one: the escrow pays a payment once, and a claim made in another tab or another browser first leaves nothing for this click. Nothing was taken from your wallet.";
+        handled = true;
       } else if (Number(now.expiry) && Number(now.expiry) < Math.floor(Date.now() / 1000)) {
         state.claim = { mine: false, reason: "deadline" };
-        extra = " The deadline for claiming this payment has passed, so the escrow refuses the claim and the sender can reclaim it.";
+        handled = true;
+      }
+      if (handled) {
+        // the card now says whose claim it was; the escrow's own refusal stays on the same line so
+        // the reader sees both what the contract answered and what it means for this click
+        renderPayment(now);
+        say($("claim-log"), ($("claim-log").textContent || "") + " The escrow's answer to this click: " + why, "bad");
       }
     } catch (readErr) { /* the payment could not be read; the original message stands */ }
-    say($("claim-log"), PF.readableError(e) + extra, "bad");
+    if (!handled) say($("claim-log"), why, "bad");
     $("claim-do").disabled = false;
   }
   state.busy = false;
