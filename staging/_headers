@@ -14,6 +14,12 @@
 # are served as send.js and receive.js, and /reconcile's page script is reconcile.js. No page allows
 # inline script, eval, or a third-party script. style-src keeps 'unsafe-inline' because these pages
 # carry their own <style> blocks.
+# the front page keeps a wallet in this browser's localStorage and reads the escrow, so it gets the
+# same policy as the pages that sign: no inline script, and only this origin plus the testnet RPC,
+# Horizon and the friendbot
+/
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
 /send
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 
