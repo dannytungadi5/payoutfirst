@@ -125,6 +125,13 @@ async function eventFor(kind, id) {
   return null;
 }
 
+// a BytesN<32> comes back from the contract as a byte array, and the receipt carries it as hex
+const hexOf = (v) => {
+  if (v === null || v === undefined) return "";
+  const bytes = (v instanceof Uint8Array) ? Array.from(v) : (Array.isArray(v) ? v : null);
+  if (!bytes) return String(v);
+  return bytes.map((b) => Number(b).toString(16).padStart(2, "0")).join("");
+};
 const units = (v) => (Number(v) / 1e7).toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
 const when = (secs) => secs ? new Date(Number(secs) * 1000).toISOString().replace("T", " ").replace(".000Z", " UTC") : "—";
 const short = (s) => (s ? String(s).slice(0, 8) + "…" + String(s).slice(-4) : "—");
@@ -239,7 +246,7 @@ async function look(id) {
       network: "testnet",
       escrow: ESCROW,
       payment_id: Number(id),
-      quote_hash: String(view.quote_hash || ""),
+      quote_hash: hexOf(view.quote_hash),
       sender: String(view.sender || ""),
       recipient: String(view.recipient || ""),
       account: String(view.recipient || ""),
