@@ -1,3 +1,36 @@
+// The receipt the judge page walks: payment 109, copied from the link that page prints, which the
+// page itself builds by reading the escrow contract and both transactions. It is the default here so
+// a reader who opens this page with no receipt in the URL starts from the payment the route names.
+const JUDGE_RECEIPT = {
+  "kind": "payoutfirst.receipt.chain.v1",
+  "network": "testnet",
+  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "payment_id": 109,
+  "quote_hash": "90bcac092f1f53c82a831123ea66f2eb7f0725b9e08f0bf1cbf6f83536b54bd0",
+  "sender": "GCSNSAPZJODHPE6ETYPV2BCBKMAK3WHBU3LFDJXYCRVKHJXS4VS322E2",
+  "recipient": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",
+  "account": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",
+  "net": "10000000",
+  "fee": "125000",
+  "deadline": "1798262640",
+  "payout_address": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",
+  "legs": [
+    {
+      "to": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",
+      "bps": 10000
+    }
+  ],
+  "channel": "bank",
+  "asset": "PFT:GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
+  "token": "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+  "settlement_kind": "claim",
+  "settlement_tx": "fd13d11fd52d90afcd3c2c7b9c320b9f84fb8c2a2b3bb26508ef9c7c1a6191e7",
+  "settlement_ledger": 6447471,
+  "claim_closed_at": "2026-12-26T04:56:55Z",
+  "lock_tx": "a7ea4224b7ac45c9dae150bf9964890874bb32a3422d0ebc4e1344dc2a33f0df",
+  "lock_ledger": 6447466
+};
+
 const V1_RECEIPT = {
   "payload": {
     "kind": "payoutfirst.receipt.v1",
@@ -661,7 +694,7 @@ async function run() {
 
 // the box starts with a real signed receipt, so the first click on Verify shows a result that
 // holds, not a refusal: the v1 and tampered samples stay as separate buttons
-$("box").value = JSON.stringify(VALID_RECEIPT, null, 2);
+$("box").value = JSON.stringify(JUDGE_RECEIPT, null, 2);
 $("verify").addEventListener("click", run);
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); run(); });
 $("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); run(); });
