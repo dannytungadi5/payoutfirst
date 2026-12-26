@@ -195,7 +195,7 @@ try {
   const q = await response.json();
   rows2.textContent = "";
   add2("account", q.account, true);
-  add2("passkey signer", q.signer, true);
+  add2("software key signer", q.signer, true);
   add2("escrow it may call", q.escrow, true);
   add2("allowlist", q.allowlist.join(", "), true);
   add2("limit per period", money(q.limit) + " PFT");
