@@ -307,16 +307,13 @@ const RPC = "https://soroban-testnet.stellar.org";
 const SDK_URL = "./sdk-17.5.0.min.js";
 const PASS = "Test SDF Network ; September 2015";
 const READ_SOURCE = "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK";
-const ROWS = [["Bank transfer", "bank"], ["E-wallet", "ewallet"], ["Cash pickup", "cash"], ["Keep as PFT", "usdc"]];
-function feeCell(label) {
-  for (const row of document.querySelectorAll(".flow")) {
-    const name = row.querySelector(".flow-name");
-    if (name && name.textContent.trim() === label) return row.querySelector(".flow-fee");
-  }
-  return null;
+const ROUTES = ["bank", "ewallet", "cash", "usdc"];
+function feeCell(route) {
+  const row = document.querySelector('.flow-row[data-flow-route="' + route + '"]');
+  return row ? row.querySelector(".flow-fee") : null;
 }
-function paint(label, state, text, title, bps) {
-  const el = feeCell(label);
+function paint(route, state, text, title, bps) {
+  const el = feeCell(route);
   if (!el) return;
   el.textContent = text;
   el.setAttribute("data-fee-state", state);
@@ -343,22 +340,21 @@ async function channelBps(S, server, route) {
   return Number(S.scValToNative(sim.result.retval));
 }
 (async function () {
-  for (const row of ROWS) paint(row[0], "reading", "reading...", "reading the fee from the escrow contract");
+  for (const route of ROUTES) paint(route, "reading", "reading...", "reading the fee from the escrow contract");
   let S;
   try { S = await loadSdk(SDK_URL); }
-  catch (e) { for (const row of ROWS) paint(row[0], "failed", "not read", "the contract did not answer the fee: " + e.message); return; }
+  catch (e) { for (const route of ROUTES) paint(route, "failed", "not read", "the contract did not answer the fee: " + e.message); return; }
   const server = new S.rpc.Server(RPC);
-  await Promise.all(ROWS.map(async function (row) {
+  await Promise.all(ROUTES.map(async function (route) {
     try {
-      const bps = await channelBps(S, server, row[1]);
-      paint(row[0], "read", (bps / 100).toFixed(2) + "%", "read from the escrow contract just now: " + bps + " bps", bps);
+      const bps = await channelBps(S, server, route);
+      paint(route, "read", (bps / 100).toFixed(2) + "%", "read from the escrow contract just now: " + bps + " bps", bps);
     } catch (e) {
-      paint(row[0], "failed", "not read", "the contract did not answer the fee: " + (e && e.message ? e.message : e));
+      paint(route, "failed", "not read", "the contract did not answer the fee: " + (e && e.message ? e.message : e));
     }
   }));
 })();
 </script>
-
 <script src="./footer-sync.js"></script>
 <script src="./stamp.js" defer></script>
 </body>
