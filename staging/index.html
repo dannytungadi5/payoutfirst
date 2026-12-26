@@ -158,6 +158,18 @@
       <div class="mcard"><p class="mval">03</p><p class="mline">The sender pays the fee, on top. Each channel charges its own fee, added on top and paid by the sender. A route over the sender's cap cannot be locked.</p><p class="msrc"><a href="./send.html">the sending side</a></p></div>
     </div>
   </section>
+
+  <section class="market" id="policy" aria-label="The passkey account and the policy a claim has to satisfy">
+    <p class="eyebrow">Account policy</p>
+    <h2>A passkey account, with a policy the claim has to satisfy.</h2>
+    <p class="lede">The recipient's payout does not go to a bare key. It goes to an account whose claim function enforces a policy the recipient set when the account was deployed: the destinations it will pay, and the most it will pay in one period. The escrow's claim calls that account, so a claim outside the policy is refused on chain, not by a screen.</p>
+    <div class="market-grid">
+      <div class="mcard"><p class="mval">Allowlist</p><p class="mline">Only the addresses the account names can receive the payout. A destination that is not on the list is refused by the account, and the refusal is a transaction anyone can read.</p><p class="msrc"><a href="./policy.html">the policy page</a></p></div>
+      <div class="mcard"><p class="mval">Period limit</p><p class="mline">The account tracks what it has paid in the current period and refuses a claim that would go past the limit. Changing the allowlist, the limit or the period means deploying a new account.</p><p class="msrc"><a href="./policy.html">what the policy guarantees</a></p></div>
+      <div class="mcard"><p class="mval">Two functions</p><p class="mline">One entry point signs with a passkey, one is the claim the escrow calls. The policy is checked in the second, so the guarantee does not depend on the first being used.</p><p class="msrc">claim transaction <a href="https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a">4e3d8b59&hellip;</a></p></div>
+    </div>
+    <p class="msrc">Proven with payment 8 on testnet. This account cannot be tried inside the demo widget yet: the widget pays a plain address, and the policy account is exercised through the policy page and its recorded transactions.</p>
+  </section>
   <section class="sell" aria-label="What this fixes, and the four routes">
     <div class="sell-flow">
       <div class="flow-source">
