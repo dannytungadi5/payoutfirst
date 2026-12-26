@@ -1,5 +1,6 @@
 {
   "what": "The judge path, run end to end on the deployed build, in two separate browser profiles with a wallet created in each during the run.",
+ "note": "This is the earlier judge run, on payment 99. The payment the judge page now walks is 109, and that run is evidence/judge-run-109.json; the two are separate records, not the same run renumbered.",
   "commit": "7c6ac4b",
   "commit_note": "The tip of origin/main that the deployed build served during this run. This file is committed one commit later, so the tip after that commit differs from this field only by this file. Everything the run exercised lives in this commit.",
   "build": "https://payoutfirst-staging.pages.dev/",
