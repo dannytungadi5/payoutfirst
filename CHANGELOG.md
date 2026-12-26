@@ -1,5 +1,36 @@
 # Changelog
 
+## v1.0.15 — 2026-12-26
+
+- A new request now clears the answer read against the previous one and disables Lock, and Lock re-checks the answer against the request on screen before signing, so a stale signature cannot lock the old amount.
+- `scripts/check_deployment.py` checks the judge payment's lock and claim against Horizon.
+- Evidence points at payment 109, the payment `/judge` walks.
+- `/policy` and the README state what the account policy does not bind.
+
+## v1.0.14 — 2026-12-26
+
+- The sender card's transaction link exists only when there is a transaction; no placeholder anchor.
+
+## v1.0.13 — 2026-12-26
+
+- Restored the table scroll wrapper on `/pilot` and `/reconcile`; v1.0.12's fit made the page wider than the viewport.
+
+## v1.0.12 — 2026-12-26
+
+- `/receive` accepts a payment id typed as the page prints it (`#116`), and a failed read clears the card.
+- `/send` log line agrees with a LOCKED card; README step count matches `/judge`.
+- Table fit attempt, reverted in v1.0.13.
+
+## v1.0.11 — 2026-12-26
+
+- The version stamp names the tag only, and `/build.json` carries no commit, so the stamp cannot disagree with itself.
+
+## v1.0.10 — 2026-12-26
+
+- `/reconcile` default scan no longer throws (`esc` scope), and renders its table and totals.
+- Footer version stamp on every page, read from `/build.json`.
+- Two judge sentences that said payment 104 now say 109; `/favicon.ico` answers 200; the duplicate refusal link is plain text.
+
 ## v1.0-full-orbit — 2026-12-26
 
 The build frozen for Stellar Hacks: Full Orbit. Everything below is on Stellar testnet.
@@ -21,10 +52,11 @@ Both wasm hashes were reproduced from a clean clone with `stellar contract build
 
 | Payment | What it shows | Where |
 | --- | --- | --- |
-| 99 | The judge path end to end: lock `35f6e133…` in ledger 6444280, claim `4f137629…` in ledger 6444287, receipt CHAIN-VERIFIED | `evidence/judge-run.json` |
+| 109 | The judge path end to end now: lock `a7ea4224…` in ledger 6447466, claim `fd13d11f…` in ledger 6447471, receipt CHAIN-VERIFIED | `evidence/judge-run-109.json`, `/judge` |
+| 99 | The earlier judge run, kept as it was run: lock `35f6e133…` in ledger 6444280, claim `4f137629…` in ledger 6444287 | `evidence/judge-run.json` |
 | 8 | The passkey account authorised a settlement; the v2 receipt checks against the chain | `evidence/receipt-8-v2.json`, `/policy` |
 | 97 | The policy account's own accepted claim, 0.003 PFT on the bank channel | `evidence/policy-account.json`, `/policy` |
-| 13, 6, 8 (escrow refusals) | Destination mismatch, already settled, before the deadline, each paired with the allowed call | `evidence/refusals.json`, `/judge` |
+| Contract errors #13, #6, #8 (not payment ids) | Destination mismatch, already settled, before the deadline, each paired with the allowed call | `evidence/refusals.json`, `/judge` |
 | 59, 60, 94 | A claim, a reclaim after the deadline, and a two-address split | `evidence/`, `/pilot` |
 
 **Pages added in this round.**
