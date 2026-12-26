@@ -106,8 +106,13 @@ export function createView(root) {
       el.disabled = !state.walletsReady || state.busy || state.settled;
       if (!info) {
         el.removeAttribute("data-blocked");
-        el.querySelector("[data-route-fee]").textContent = state.walletsReady ? "reading..." : "-";
-        el.querySelector("[data-route-note]").textContent = "";
+        // state.fees is written when a read finishes, so a route with no entry after that is a read
+        // that failed, not one that is still running: saying "reading..." forever hides a failure
+        const failed = !!(state.fees && Object.keys(state.fees).length);
+        el.querySelector("[data-route-fee]").textContent = failed ? "could not be read" : state.walletsReady ? "reading..." : "-";
+        el.querySelector("[data-route-note]").textContent = failed
+          ? "the contract did not answer this route's fee just now - pick a route or change the amount to try again"
+          : "";
         return;
       }
       el.querySelector("[data-route-fee]").textContent = fmt(info.fee) + " fee";
