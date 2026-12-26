@@ -744,6 +744,28 @@ export function isAccountId(value) {
   } catch (e) { return false; }
 }
 
+/* The answer-versus-request comparison, in one place so the page and its test run the same code.
+ *
+ * The signed terms carry the quote hash, the sender, the net, the deadline and the token. Any of
+ * them disagreeing with the request on screen means the answer is not an answer to this request.
+ * The token is checked twice on purpose: once against the request, and once against the token this
+ * build is configured for, so an answer signed over another asset cannot ride in on a request that
+ * was itself built with that other asset.
+ */
+export function answerMismatches(terms, request, token) {
+  const t = terms || {};
+  const r = request || {};
+  const mismatch = [];
+  const note = (field) => { if (mismatch.indexOf(field) < 0) mismatch.push(field); };
+  if (String(t.quoteHash) !== String(r.quote)) note("quote hash");
+  if (String(t.sender) !== String(r.sender)) note("sender");
+  if (Number(t.net) !== Number(r.net)) note("amount");
+  if (Number(t.deadline) !== Number(r.deadline)) note("deadline");
+  if (String(t.token) !== String(r.token)) note("token");
+  if (String(t.token) !== String(token)) note("token");
+  return mismatch;
+}
+
 /* Reads a code, or a link that carries one, out of whatever was pasted. */
 export function codeFromPasted(text, param) {
   const raw = String(text || "").trim();
