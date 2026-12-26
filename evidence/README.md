@@ -21,6 +21,7 @@ You can check the split yourself:
 | `testnet-state-manifest.json` | The deployment itself: the escrow and account contract ids with the wasm sha256 the network records for each, the network passphrase, the token contract, the treasury, and every transaction this submission relies on with its ledger and an explorer link. Start here if the question is which deployment is canonical. |
 | `refusals.json` | The contract's refusals as real failed transactions, each paired with the same call that went through, with the expected error code and the function that refused. |
 | `cost-model.json` | The price of each payout channel, read from the contract with `channel_bps`, `fee_for` and `total_for`; the pilot page renders its table from this file. |
+| `policy-account.json` | The second policy account: its address, its policy, and three real transactions where the policy accepted one call (payment 97) and refused two, with the contract error each one carried. The policy page renders this file. |
 
 ## Historical: earlier deployments
 
