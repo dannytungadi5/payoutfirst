@@ -1,5 +1,5 @@
 {
-  "tag": "v1.0.17",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/releases/tag/v1.0.17",
+  "tag": "v1.0.18",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/releases/tag/v1.0.18",
   "note": "The commit and the CI run for this build are the ones the release page for this tag names, so the stamp cannot drift from the build it describes. scripts/check_deployment.py compares the build stamp the live site serves against this tree's staging/build.json, the bytes of the judge page the live site serves against this tree's staging/judge.html, every other file in staging/ against the same path here, _headers and _redirects included, and the files under functions/api/ against the URL Pages serves them at. It does not re-derive the wasm: it compares the hash this tree builds against the one the evidence records, and says plainly when there is no local build to compare."
 }
