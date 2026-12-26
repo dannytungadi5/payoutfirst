@@ -154,7 +154,7 @@ Clone the repository and check out the frozen tag. `main` and the tag point at t
 ```
 git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
-git checkout v1.0.8
+git checkout v1.0.7
 ```
 
 Build both contracts:
