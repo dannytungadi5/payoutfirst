@@ -42,6 +42,8 @@
   <h1>One payment, two browsers,<br />and a receipt you check yourself.</h1>
   <p class="lede">This page is the route through the live demo, in the order a judge should walk it. Every step says what you should see before you move on. Nothing here asks you to trust a screenshot or a claim: the payment settles on Stellar testnet, and the last step checks the receipt against the public ledger in your own browser.</p>
 
+  <p class="fine" id="build-stamp">This page is the frozen build; reading which one it is…</p>
+
   <div class="note">
     <strong>Before you start: this is testnet, and it is not money.</strong>
     <p>The token is a self-issued test asset called PFT on Stellar testnet. Every wallet, fee and transaction you see is testnet only. The payout channels are simulated: choosing a channel changes the fee the escrow contract charges, not a real bank or e-wallet payout.</p>
@@ -109,5 +111,20 @@
 
   <p class="fine">Other pages: <a href="./">one-browser demo</a> · <a href="./track.html">track a payment</a> · <a href="./receipt.html">check a receipt</a> · <a href="https://github.com/dannytungadi5/payoutfirst">source</a></p>
 </main>
+<script>
+// The page states the tag it is served from, and the tag's release page names the commit and the
+// CI run for that exact tree. A commit written into this file would name the commit before it, so
+// the stamp names the tag and links the release, and scripts/check_deployment.py fails when the
+// deployed files stop matching the tagged tree.
+fetch("./build.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (b) {
+  var el = document.getElementById("build-stamp");
+  if (!el) return;
+  el.innerHTML = 'This page is the build frozen as <a href="' + b.release_url + '"><code>' + b.tag +
+    '</code></a>: the release page for that tag names the commit it points at and the CI run on that commit.';
+}).catch(function () {
+  var el = document.getElementById("build-stamp");
+  if (el) el.textContent = "The build stamp could not be read, so this page is not claiming which build it is.";
+});
+</script>
 </body>
 </html>
