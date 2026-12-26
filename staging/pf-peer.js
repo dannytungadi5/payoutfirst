@@ -160,11 +160,23 @@ export async function submit(method, args, signers, contractId = CFG.escrow) {
   return sendSigned(prepared);
 }
 
+/* A transaction this session already submitted. The escrow settles a payment once, but a second
+   click can produce the same transaction (same source, same sequence) and the network answers with
+   that same hash: the page must not present a hash it already recorded as a new send. */
+const SENT = new Set();
+export function sentHere(hash) { return SENT.has(String(hash || "")); }
+
 export async function sendSigned(prepared) {
   const S = sdkSync();
   const server = rpcServer();
   const sent = await server.sendTransaction(prepared);
-  if (sent.status === "ERROR") throw new Error(readableError(JSON.stringify(sent.errorResult || sent.status)));
+  if (sent.status === "ERROR") {
+    const error = new Error(readableError(JSON.stringify(sent.errorResult || sent.status)));
+    // a duplicate of a transaction this session already sent is not a new send: say so, and let the
+    // page name the transaction it already has instead of implying this click produced it
+    if (sent.hash && SENT.has(String(sent.hash))) { error.hash = sent.hash; error.alreadySent = true; }
+    throw error;
+  }
   let got = await server.getTransaction(sent.hash);
   for (let i = 0; i < 40 && got.status === "NOT_FOUND"; i++) {
     await sleep(1000);
@@ -177,6 +189,7 @@ export async function sendSigned(prepared) {
   }
   let returned = null;
   try { if (got.returnValue) returned = S.scValToNative(got.returnValue); } catch (e) { returned = null; }
+  SENT.add(String(sent.hash));
   return { hash: sent.hash, returned };
 }
 
