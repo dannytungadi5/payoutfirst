@@ -149,11 +149,12 @@ Prerequisites, in the versions this was run with:
 - Stellar CLI 30.1.0. A plain `cargo build --target wasm32v1-none --release` stops with "soroban-sdk requires stellar-cli v30.0.0+ to build a contract", so build with `stellar contract build`.
 - Python 3.10 with `python3 -m pip install -r requirements.txt` (stellar-sdk 17.1.0). The verifier also imports `cryptography` (51.0.1 here) for the P-256 check.
 
-Clone the branch that carries the contracts, not the default branch:
+Clone the repository and check out the frozen tag. `main` and the tag point at the same commit:
 
 ```
 git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
+git checkout v1.0.3
 ```
 
 Build both contracts:
