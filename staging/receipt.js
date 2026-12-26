@@ -406,6 +406,22 @@ async function run() {
   // 2. the contract's own record. A source this page cannot read is not a wrong receipt, so it is
   // tracked apart from a value that does not match.
   let unreadable = false;
+  // The escrow and the network are checked before anything is read: this page can only verify the
+  // escrow it knows on the network it reads, so a receipt naming another contract is refused here
+  // rather than reported as a note beside a verdict it did not earn.
+  if (p.escrow !== KNOWN_ESCROW) {
+    line("fail", "Different escrow contract", String(p.escrow) + " · this page only verifies " + KNOWN_ESCROW + ", so nothing in this receipt has been checked against the chain.");
+    verdict(false, "INVALID", "This receipt names escrow " + String(p.escrow) + ", which is not the escrow this page verifies. It fails closed: nothing here is checked against the chain, so the receipt is not verified.");
+    $("verify").disabled = false;
+    return;
+  }
+  if (p.network !== undefined && p.network !== "testnet") {
+    line("fail", "Network", String(p.network) + " · this page only reads Stellar testnet");
+    verdict(false, "INVALID", "This receipt names the " + String(p.network) + " network. This page reads Stellar testnet only, so the receipt cannot be verified here.");
+    $("verify").disabled = false;
+    return;
+  }
+
   let view = null;
   try {
     view = await readPayment(p.escrow, p.payment_id);
@@ -443,17 +459,7 @@ async function run() {
       const kindState = p.settlement_kind === "claim" ? "CLAIMED" : p.settlement_kind === "reclaim" ? "RECLAIMED" : "unknown";
       matches = compare("Status", kindState, view.status) && matches;
     }
-    // A different escrow contract is not a note, it is the end of the check: this page reads the
-    // escrow it knows, and a receipt naming another contract has not been verified by anything
-    // here. It fails closed rather than printing CHAIN-VERIFIED with an aside.
-    if (p.escrow !== KNOWN_ESCROW) {
-      line("fail", "Different escrow contract", String(p.escrow) + " · this page only verifies " + KNOWN_ESCROW);
-      matches = false;
-    }
-    if (p.network !== undefined && p.network !== "testnet") {
-      line("fail", "Network", String(p.network) + " · this page only reads Stellar testnet");
-      matches = false;
-    }
+
 
     // the asset: the token contract the escrow recorded is the chain fact, and the code the
     // receipt names has to be the name that token contract answers with
