@@ -123,11 +123,24 @@ function freshHash() {
 
 /* ------------------------------------------------------------------- state */
 
+/* The amount a fresh round starts at, in one place: the state below, the field the page paints, the
+ * amount a settled payment leaves behind, and the amount "start a new round" leaves behind all read
+ * it here, so they cannot drift from each other or from /send and /receive. */
+const DEFAULT_AMOUNT = 0.1;
+
+function defaultAmount() {
+  state.amount = DEFAULT_AMOUNT;
+  state.amountText = String(DEFAULT_AMOUNT);
+  state.quote = null;
+  state.fees = {};
+  state.feeKey = null;
+}
+
 const state = {
   S: null,
   wallet: { sender: null, recipient: null },
-  amount: 1,
-  amountText: "1",
+  amount: 0.1,
+  amountText: "0.1",
   route: "bank",
   split: "off",
   fees: {},           // route -> {fee, total, bps, blocked}
@@ -387,7 +400,14 @@ async function fundOne(role, say) {
       say(label + ": faucet " + r.status + " " + (body.error || "failed") + (body.detail ? " (" + body.detail + ")" : ""));
     } else {
       say(label + ": faucet sent " + body.sent + " " + cfg.tokenCode + " - tx " + body.hash);
-      await sleep(3000);
+      // "Retry funding" is hidden on one rule, that the sender holds PFT. A balance read that still
+      // shows the old zero keeps that button on screen after the drip landed, and a second ask is
+      // the 429 the faucet is right to give, so the balance is read until it shows the drip.
+      for (let i = 0; i < 10; i++) {
+        await sleep(1500);
+        const seen = await balanceOf(w.publicKey).catch(() => null);
+        if (seen && seen.pft > 0) break;
+      }
     }
   }
   const after = await balanceOf(w.publicKey);
@@ -651,6 +671,9 @@ async function claim() {
     state.log = "the recipient claimed payment #" + p.id + " - tx " + res.hash.slice(0, 10) + "...";
     await refreshPayment();
     await refreshBalances();
+    // the settled payment's amount is not the next payment's amount: the field goes back to the
+    // default the page starts at, so the next round is one press away
+    defaultAmount();
   } catch (e) {
     state.claimLog = "claim refused: " + readableError(e);
   }
@@ -757,6 +780,7 @@ function forget() {
   state.txs = [];
   state.log = "started a new round; the wallets from the last round are gone from this browser, the chain is untouched";
   state.claimLog = "idle";
+  defaultAmount();
   paint();
 }
 
