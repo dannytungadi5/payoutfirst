@@ -2,7 +2,7 @@
   "what": "The judge path, run end to end on the deployed build, in two separate browser profiles with a wallet created in each during the run.",
   "commit": "7c6ac4b",
   "commit_note": "The tip of origin/main that the deployed build served during this run. This file is committed one commit later, so the tip after that commit differs from this field only by this file. Everything the run exercised lives in this commit.",
-  "build": "https://main.payoutfirst-staging.pages.dev/",
+  "build": "https://payoutfirst-staging.pages.dev/",
   "network": "Stellar testnet",
   "run_at_utc": "2026-12-26T00:26:00Z",
   "parties": {
@@ -21,35 +21,35 @@
     {
       "n": 1,
       "at_utc": "2026-12-26T00:27:10Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/send",
+      "url": "https://payoutfirst-staging.pages.dev/send",
       "did": "Opened /send in a cleared profile and pressed Create my wallet.",
       "saw": "Address GA6GDXQF...7BIC, XLM 10000.00, PFT 5, TRUSTLINE yes, and the page's own line 'ready: 5 PFT to lock with'. The friendbot answered 200."
     },
     {
       "n": 2,
       "at_utc": "2026-12-26T00:28:00Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/send",
+      "url": "https://payoutfirst-staging.pages.dev/send",
       "did": "Set the amount to 0.05 PFT, left the claim window at 30 minutes, and pressed Create the request.",
       "saw": "'request for 0.05 PFT open until Dec 26, 08:57 AM (in 29m 54s)', and a link ending in #req= in the page's own link field (518 characters)."
     },
     {
       "n": 3,
       "at_utc": "2026-12-26T00:29:20Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/receive#req=...",
+      "url": "https://payoutfirst-staging.pages.dev/receive#req=...",
       "did": "Opened that link in a second browser profile and pressed Create my wallet there.",
       "saw": "A different wallet, GCZ2G6RL...AF3U, and the request it was sent: 0.05 PFT from GA6GD...7BIC, with the quote hash and the deadline."
     },
     {
       "n": 4,
       "at_utc": "2026-12-26T00:29:50Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/receive#req=...",
+      "url": "https://payoutfirst-staging.pages.dev/receive#req=...",
       "did": "Chose E-wallet and the One leg split, read the three numbers, and pressed Sign this lock.",
       "saw": "YOU RECEIVE 0.05 PFT, CHANNEL FEE 0.00045 PFT on E-wallet (90 bps, 0.90%), THE SENDER PAYS 0.05045 PFT, PAYS TO 100% to GCZ2G...AF3U. Signing produced an answer link (#choice=..., 2201 characters)."
     },
     {
       "n": 5,
       "at_utc": "2026-12-26T00:30:30Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/send",
+      "url": "https://payoutfirst-staging.pages.dev/send",
       "did": "Pasted the answer into the sender page, pressed Read the answer, checked the fee, then pressed Lock and pay.",
       "saw": "'the answer matches the request you made: same sender, amount, quote hash, deadline and channel fee'. CHANNEL FEE AS SIGNED 0.00045 PFT, CONTRACT FEE NOW 0.00045 PFT. Payment #99, status LOCKED, lock transaction 35f6e1331be735a52bae8b502fb5a896c831a7aa3adde8a86d9143bf65952770.",
       "tx": "35f6e1331be735a52bae8b502fb5a896c831a7aa3adde8a86d9143bf65952770",
@@ -58,7 +58,7 @@
     {
       "n": 6,
       "at_utc": "2026-12-26T00:31:15Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/receive#claim=99",
+      "url": "https://payoutfirst-staging.pages.dev/receive#claim=99",
       "did": "Opened the claim link in the recipient profile and pressed Claim to my wallet.",
       "saw": "STATUS CLAIMED, the claim card read from the contract with the fee, the legs and the destination recorded at lock time, and claim transaction 4f1376298236fe59b06b473963cb832212702c09bd2cb6d3f9f1b0d6de170e31.",
       "tx": "4f1376298236fe59b06b473963cb832212702c09bd2cb6d3f9f1b0d6de170e31",
@@ -67,7 +67,7 @@
     {
       "n": 7,
       "at_utc": "2026-12-26T00:32:00Z",
-      "url": "https://main.payoutfirst-staging.pages.dev/receipt#r=...",
+      "url": "https://payoutfirst-staging.pages.dev/receipt#r=...",
       "did": "Pressed Make the receipt in the sender page, opened the receipt link it produced, and pressed Verify.",
       "saw": "CHAIN-VERIFIED: 'payment 99 on the escrow contract paid 0.05 to GCZ2G6RL..., the lock transaction 35f6e1331b... locked those terms in ledger 6444280, and the claim transaction 4f13762982... settled it in ledger 6444287'. The check list reads PASS for the escrow record, the lock transaction, the claim transaction, the legs and 'Lock arguments match the receipt', and the page states the receipt carries no attestor signature."
     }
