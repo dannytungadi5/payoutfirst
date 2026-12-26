@@ -28,6 +28,11 @@ import hashlib
 import json
 import sys
 
+# The escrow this build deploys and names in the README. A receipt can be internally consistent
+# against some other escrow, so this is checked and reported separately from the receipt's own
+# arithmetic: a consistent receipt from a clone is still not a receipt from this deployment.
+CANONICAL_ESCROW = "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3"
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -445,6 +450,12 @@ def verify(receipt):
             failures.append(
                 "the signature could not be checked against the signer recorded in account "
                 "contract %s (%s)" % (payload["account"], short(exc)))
+
+    if str(payload.get("escrow")) != CANONICAL_ESCROW:
+        failures.append(
+            "receipt names escrow %s, which is not this build's canonical escrow %s: the receipt "
+            "may be internally consistent, but it is not a receipt from this deployment"
+            % (payload.get("escrow"), CANONICAL_ESCROW))
 
     # 2 and 3. the escrow's own record
     view = None
