@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.0.67 - 2026-12-28
+
+- `/account.html` is new: the recipient side in five steps. Steps 01 to 03 run in the browser - a
+  passkey, a funded wallet, and the policy account deployed with that passkey as its only signer - and
+  the page shows the account's address and the deploy transaction it came from. Steps 04 and 05 are not
+  buttons on the page: it says so in place, links the lock and the claim that already settled payment
+  110 on testnet, and points at the script below. `/policy.html` and `/judge.html` link the page.
+- `scripts/account_e2e.py` is new: it locks one payment to a deployed policy account and settles it,
+  taking the account, the passkey PEM, the credential id and both secret keys from arguments and files,
+  and stopping before it locks anything when the passkey is not the account's `signer`. Run against
+  `CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M` it produced lock
+  `b872644be78edce221f2f4e9ca144898698b05b5583c59400d57e20e87b36341` in ledger 6476703 (payment 113)
+  and claim `5ec96c15b033e0beb1178e76a6128f8dfd3f7b0201bcaf452161759126b6dba4` in ledger 6476704, both
+  `SUCCESS`.
+- `scripts/bump_instance_ttl.sh` extends the instance counter of both contracts that keep one, the
+  escrow and the recipient policy account, and the README says which two they are. Run at head
+  6474839: the escrow was already at 9583735 and its own extension was a no-op
+  (`49819ef10d77f849a08441fd67f2d8dea92541845b9a30479adf63db4ba3f9b2`), the account went from 6595689
+  (6.99 days) to 9579239 (179.65 days)
+  (`aea29e9eb3dbdcded73beaa2c1242cb0c4e24508da515716838eb3759620cc61`).
+- `staging/pf-peer.js` waits for the balance the faucet announced instead of reading it once three
+  seconds later: the old read returned zero, and the next step then tried to spend money the wallet did
+  not have and blamed the contract for refusing.
+
 ## v1.0.66 - 2026-12-28
 
 - `staging/policy.json` names payment 110 as the last settlement the new policy account authorised, and
