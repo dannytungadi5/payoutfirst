@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.0.65 - 2026-12-28
+
+- The policy account the pages described was deployed for the staging host. Its constructor stored that
+  origin and the contract compares it in clientDataJSON, so a passkey assertion made on
+  https://payoutfirst.pages.dev could never have been accepted. A new account contract,
+  `CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M`, is deployed against the same escrow with
+  origin https://payoutfirst.pages.dev, the same allowlist, limit and period, and the signer of a
+  passkey created in Chrome for rpId payoutfirst.pages.dev. The earlier account stays on chain and
+  nothing in this build refers to it any more (`README.md`, `docs/policy-account.md`,
+  `docs/contract-provenance.md`, `evidence/README.md`, `evidence/testnet-state-manifest.json`).
+- `staging/policy.json` is a snapshot of the new account read from the chain, with the last settlement
+  it authorised (`staging/policy.json`).
+- The pages that name the account point at the new one (`staging/policy.html`, `staging/pf-peer.js`,
+  `staging/payoutfirst-embed.js`).
+
 ## v1.0.64 - 2026-12-28
 
 - `/send` fell back to the browser's clock in three places when the contract clock could not be
