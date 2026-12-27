@@ -20,7 +20,9 @@
   .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; overflow-wrap: normal; }
   .doc .scroll { overflow-x: auto; }
   .doc .scrollnote { display: none; }
-  @media (max-width: 760px) { .doc .scrollnote { display: block; margin: 10px 0 0; font-size: 12px; color: var(--muted); } }
+  @media (max-width: 760px) { .doc .scrollnote { display: block; margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+    /* only a hash needs to break inside a word, so the ordinary cells keep their words whole */
+    .doc td:not(.mono) { overflow-wrap: normal; word-break: normal; } }
   .doc th { font: 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .doc td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .doc td.mono, .doc .mono { font: 12px/1.5 ui-monospace, monospace; word-break: break-all; }

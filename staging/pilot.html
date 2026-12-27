@@ -17,7 +17,9 @@
   .doc h3 { font-size: 15px; margin: 20px 0 6px; letter-spacing: .02em; }
   .doc p, .doc li { line-height: 1.65; }
   .doc .lede { max-width: 66ch; }
-  .doc .fine { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  /* break-word, not anywhere: an ordinary word or a short identifier moves to the next line whole
+     instead of splitting ("cha / nnel_bps"); only something longer than the column breaks. */
+  .doc .fine { color: var(--muted); font-size: 13px; overflow-wrap: break-word; }
   .doc table { width: 100%; border-collapse: collapse; margin: 12px 0 6px; font-size: 14px; }
   .doc th, .doc td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
   .doc th { font: 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -38,6 +40,10 @@
     .doc table { font-size: 13px; }
     .doc th, .doc td { padding: 6px 8px; }
     .doc th { white-space: nowrap; }
+    /* The hash cells are the only ones that need to break inside a word: an ordinary label like
+       "Bank transfer (simulated)" was breaking mid-word ("transf er") because the base rule lets
+       every cell break anywhere. Cells marked .mono keep that, so a transaction hash still wraps. */
+    .doc td:not(.mono) { overflow-wrap: normal; word-break: normal; }
     .tablewrap table { min-width: 560px; }
     .scrollhint { display: block; color: var(--muted); font-size: 12px; margin: 0 0 10px; }
   }
