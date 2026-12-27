@@ -6,7 +6,7 @@
   "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
   "last_receipt": null,
   "limit": 2000000000,
-  "origin": "https://payoutfirst-staging.pages.dev",
+  "origin": "https://payoutfirst-b-staging.pages.dev",
   "period": {
     "spent": 30000,
     "started_at": 1798221814
