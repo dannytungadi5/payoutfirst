@@ -90,7 +90,9 @@ function card(id, st) {
 const fmtTime = (unix) => (!unix ? "—" : new Date(unix * 1000).toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" }));
 
 function countdown(unix) {
-  const left = Math.round(unix - Date.now() / 1000);
+  // the deadline is the escrow's, so the countdown is measured on the same clock: the skew this
+  // page already read from the contract, not the browser's clock
+  const left = Math.round(unix - (Date.now() / 1000 + (state.clockSkew || 0)));
   if (!isFinite(left)) return "";
   if (left <= 0) return "passed";
   const m = Math.floor(left / 60), s = left % 60;

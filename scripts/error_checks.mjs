@@ -162,6 +162,22 @@ check("the sender page reads the answer's deadline with the escrow's clock",
   /deadlineNow = Math\.floor\(Date\.now\(\) \/ 1000\) \+ \(state\.clockSkew \|\| 0\)/.test(sendSrc)
   && !/terms\.deadline <= Date\.now\(\) \/ 1000/.test(sendSrc));
 check("pf-peer.js marks a send whose answer never came", /err\.unknown = true;/.test(peerSrc));
+// The deadline belongs to the escrow, so every page that shows or acts on one reads the contract's
+// clock: the countdowns follow the measured skew, and a clock that could not be read is reported
+// instead of being replaced by the browser's.
+const trackSrc = readFileSync(new URL("../staging/track.js", import.meta.url), "utf8");
+check("both countdowns measure on the escrow's clock",
+  /const left = Math\.round\(unix - \(Date\.now\(\) \/ 1000 \+ \(state\.clockSkew \|\| 0\)\)\)/.test(sendSrc)
+  && /const left = Math\.round\(unix - \(Date\.now\(\) \/ 1000 \+ \(state\.clockSkew \|\| 0\)\)\)/.test(receiveSrc));
+check("the receive page retries the clock once and then says it could not read it",
+  /for \(let i = 0; i < 2; i\+\+\)/.test(receiveSrc) && /state\.clockUnknown = true;/.test(receiveSrc)
+  && /could not read the escrow's clock after two tries/.test(receiveSrc));
+check("a clock it could not read is never offered as an expired request",
+  /if \(state\.clockUnknown\) return false;/.test(receiveSrc)
+  && /\|\| state\.clockUnknown;/.test(receiveSrc));
+check("the track page compares the deadline with the escrow's own clock",
+  /readChainNow/.test(trackSrc) && /Number\(record\.deadline\) > chainNow/.test(trackSrc)
+  && !/record\.deadline\) \* 1000 > Date\.now\(\)/.test(trackSrc));
 const readers = ["send.js", "receive.js", "payoutfirst-embed.js"]
   .map((f) => readFileSync(new URL("../staging/" + f, import.meta.url), "utf8"));
 check("every surface that can receive it reads it",

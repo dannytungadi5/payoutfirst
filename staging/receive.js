@@ -15,6 +15,7 @@ const LS_REQUEST = "pf.peer.recipient.request";
 const LS_ANSWER = "pf.peer.recipient.answer";
 
 const state = {
+  clockUnknown: false,
   reading: false,      // a stored request is being read back, which is not the same as no request
   wallet: null,
   // what this browser's own Claim click did: {mine:true,hash} when the click is the claim that
@@ -52,7 +53,9 @@ function fmtTime(unix) {
 }
 
 function countdown(unix) {
-  const left = Math.round(unix - Date.now() / 1000);
+  // the deadline is the escrow's, so the countdown is measured on the same clock: the skew this
+  // page already read from the contract, not the browser's clock
+  const left = Math.round(unix - (Date.now() / 1000 + (state.clockSkew || 0)));
   if (!isFinite(left)) return "";
   if (left <= 0) return "passed";
   const m = Math.floor(left / 60), s = left % 60;
@@ -160,9 +163,7 @@ async function readRequest() {
     // the request this browser read is kept: a reload is the same reader coming back, and asking
     // for the link again is the step /send does not make them repeat
     try { localStorage.setItem(LS_REQUEST, raw); } catch (e) { /* the page still works */ }
-    let contractNow = Math.floor(Date.now() / 1000);
-    try { contractNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
-    state.clockSkew = contractNow - Math.floor(Date.now() / 1000);
+    const clockNow = await readContractClock();
     $("req-kv").hidden = false;
     $("req-sender").textContent = PF.short(req.sender);
     $("req-amount").textContent = PF.pft(req.net) + " " + PF.CFG.tokenCode;
@@ -170,6 +171,14 @@ async function readRequest() {
     $("req-hash").textContent = String(req.quote).slice(0, 16) + "…";
     $("req-paste-wrap").hidden = true;
     $("req-read").hidden = true;
+    if (clockNow === null) {
+      // the deadline is the escrow's, and a browser clock standing in for it is a guess: this page
+      // says it could not read the clock instead of deciding from its own
+      say($("req-log"), "this page could not read the escrow's clock after two tries, so it cannot say whether this request is still open: the deadline is " + fmtTime(req.deadline) + " by this browser's clock, and signing on that guess could sign a lock the escrow refuses. Nothing has been signed. Reload the page to try the read again.", "bad");
+      card("c-request", "done");
+      await unlockFlow();
+      return;
+    }
     if (requestExpired()) {
       say($("req-log"), "this request expired at " + fmtTime(req.deadline) + ", so it cannot be signed: the escrow refuses a lock whose deadline has passed. Ask the sender for a new request.", "bad");
       card("c-request", "done");
@@ -522,9 +531,11 @@ async function renderPayment(p) {
   // The window a claim has left belongs to the escrow, not to this browser: the same clock /send
   // reads before it offers a reclaim. A browser a minute fast refuses a claim the contract would
   // still take, and one a minute slow offers a button the contract refuses.
-  let ledgerNow = Math.floor(Date.now() / 1000);
-  try { ledgerNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
-  const claimable = p.status === "LOCKED" && p.recipient === (state.wallet && state.wallet.publicKey) && p.expiry > ledgerNow;
+  const ledgerNow = await readContractClock();
+  const claimable = ledgerNow !== null && p.status === "LOCKED" && p.recipient === (state.wallet && state.wallet.publicKey) && p.expiry > ledgerNow;
+  if (ledgerNow === null) {
+    say($("claim-log"), "this page could not read the escrow's clock after two tries, so it will not offer a claim it cannot time: reload the page to try the read again.", "bad");
+  }
   $("claim-do").hidden = false;
   $("claim-do").disabled = !claimable || !!state.openClaim;
   $("claim-do").textContent = state.openClaim ? "A claim of yours has no answer yet" : "Claim to my wallet";
@@ -743,8 +754,7 @@ async function claim() {
       const status = String(now.status || "").toLowerCase();
       // the same clock the card used to decide whether a claim could be offered: the deadline the
       // escrow holds, not this browser's, or the two disagree about whether the claim was late
-      let ledgerNow = Math.floor(Date.now() / 1000);
-      try { ledgerNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
+      const ledgerNow = await readContractClock();
       if (status === "claimed" || now.claimed === true || now.claimTx) {
         state.claim = { mine: false, reason: "already" };
         handled = true;
@@ -807,10 +817,32 @@ function waitForLock() {
   }, 6000);
 }
 
+/* The escrow's clock, read twice before this page gives up on it.
+ *
+ * The deadline and the claim window are the escrow's, so the skew between this browser and the
+ * contract is measured rather than assumed. One failed read is retried; if both fail the page says
+ * so, because a browser clock standing in for the contract's is a guess about the one thing that
+ * decides whether a signature is still worth anything. */
+async function readContractClock() {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const now = await PF.contractNow();
+      state.clockSkew = now - Math.floor(Date.now() / 1000);
+      state.clockUnknown = false;
+      return now;
+    } catch (e) { /* the second try is the retry */ }
+  }
+  state.clockUnknown = true;
+  return null;
+}
+
 /* The deadline is the escrow's, not this browser's: the skew is measured once when the request is
-   read, so a clock that is a few minutes off does not decide whether signing is offered. */
+   read, so a clock that is a few minutes off does not decide whether signing is offered. A clock
+   that could not be read at all is not an expired request: it is an unknown one, and the page says
+   so rather than deciding. */
 function requestExpired() {
   if (!state.request || !Number(state.request.deadline)) return false;
+  if (state.clockUnknown) return false;
   return Number(state.request.deadline) <= Math.floor(Date.now() / 1000) + (state.clockSkew || 0);
 }
 
@@ -823,7 +855,7 @@ async function unlockFlow() {
   card("c-answer", hasRequest ? "waiting" : "off");
   card("c-claim", "waiting");
   $("req-read").disabled = !hasWallet;
-  $("sign").disabled = !(hasWallet && hasRequest) || !!state.signed || requestExpired();
+  $("sign").disabled = !(hasWallet && hasRequest) || !!state.signed || requestExpired() || state.clockUnknown;
   $("sign").textContent = hasRequest && requestExpired() ? "Request expired, ask for a new link" : "Sign this lock";
   $("create").hidden = hasWallet;
   // the card has to catch up with what just happened on this page: once the wallet exists the
@@ -834,6 +866,10 @@ async function unlockFlow() {
     say($("req-log"), "this request expired at " + fmtTime(state.request.deadline) + ", so it cannot be signed: the escrow refuses a lock whose deadline has passed. Ask the sender for a new request.", "bad");
     // the card below says what it is waiting for: with an expired request there is nothing to choose
     if ($("choose-log")) say($("choose-log"), "this request expired, so there is nothing to choose here. Ask the sender for a new request.", "bad");
+  } else if (hasRequest && state.clockUnknown) {
+    // the deadline is the escrow's, and this page could not read its clock: the button stays off
+    // until a reload can read it, instead of signing on the browser's clock
+    say($("req-log"), "this page could not read the escrow's clock after two tries, so it cannot say whether this request is still open. Reload the page to try the read again.", "bad");
   } else if (hasWallet && hasRequest) {
     say($("req-log"), "request open: " + PF.pft(state.request.net) + " " + PF.CFG.tokenCode + " from " + PF.short(state.request.sender), "good");
   } else if (!hasWallet) {

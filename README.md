@@ -100,7 +100,15 @@ storage's time to live: a lock, a claim and a reclaim all leave it where it was.
 call to the contract fails until someone restores it, so a reader who opens this build weeks after
 the submission would find a dead contract.
 
-Run this before a demo or a submission, and again after any gap of more than a few days:
+Judging can run for weeks after a submission, and nothing in the product extends this storage on
+its own, so the bump is maintenance rather than a one-off: run it before a demo or a submission, and
+again every three weeks for as long as anyone may open the build. Running it more often than that is
+harmless - when the instance already sits above the target the contract answers "no changes
+detected", the transaction changes nothing and costs only the network fee, so a monthly or weekly
+schedule needs no guard of its own. It is a script on purpose: there is no action in this repository
+that commits, pushes or writes anything on a timer.
+
+Run it like this:
 
 ```
 scripts/bump_instance_ttl.sh <stellar-key-alias> [network]

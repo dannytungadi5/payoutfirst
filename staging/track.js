@@ -36,6 +36,17 @@ async function readContract(fn, id) {
   return S.scValToNative(sim.result.retval);
 }
 
+// The escrow's own clock, the one its deadline is written in: a read-only simulation of `now`.
+async function readChainNow() {
+  const account = new S.Account(SIM_SOURCE, "1");
+  const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: S.Networks.TESTNET })
+    .addOperation(new S.Contract(ESCROW).call("now"))
+    .setTimeout(30).build();
+  const sim = await new S.rpc.Server(RPC).simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
+  return Number(S.scValToNative(sim.result.retval));
+}
+
 // The transaction that carried a given event for this payment: the escrow emits one per step.
 //
 // One call from SCAN_FLOOR is not enough. getEvents serves a bounded window of ledgers per call,
@@ -217,9 +228,15 @@ async function look(id) {
 
   // the answer is bound to the deadline: a page left open past it would keep saying the recipient
   // can still claim, so the page reads the contract again when the deadline passes
+  // the deadline is the escrow's, so the page compares it with the escrow's own clock rather than
+  // this browser's: a browser a minute fast would stop the read before the contract's deadline, and
+  // one a minute slow would keep a page open past it. If the clock cannot be read, no timer is set:
+  // the next read is the reader's, and nothing on the page claims a window it could not measure.
+  let chainNow = null;
+  try { chainNow = await readChainNow(); } catch (e) { chainNow = null; }
   clearTimeout(deadlineTimer);
-  if (status === "LOCKED" && Number(record.deadline) * 1000 > Date.now()) {
-    deadlineTimer = setTimeout(() => look(id), Math.min(Number(record.deadline) * 1000 - Date.now() + 3000, 2147483000));
+  if (status === "LOCKED" && chainNow !== null && Number(record.deadline) > chainNow) {
+    deadlineTimer = setTimeout(() => look(id), Math.min((Number(record.deadline) - chainNow) * 1000 + 3000, 2147483000));
   }
 
   const links = [];
