@@ -90,7 +90,26 @@ const ACCOUNT_ERRORS = {
   9: "the account does not allow this operation in this context",
 };
 
+/* The token contract's own numbers, and only the ones this build has evidence for. A lock moves the
+ * token inside the escrow's call, so a token refusal arrives on the lock path carrying a number of
+ * its own: 10 is a transfer the wallet cannot cover. A number that is not here is reported as an
+ * unnamed token refusal, never borrowed from another contract's table. */
+const TOKEN_ERRORS = {
+  10: "the wallet does not hold enough PFT to cover this amount and the fee",
+};
+
 let cfg = CFG;
+
+/* Which map a lock's refusal belongs to. `lock` moves the token inside the escrow's call and the
+ * token refuses there when the wallet cannot cover the amount; the simulation text is only
+ * "Error(Contract, #10)" with no address, so the number is the only thing that says which contract
+ * refused. The escrow authenticates the sender with require_auth and raises neither 9 nor 10, so on
+ * this path 10 is the token's; every other number stays the escrow's, whose call this is. */
+function lockRefusalOrigin(e) {
+  const text = String((e && (e.message || e)) || e);
+  const n = Number((text.match(/Contract,\s*#(\d+)/i) || [])[1]);
+  return n === 10 ? "token" : "escrow";
+}
 
 function readableError(e, knownOrigin) {
   const text = String((e && (e.message || e)) || e);
@@ -99,7 +118,7 @@ function readableError(e, knownOrigin) {
   const n = Number(m[1]);
   const origin = knownOrigin
     || (cfg.account && text.includes(cfg.account) ? "account" : cfg.escrow && text.includes(cfg.escrow) ? "escrow" : null);
-  const named = origin ? { escrow: ESCROW_ERRORS, account: ACCOUNT_ERRORS }[origin] : null;
+  const named = origin ? { escrow: ESCROW_ERRORS, account: ACCOUNT_ERRORS, token: TOKEN_ERRORS }[origin] : null;
   if (named && named[n]) return named[n] + " (" + origin + " contract error " + n + ")";
   if (named) return "the " + origin + " contract refused with error " + n + ", and this page has no sentence for that number (contract error " + n + ")";
   // The number on its own does not say which contract refused it, and a sentence borrowed from the
@@ -898,7 +917,7 @@ async function lock() {
       state.log = state.openAttempt ? AT.attemptSentence(state.openAttempt)
         : "the network did not answer this lock, so this page cannot tell whether it was sent: it may already be on its way to the escrow. Read the payment's status below before pressing again.";
     } else {
-      state.log = "lock refused: " + readableError(e, "escrow");
+      state.log = "lock refused: " + readableError(e, lockRefusalOrigin(e));
     }
   }
   state.busy = null;

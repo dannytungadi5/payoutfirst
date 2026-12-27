@@ -133,7 +133,7 @@ async function createWallet() {
     say($("wallet-log"), "ready: " + b.xlm.toFixed(2) + " XLM for fees, trustline " + (b.trustline ? "open" : "missing"), "good");
     card("c-wallet", "done");
     $("fund").hidden = false;
-    unlockFlow();
+    await unlockFlow();
   } catch (e) {
     say($("wallet-log"), PF.readableError(e), "bad");
     // the key was made before the funding step could fail, so the wallet exists either way: the
@@ -173,14 +173,14 @@ async function readRequest() {
     if (requestExpired()) {
       say($("req-log"), "this request expired at " + fmtTime(req.deadline) + ", so it cannot be signed: the escrow refuses a lock whose deadline has passed. Ask the sender for a new request.", "bad");
       card("c-request", "done");
-      unlockFlow();
+      await unlockFlow();
       return;
     }
     say($("req-log"), "request open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " from " + PF.short(req.sender), "good");
     restoreAnswer(sameRequestAs(previousStored, raw));
     card("c-request", "done");
     await loadFees();
-    unlockFlow();
+    await unlockFlow();
   } catch (e) {
     say($("req-log"), PF.readableError(e), "bad");
   }
@@ -480,7 +480,7 @@ async function signLock(sendAnyway) {
 
 /* -------------------------------------------------------------- the payment */
 
-function renderPayment(p) {
+async function renderPayment(p) {
   state.payment = p;
   // the payment id is the way back to this card after a plain reload, so it is kept with the wallet
   try { localStorage.setItem(LS_PAYMENT, JSON.stringify({ id: String(p.id), at: Date.now() })); } catch (e) { /* the page still works */ }
@@ -519,7 +519,12 @@ function renderPayment(p) {
   // link is built from this payment's own lock and settlement transactions, once per payment.
   paintReceiptLink(p);
   if (settled && !state.receipt) buildReceiptLink(p);
-  const claimable = p.status === "LOCKED" && p.recipient === (state.wallet && state.wallet.publicKey) && p.expiry > Date.now() / 1000;
+  // The window a claim has left belongs to the escrow, not to this browser: the same clock /send
+  // reads before it offers a reclaim. A browser a minute fast refuses a claim the contract would
+  // still take, and one a minute slow offers a button the contract refuses.
+  let ledgerNow = Math.floor(Date.now() / 1000);
+  try { ledgerNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
+  const claimable = p.status === "LOCKED" && p.recipient === (state.wallet && state.wallet.publicKey) && p.expiry > ledgerNow;
   $("claim-do").hidden = false;
   $("claim-do").disabled = !claimable || !!state.openClaim;
   $("claim-do").textContent = state.openClaim ? "A claim of yours has no answer yet" : "Claim to my wallet";
@@ -544,7 +549,7 @@ function renderPayment(p) {
     }
   } else if (p.status === "RECLAIMED") {
     say($("claim-log"), "payment #" + p.id + " was reclaimed by the sender after the deadline", "bad");
-  } else if (p.expiry <= Date.now() / 1000) {
+  } else if (p.expiry <= ledgerNow) {
     $("claim-do").textContent = "Claim to my wallet (deadline passed)";
     say($("claim-log"), "the deadline has passed, so this payment can no longer be claimed", "bad");
   } else {
@@ -624,7 +629,7 @@ function watchStatus() {
     try {
       const p = await PF.readPayment(state.payment.id);
       if (p.status !== state.payment.status) {
-        renderPayment(p);
+        await renderPayment(p);
         if (p.status !== "LOCKED") { clearInterval(statusPoll); statusPoll = null; }
       }
     } catch (e) { /* the next tick tries again */ }
@@ -640,7 +645,7 @@ async function readClaimById(id) {
   paintReceiptLink(null);
   try {
     const p = await PF.readPayment(id);
-    renderPayment(p);
+    await renderPayment(p);
   } catch (e) {
     say($("claim-log"), PF.readableError(e), "bad");
     // a failed read must not leave the previous payment's card on screen looking like an answer
@@ -704,7 +709,7 @@ async function claim() {
     a.textContent = "transaction";
     $("claim-links").appendChild(a);
     const p = await PF.readPayment(state.payment.id);
-    renderPayment(p);
+    await renderPayment(p);
     await showWallet();
     // what landed, and what this wallet holds now: the card said what was signed, not what arrived,
     // and a reader had to open the wallet card to find out
@@ -736,17 +741,21 @@ async function claim() {
     try {
       const now = await PF.readPayment(state.payment.id);
       const status = String(now.status || "").toLowerCase();
+      // the same clock the card used to decide whether a claim could be offered: the deadline the
+      // escrow holds, not this browser's, or the two disagree about whether the claim was late
+      let ledgerNow = Math.floor(Date.now() / 1000);
+      try { ledgerNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
       if (status === "claimed" || now.claimed === true || now.claimTx) {
         state.claim = { mine: false, reason: "already" };
         handled = true;
-      } else if (Number(now.expiry) && Number(now.expiry) < Math.floor(Date.now() / 1000)) {
+      } else if (Number(now.expiry) && Number(now.expiry) < ledgerNow) {
         state.claim = { mine: false, reason: "deadline" };
         handled = true;
       }
       if (handled) {
         // the card now says whose claim it was; the escrow's own refusal stays on the same line so
         // the reader sees both what the contract answered and what it means for this click
-        renderPayment(now);
+        await renderPayment(now);
         say($("claim-log"), ($("claim-log").textContent || "") + " The escrow's answer to this click: " + why, "bad");
       }
     } catch (readErr) {
@@ -781,7 +790,7 @@ function waitForLock() {
           for (let id = n; id >= Math.max(1, n - 3); id--) {
             const p = await PF.readPayment(id);
             if (p.quoteHash === state.request.quote) {
-              renderPayment(p);
+              await renderPayment(p);
               clearInterval(state.poll);
               state.poll = null;
               return;
@@ -792,7 +801,7 @@ function waitForLock() {
     } else if (state.payment.status === "LOCKED") {
       try {
         const p = await PF.readPayment(state.payment.id);
-        if (p.status !== state.payment.status) renderPayment(p);
+        if (p.status !== state.payment.status) await renderPayment(p);
       } catch (e) { /* keep the last reading */ }
     }
   }, 6000);
@@ -805,7 +814,7 @@ function requestExpired() {
   return Number(state.request.deadline) <= Math.floor(Date.now() / 1000) + (state.clockSkew || 0);
 }
 
-function unlockFlow() {
+async function unlockFlow() {
   const hasWallet = !!state.wallet;
   const hasRequest = !!state.request;
   card("c-wallet", hasWallet ? "done" : "waiting");
@@ -832,7 +841,7 @@ function unlockFlow() {
   }
   // a claim link opened before this browser had a wallet showed the terms with Claim disabled.
   // The button is decided by the wallet, so it has to be decided again now that there is one.
-  if (state.payment) renderPayment(state.payment);
+  if (state.payment) await renderPayment(state.payment);
 }
 
 async function boot() {
@@ -936,7 +945,7 @@ async function boot() {
     }
   }
   renderRoutes();
-  unlockFlow();
+  await unlockFlow();
 
   // a link pasted into a tab that already has this page open changes only the hash, so the same
   // work has to happen on a hash change as on a cold load: otherwise a claim link does nothing in

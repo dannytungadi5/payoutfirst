@@ -32,13 +32,17 @@ function normalise(text) {
 
 const modEscrow = mapOf(moduleSrc, "ESCROW_ERRORS");
 const modAccount = mapOf(moduleSrc, "ACCOUNT_ERRORS");
+const modToken = mapOf(moduleSrc, "TOKEN_ERRORS");
 const embedEscrow = mapOf(embedSrc, "ESCROW_ERRORS");
 const embedAccount = mapOf(embedSrc, "ACCOUNT_ERRORS");
+const embedToken = mapOf(embedSrc, "TOKEN_ERRORS");
 
 check("the module declares both maps", !!modEscrow && !!modAccount);
 check("the embed declares both maps", !!embedEscrow && !!embedAccount);
 check("escrow map: module and embed agree", normalise(modEscrow) === normalise(embedEscrow));
 check("account map: module and embed agree", normalise(modAccount) === normalise(embedAccount));
+check("the module declares the token map", !!modToken);
+check("token map: module and embed agree", normalise(modToken) === normalise(embedToken));
 
 const mod = await import("data:text/javascript," + encodeURIComponent(moduleSrc));
 const unknown = mod.explainContractError("HostError: Error(Contract, #10)", {});
@@ -73,6 +77,13 @@ check("the leg floor prints its own name",
 const accountRefusal = mod.explainContractError("Error(Contract, #4)", { knownOrigin: "account" });
 check("a named account refusal still gets its sentence",
   /limit for this period/.test(accountRefusal) && /account contract error 4/.test(accountRefusal), accountRefusal);
+// A lock moves the token inside the escrow's call, and the token refuses there when the wallet
+// cannot cover the amount. Its 10 read through the escrow's map said "the caller is not the sender
+// recorded at lock time", a check the escrow never makes, so the lock path picks the map by the
+// number instead of assuming the contract it called.
+const tokenShort = mod.explainContractError("HostError: Error(Contract, #10)", { knownOrigin: "token" });
+check("the token's balance refusal is named as a balance, not as the sender",
+  /not hold enough PFT/.test(tokenShort) && !/sender recorded at lock time/.test(tokenShort), tokenShort);
 const notContract = mod.explainContractError("the faucet answered 503", {});
 check("text with no contract error passes through", notContract === "the faucet answered 503", notContract);
 
@@ -129,12 +140,27 @@ check("the claim button is left off after an unknown send",
  * the reader to the payment before another press.
  */
 const peerSrc = readFileSync(new URL("../staging/pf-peer.js", import.meta.url), "utf8");
-// The lock knows which contract refused it, so the origin travels with the call instead of being
-// recovered from the text. These read the page, so they run here, after peerSrc is loaded.
-check("the lock passes the escrow as the origin of its own refusals",
-  /readableError\(skeleton\.error, "escrow"\)/.test(peerSrc) && /readableError\(final\.error, "escrow"\)/.test(peerSrc));
+// The lock moves the token inside the escrow's call, so the contract that refused is not always the
+// contract this page called. The origin now comes from the number: the token's 10 is a balance the
+// wallet does not have, and every other number keeps the escrow's map. These read the page, so they
+// run here, after peerSrc is loaded.
+check("both lock simulations ask which map the refusal belongs to",
+  /readableError\(skeleton\.error, lockRefusalOrigin\(skeleton\.error\)\)/.test(peerSrc)
+  && /readableError\(final\.error, lockRefusalOrigin\(final\.error\)\)/.test(peerSrc));
+check("the lock does not force the escrow's map on a number that may be the token's",
+  !/readableError\((skeleton|final)\.error, "escrow"\)/.test(peerSrc));
+check("the lock keeps the escrow's map for every other number",
+  /return n === 10 \? "token" : "escrow";/.test(peerSrc));
+check("the escrow raises neither 9 nor 10, so the lock's 10 cannot be its own",
+  /NotSender = 10,/.test(readFileSync(new URL("../contracts/escrow/src/lib.rs", import.meta.url), "utf8"))
+  && !/Error::NotSender/.test(readFileSync(new URL("../contracts/escrow/src/lib.rs", import.meta.url), "utf8")));
 check("a read from the escrow passes the escrow as the origin",
   /readableError\(sim\.error, contractOrigin\(contractId\)\)/.test(peerSrc));
+check("the embed's lock chooses its map the same way",
+  /readableError\(e, lockRefusalOrigin\(e\)\)/.test(embedSrc) && !/readableError\(e, "escrow"\)/.test(embedSrc));
+check("the sender page reads the answer's deadline with the escrow's clock",
+  /deadlineNow = Math\.floor\(Date\.now\(\) \/ 1000\) \+ \(state\.clockSkew \|\| 0\)/.test(sendSrc)
+  && !/terms\.deadline <= Date\.now\(\) \/ 1000/.test(sendSrc));
 check("pf-peer.js marks a send whose answer never came", /err\.unknown = true;/.test(peerSrc));
 const readers = ["send.js", "receive.js", "payoutfirst-embed.js"]
   .map((f) => readFileSync(new URL("../staging/" + f, import.meta.url), "utf8"));

@@ -112,6 +112,22 @@ function contractOrigin(contractId) {
   return null;
 }
 
+/* Which map a lock's refusal belongs to.
+ *
+ * `lock` is the escrow's call, but it moves the token inside that call, and the token refuses there
+ * when the wallet cannot cover the amount: the simulation answers "HostError: Error(Contract, #10)"
+ * and the text carries no address at all, so the number used to be read through the escrow's map,
+ * where 10 says "the caller is not the sender recorded at lock time". That sentence is about a check
+ * the escrow never makes - it authenticates the sender with require_auth instead of comparing
+ * addresses, and raises neither 9 nor 10 anywhere in contracts/escrow/src/lib.rs - so on this path
+ * 10 is the token's. It is the only number this build remaps: every other number the token can
+ * produce is one the escrow's own lock can produce too, and there the escrow's map is right, because
+ * the escrow is the contract this page called. */
+function lockRefusalOrigin(errorText) {
+  const n = Number((String(errorText == null ? "" : errorText).match(/Contract,\s*#(\d+)/i) || [])[1]);
+  return n === 10 ? "token" : "escrow";
+}
+
 /* A read-only call: simulate and take the contract's answer. No signing, no state change. */
 export async function readCall(method, args, contractId = CFG.escrow) {
   const S = sdkSync();
@@ -1087,7 +1103,7 @@ async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddre
   //    read for that list alone, and the footprint it returns is thrown away.
   const skeleton = await server.simulateTransaction(tx);
   // this call is the escrow's, so its refusal is the escrow's whatever the text carries
-  if (S.rpc.Api.isSimulationError(skeleton)) throw new Error(readableError(skeleton.error, "escrow"));
+  if (S.rpc.Api.isSimulationError(skeleton)) throw new Error(readableError(skeleton.error, lockRefusalOrigin(skeleton.error)));
   const head = await server.getLatestLedger();
   if (entryExpiry(recipientEntry) !== null && entryExpiry(recipientEntry) <= head.sequence) {
     throw new Error("the recipient's signature has expired; ask for a fresh answer from their page");
@@ -1107,7 +1123,7 @@ async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddre
 
   // 2. the footprint, from a simulation of this exact envelope, immediately before the signature.
   const final = await server.simulateTransaction(tx);
-  if (S.rpc.Api.isSimulationError(final)) throw new Error(readableError(final.error, "escrow"));
+  if (S.rpc.Api.isSimulationError(final)) throw new Error(readableError(final.error, lockRefusalOrigin(final.error)));
   const built = S.rpc.assembleTransaction(tx, final);
   const prepared = typeof built.build === "function" ? built.build() : built;
   // assembling fills the entries from the simulation; the signed ones go back, so what is signed

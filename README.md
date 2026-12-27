@@ -92,6 +92,25 @@ The contract accepts exactly `bank`, `ewallet`, `cash` and `usdc`. Any other cha
 
 The escrow's seven proofs, with the transaction hash and ledger of each, are in [`evidence/b-net-floor.json`](evidence/b-net-floor.json). The earlier build's addresses are not used by this one.
 
+## Keeping the contract live
+
+The escrow keeps its counters in instance storage, and nothing in an ordinary payment extends that
+storage's time to live: a lock, a claim and a reclaim all leave it where it was. Only an
+`ExtendFootprintTTLOp` moves it. Left alone, the instance is evicted when its TTL runs out and every
+call to the contract fails until someone restores it, so a reader who opens this build weeks after
+the submission would find a dead contract.
+
+Run this before a demo or a submission, and again after any gap of more than a few days:
+
+```
+scripts/bump_instance_ttl.sh <stellar-key-alias> [network]
+```
+
+It reads the ceiling from the network itself (`state_archival.max_entry_ttl`, 3,110,400 ledgers on
+testnet, which is 180 days at the network's 5 second close time), extends the instance to just under
+it, and prints the ledger it now lives until. It needs the `stellar` CLI and `jq` on PATH and a funded
+account, which pays the rent. Nothing secret is stored in this repository.
+
 ## Faucet limits
 
 `functions/api/faucet.js` pays 0.5 PFT once per address and at most 20 times per IP per hour, and a refusal says when the IP's hour window resets. The drip is sized so one address runs the demo several times: at 0.15 PFT a single 0.1 PFT payment left 0.04875 behind and the same wallet could not lock again, so a second run needed a new address and two more requests against the IP limit. When the D1 binding `DB` is present, the slot is claimed with `INSERT … ON CONFLICT DO NOTHING`, so two simultaneous requests cannot both win it, and the per-IP counter is a conditional update in the same store; the response names the store that answered (`limits`). Without the binding the limits live in Workers KV, which can only read and then write, and the response says so instead of implying the same guarantee. The schema for the atomic path is `migrations/0001_faucet_limits.sql`.

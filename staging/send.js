@@ -446,9 +446,12 @@ async function readAnswer() {
     } else {
       problems.push("no request is open in this browser, so this page cannot check the answer against one; read the terms above before locking");
     }
-    if (terms.deadline <= Date.now() / 1000) problems.push("the deadline in this answer has already passed");
+    // the deadline is the escrow's, so it is read with the escrow's clock: the skew this page already
+    // measured against the contract, not the browser's clock, which can be minutes off
+    const deadlineNow = Math.floor(Date.now() / 1000) + (state.clockSkew || 0);
+    if (terms.deadline <= deadlineNow) problems.push("the deadline in this answer has already passed");
     {
-      const left = Number(terms.deadline) - Math.floor(Date.now() / 1000);
+      const left = Number(terms.deadline) - deadlineNow;
       const problem = deadlineProblem(left);
       if (problem && left > 0) problems.push("the deadline in this answer is outside the range this build signs for: " + problem);
     }

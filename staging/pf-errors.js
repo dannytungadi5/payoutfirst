@@ -43,6 +43,14 @@ const ACCOUNT_ERRORS = {
   9: "the account does not allow this operation in this context",
 };
 
+/* The token contract's own numbers, and only the ones this build has evidence for. A lock moves the
+ * token inside the escrow's call, so a token refusal arrives on the lock path carrying a number of
+ * its own: 10 is a transfer the wallet cannot cover. A number that is not here is reported as an
+ * unnamed token refusal, never borrowed from another contract's table. */
+const TOKEN_ERRORS = {
+  10: "the wallet does not hold enough PFT to cover this amount and the fee",
+};
+
 
 export function explainContractError(text, opts) {
   const o = opts || {};
@@ -55,7 +63,7 @@ export function explainContractError(text, opts) {
   const n = Number(m[1]);
   const origin = knownOrigin
     || (account && raw.includes(account) ? "account" : escrow && raw.includes(escrow) ? "escrow" : null);
-  const named = origin ? { escrow: ESCROW_ERRORS, account: ACCOUNT_ERRORS }[origin] : null;
+  const named = origin ? { escrow: ESCROW_ERRORS, account: ACCOUNT_ERRORS, token: TOKEN_ERRORS }[origin] : null;
   if (named && named[n]) return named[n] + " (" + origin + " contract error " + n + ")";
   if (named) return "the " + origin + " contract refused with error " + n + ", and this page has no sentence for that number (contract error " + n + ")";
   // The number on its own does not say which contract refused it, and a sentence borrowed from the
