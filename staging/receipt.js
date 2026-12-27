@@ -1,4 +1,4 @@
-// The receipt the judge page walks: payment 8, the one this build locked and claimed through the
+// The receipt the judge page walks: payment 9, the one this build locked and claimed through the
 // page itself, copied from the link that page prints, which the
 // page itself builds by reading the escrow contract and both transactions. It is the default here so
 // a reader who opens this page with no receipt in the URL starts from the payment the route names.

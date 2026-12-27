@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.0.45 - 2026-12-27
+
+- The front page's proof cards were the earlier deployment's transactions: "Payment 196", whose lock and
+  claim invoked the earlier escrow in ledgers 6455590 and 6455594, and the policy-claim card, which
+  pointed at `4e3d8b59…` in ledger 6431727, the broken payment-8 fixture, before this escrow existed.
+  The two-party card is payment 1 on this escrow now (lock `2062f294…` in 6464488, claim `c5c7d9ea…` in
+  6464489), and both policy-claim links point at payment 12's settlement `8fde7c3a…` in ledger 6464971,
+  which is the receipt `policy.json` records (`staging/index.html`).
+- `scripts/check_deployment.py` checked transaction links on the judge page only, which is how three
+  stale ones survived on the front page. It now reads every transaction link in `staging/` back from the
+  transaction's own operation and fails when one invoked any contract but this build's escrow, and it
+  still checks the ledger the judge page prints beside a hash (`scripts/check_deployment.py`).
+- The comment at the top of `staging/receipt.js` said the judge page walks payment 8; it walks 9.
+
 ## v1.0.44 - 2026-12-27
 
 - The one-browser demo rounded an amount it could not hold. A number was read at seven decimals with
@@ -16,12 +30,6 @@
   about "the payment and the receipt", which left the page-only one unaccounted for. It now says what
   the four are: two about a receipt, one about the payment, one about this site's own pages
   (`staging/judge.html`).
-
-## v1.0.43 - 2026-12-27
-
-- The one-browser demo on `/` had the same float multiply the floor field did, in the two places it turns the typed amount into stroops. It reads the amount through `staging/pf-units.js` now, so a lock signs the amount the field shows; `scripts/amount_checks.mjs` covers the number form too, including `3e-7`, which is how JavaScript writes `0.0000003` (`staging/payoutfirst-embed.js`).
-## Unreleased
-
 - The list of things a judge can try still said every one of them is proven with transactions, while
   the floor item has no transaction and cannot have one. The sentence now says which four are proven
   with transactions and which one with the contract's own answer (`staging/judge.html`).
@@ -29,7 +37,6 @@
   where the payment has already been set to null: it could never run. Removed, and the sentence that
   matters, the one beside the request button, is set where the status actually arrives
   (`staging/send.js`).
-
 - The request button on `/send` was still live on a payment that had already settled. The gate was set
   at paint time, and the payment's status arrives from the chain after that paint, so nothing ran again
   when the read landed: the card said "start a new round" while the button still worked. The gate and
@@ -40,6 +47,9 @@
   v1.0.43 entries now carry the value that actually happens (`staging/pf-units.js`,
   `scripts/amount_checks.mjs`, this file).
 
+## v1.0.43 - 2026-12-27
+
+- The one-browser demo on `/` had the same float multiply the floor field did, in the two places it turns the typed amount into stroops. It reads the amount through `staging/pf-units.js` now, so a lock signs the amount the field shows; `scripts/amount_checks.mjs` covers the number form too, including `3e-7`, which is how JavaScript writes `0.0000003` (`staging/payoutfirst-embed.js`).
 - The first refusal bullet on the judge page said its transaction was "linked in this line" and carried no link: the hash was in the hostile-input list further down. The bullet now links `9da22a38…`, FAILED in ledger 6465446, itself (`staging/judge.html`).
 - `/send` let a finished payment make a new request, which was then refused when the answer came back. The request button stays off once the payment is CLAIMED or RECLAIMED, the card says to press Start a new round, and the action refuses too so a stale click cannot get past it (`staging/send.js`).
 - The judge page's opening paragraph could still read as if everything on the path were a transaction. It now says which parts are: the payment and the five refusals are, the floor refusal is a call that is never submitted, and the receipt verdicts are this site's arithmetic over transactions a reader can open (`staging/judge.html`).

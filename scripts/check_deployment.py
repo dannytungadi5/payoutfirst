@@ -224,26 +224,39 @@ def check_build_stamp():
 SKIP_SERVED = {"_redirects", "_headers"}
 
 
-def check_judge_links():
-    """Every transaction the judge page links must have invoked this build's escrow.
+def check_transaction_links():
+    """Every transaction the site links must have invoked this build's escrow.
 
-    Those five refusal links were hardcoded once and stayed behind when the deployment moved: they
-    were real transactions that invoked the earlier escrow, so the page showed a judge five hashes
-    that prove nothing about this build, next to ledger numbers from that other chain history. A link
-    is checked against the transaction's own operation rather than against the words around it, and
-    the ledger the page prints beside a hash has to be the ledger that transaction landed in.
+    The judge page's five refusal links were hardcoded once and stayed behind when the deployment
+    moved, and so did three on the front page: real transactions that invoked the earlier escrow,
+    printed next to ledger numbers from that other chain history. Checking one page would have missed
+    the other, so every link in staging/ is read back from the transaction's own operation here, and on
+    the judge page the ledger printed beside a hash has to be the ledger that transaction landed in.
     """
-    print("Transactions linked from the judge page")
+    print("Transactions the site links")
     with open(MANIFEST) as handle:
         escrow = (json.load(handle).get("escrow_contract") or {}).get("id")
-    with open(JUDGE, encoding="utf8") as handle:
-        text = handle.read()
-    hashes = sorted(set(re.findall(r"/tx/([0-9a-f]{64})", text)))
-    if not hashes:
-        print("  the judge page links no transactions")
+    staging = os.path.join(ROOT, "staging")
+    links = {}
+    for base, _dirs, names in os.walk(staging):
+        for name in sorted(names):
+            if not name.endswith((".html", ".js")) or name in SKIP_SERVED:
+                continue
+            path = os.path.join(base, name)
+            rel = os.path.relpath(path, staging).replace(os.sep, "/")
+            try:
+                with open(path, encoding="utf8", errors="replace") as handle:
+                    text = handle.read()
+            except Exception as error:
+                print("  %-24s could not be read: %s" % (rel, error))
+                return 1
+            for tx in re.findall(r"/tx/([0-9a-f]{64})", text):
+                links.setdefault(tx, {"files": set(), "text": text})["files"].add(rel)
+    if not links:
+        print("  the site links no transactions")
         return 1
     failures = 0
-    for tx in hashes:
+    for tx in sorted(links, key=lambda h: sorted(links[h]["files"])[0]):
         try:
             record = get(HORIZON + "/transactions/" + tx)
             contract = invoked_contract(tx)
@@ -253,16 +266,18 @@ def check_judge_links():
             continue
         ledger = record.get("ledger")
         ok = contract == escrow
-        print("  %s…  ledger %-8s %s" % (tx[:12], ledger,
-              "invoked this build's escrow" if ok else "invoked %s, not this build" % (contract or "no contract")))
+        print("  %s…  ledger %-8s %-28s %s" % (tx[:12], ledger,
+              ", ".join(sorted(links[tx]["files"])),
+              "ok" if ok else "invoked %s, not this build" % (contract or "no contract")))
         if not ok:
             failures += 1
-        for printed in re.findall(r"%s[^<]{0,200}?ledger (\d{7})" % re.escape(tx), text):
-            if str(printed) != str(ledger):
-                print("      the page says ledger %s, the transaction landed in %s" % (printed, ledger))
-                failures += 1
+        if "judge.html" in links[tx]["files"]:
+            for printed in re.findall(r"%s[^<]{0,200}?ledger (\d{7})" % re.escape(tx), links[tx]["text"]):
+                if str(printed) != str(ledger):
+                    print("      the judge page says ledger %s, the transaction landed in %s" % (printed, ledger))
+                    failures += 1
     if failures == 0:
-        print("  %d transaction link(s) invoke this build's escrow, with the ledger the page prints" % len(hashes))
+        print("  %d transaction link(s) across the site invoke this build's escrow" % len(links))
     return failures
 
 
@@ -593,9 +608,9 @@ def main():
         print("%d build stamp check(s) failed: the live site is not the tree this clone is." % stamp_failures)
         return 1
     print()
-    judge_link_failures = check_judge_links()
-    if judge_link_failures:
-        print("%d transaction link(s) on the judge page do not belong to this build." % judge_link_failures)
+    tx_link_failures = check_transaction_links()
+    if tx_link_failures:
+        print("%d transaction link(s) on the site do not belong to this build." % tx_link_failures)
         return 1
 
     link_failures = check_repository_links()
