@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.0.69 - 2026-12-28
+
+- `scripts/check_deployment.py` defaulted to the staging host, so a clean clone of a release reported
+  "the live site is not the tree this clone is" while production matched. It now checks
+  `https://payoutfirst.pages.dev`, prints the host it is checking, and takes `PF_SITE` or `--site=` for
+  another host. The README describes that.
+- The policy account's last settlement is payment 113: lock
+  `b872644be78edce221f2f4e9ca144898698b05b5583c59400d57e20e87b36341`, claim
+  `5ec96c15b033e0beb1178e76a6128f8dfd3f7b0201bcaf452161759126b6dba4` in ledger 6476704, receipt
+  `evidence/receipt-113-v2.json`, and `staging/policy.json`, `/policy` and `/index` now say the same
+  thing. Payment 12 is labelled as a settlement of the account this build replaced
+  (`CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU`, ledger 6464971) and is no longer
+  described as the settlement `policy.json` records.
+- `scripts/make_receipt.py` wrote the destination's muxed id into the receipt's `payout_id` field, which
+  is zero for an unmuxed destination, so a receipt for a payment whose escrow payout id is not zero
+  verified as INVALID. It now writes the escrow's own payout id. Both receipts in `evidence/` verify:
+  `VALID: signature, escrow record and settlement transaction all agree, and the settlement binds this
+  payment`.
+
 ## v1.0.68 - 2026-12-28
 
 - `/policy` and `/judge` described `/account` as settling a payment in the browser. It does not: steps
