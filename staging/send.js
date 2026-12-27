@@ -1,6 +1,7 @@
 import * as PF from "./pf-peer.js";
 import { shortfall } from "./pf-guard.js";
 import { stroopsFromAmount } from "./pf-units.js";
+import { statusLabel, statusLine } from "./pf-view.js";
 
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
@@ -54,7 +55,7 @@ function sayRequestState() {
     return;
   }
   if (settledPayment()) {
-    say($("req-log"), "payment #" + state.payment.id + " is " + state.payment.status + ", so this round is finished. Press Start a new round below before making another request: a new request from this wallet would be refused when its answer came back.");
+    say($("req-log"), "payment #" + state.payment.id + " " + statusLine(state.payment.status) + ", so this round is finished. Press Start a new round below before making another request: a new request from this wallet would be refused when its answer came back.");
     return;
   }
   say($("req-log"), "ready for a new request");
@@ -274,14 +275,14 @@ function deadlineProblem(seconds) {
 async function makeRequest() {
   if (state.busy || !state.wallet) return;
   if (settledPayment()) {
-    say($("req-log"), "payment #" + state.payment.id + " is " + state.payment.status + ", so this round is finished: press Start a new round before making another request.", "bad");
+    say($("req-log"), "payment #" + state.payment.id + " " + statusLine(state.payment.status) + ", so this round is finished: press Start a new round before making another request.", "bad");
     return;
   }
   // The same strict parser every other surface uses, and its own reason when it refuses: a request
   // for an amount the token cannot hold is refused here with that reason, not with "greater than
   // zero", which named the wrong problem and let a rounded number through.
   let net = 0;
-  try { net = stroopsFromAmount(String($("amount").value).replace(",", ".")); }
+  try { net = stroopsFromAmount(String($("amount").value)); }
   catch (e) { say($("req-log"), "this amount cannot be requested: " + e.message, "bad"); return; }
   if (!(net > 0)) { say($("req-log"), "the amount must be greater than zero", "bad"); return; }
   state.busy = true;
@@ -476,7 +477,7 @@ async function readAnswer() {
     } else if (problems.length) {
       say($("ans-log"), "check this before locking: " + problems.join("; "), "bad");
     } else if (settledHere) {
-      say($("ans-log"), "this answer became payment #" + state.payment.id + ", and the escrow has already settled it (" + state.payment.status + "). There is nothing left to lock, and no balance check is shown for it.", "good");
+      say($("ans-log"), "this answer became payment #" + state.payment.id + ", and the escrow has already settled it (" + statusLabel(state.payment.status) + "). There is nothing left to lock, and no balance check is shown for it.", "good");
     } else if (short && short.unreadable) {
       say($("ans-log"), "this page could not read the wallet's balance just now, so the lock stays shut: it will not sign a payment it cannot see the funds for. Nothing has been sent. Press Read the answer again in a moment, or check the balance on the wallet page.", "bad");
     } else if (short) {
@@ -605,6 +606,13 @@ function paintLockControls() {
  * before anything was built sent nothing at all; and a payment that does not exist is not a failure
  * of anything. Each sentence below names which one it is and what the safe next step is. */
 function lockFailure(e) {
+  // The one case where "nothing was sent" would be a lie. A send whose answer never came may be on
+  // its way to the escrow, and a second press could make a second payment, so the sentence says what
+  // is unknown and sends the reader to the payment's status before anything else.
+  if (e && e.unknown) {
+    return "the network did not answer this lock, so this page cannot tell whether it was sent: it may already be on its way to the escrow. Read the payment's status below before pressing anything. If a new payment appears, the lock landed and there is nothing to send; if no new payment appears, it did not land and the attempt is yours to repeat. "
+      + (e.message || "The send's answer never came.");
+  }
   if (e && e.footprintRace) {
     return "another payment landed first, so the escrow's payment number moved after this lock was simulated, and the host refused the write. Nothing was locked, and this page did not send a second transaction on its own: the failed attempt spent its network fee and nothing else. Press Simulate and sign again to simulate this lock once more and sign it once. Transaction: "
       + PF.txLink(e.hash);
@@ -617,11 +625,25 @@ function lockFailure(e) {
     const why = e.detail || "the ledger's own reason for it could not be read";
     return "the lock transaction landed on chain and failed, so nothing was locked and the money did not move: " + why
       + ". The network fee for that attempt was spent. Next step: check that the wallet holds enough " + PF.CFG.tokenCode
-      + " for the amount plus the fee, and that the destination still holds its trustline, then press Lock again. Transaction: "
+      + " for the amount plus the fee, and that the destination still holds its trustline, then press the lock button again. Transaction: "
       + PF.txLink(e.hash);
   }
   const said = PF.readableError(e, "escrow");
   return /nothing was sent|nothing was spent/i.test(said) ? said : said + " Nothing was sent by this click.";
+}
+
+/* A reclaim that failed is not always a reclaim that did not happen: a send whose answer never came
+ * may already have settled the payment, and pressing again would be a second transaction against a
+ * payment that has none left to give. Each case says which of those it is. */
+function reclaimFailure(e) {
+  if (e && e.unknown) {
+    return "the network did not answer this reclaim, so this page cannot tell whether it was sent. Read the payment's status below before pressing again: if it shows the money back with you, the reclaim already happened and there is nothing to repeat; if it still shows the money held, the reclaim did not land and the press is yours to make. "
+      + (e.message || "The send's answer never came.");
+  }
+  if (e && e.landed) {
+    return "the reclaim transaction landed on chain and failed, so the money is still held by the escrow: " + (e.detail || "the ledger's own reason for it could not be read") + ". The network fee for that attempt was spent. Next step: press Reclaim again once the deadline has passed on the ledger. Transaction: " + PF.txLink(e.hash);
+  }
+  return PF.readableError(e) + " Nothing was paid out by this click: no transaction was sent, so the only thing that could have cost anything did not.";
 }
 
 /* ---------------------------------------------------------------- the payment */
@@ -756,7 +778,7 @@ async function refreshPayment() {
     paintRequestGate();
     $("pay-kv").hidden = false;
     $("p-id").textContent = "#" + p.id + earlierPaymentNote(p);
-    $("p-status").textContent = p.status;
+    $("p-status").textContent = statusLabel(p.status);
     $("p-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
     // a settled payment has no clock left to run: the deadline only matters while the money is held
     const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
@@ -766,7 +788,7 @@ async function refreshPayment() {
       // already moved, so the card is cleared once the payment settles.
       $("ans-kv").hidden = true;
       $("lock").hidden = true;
-      say($("ans-log"), "payment #" + p.id + " is " + p.status + ": the escrow settled the terms this answer agreed to. There is nothing left to sign here; start a new round for another payment.", "good");
+      say($("ans-log"), "payment #" + p.id + " " + statusLine(p.status) + ": the escrow settled the terms this answer agreed to. There is nothing left to sign here; start a new round for another payment.", "good");
     }
     setCountdown($("p-deadline"), p.expiry, fmtTime(p.expiry), settled);
     $("p-claim").textContent = location.origin + "/receive.html#claim=" + p.id;
@@ -844,10 +866,11 @@ async function reclaim() {
     await refreshPayment();
     await showWallet();
   } catch (e) {
-    say($("pay-log"), e && e.landed
-      ? "the reclaim transaction landed on chain and failed, so the money is still held by the escrow: " + (e.detail || "the ledger's own reason for it could not be read") + ". The network fee for that attempt was spent. Next step: press Reclaim again once the deadline has passed on the ledger. Transaction: " + PF.txLink(e.hash)
-      : PF.readableError(e) + " Nothing was paid out by this click: no transaction was sent, so the only thing that could have cost anything did not.", "bad");
-    $("reclaim").disabled = false;
+    say($("pay-log"), reclaimFailure(e), "bad");
+    // a reclaim whose answer never came is the one case where the button stays off: the sentence
+    // above says to read the status first, and the page reads it every few seconds, so the read that
+    // settles it is what turns the button back on.
+    if (!(e && e.unknown)) $("reclaim").disabled = false;
   }
   state.busy = false;
 }

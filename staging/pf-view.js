@@ -45,22 +45,46 @@ const THREAD_WORD = {
   error: "stopped",
 };
 
-export function createView(root) {
-  const $ = (sel) => root.querySelector(sel);
-  /* A raw RPC status is not a sentence for a reader: "NOT_FOUND" is the ledger saying it has not seen
+/* A raw RPC status is not a sentence for a reader: "NOT_FOUND" is the ledger saying it has not seen
  * this yet, which is a state of its own, not an error. Every label that paints a status goes through
- * here, so a raw value cannot leak onto the page. */
+ * here, so a raw value cannot leak onto the page.
+ *
+ * Two maps, because two positions: a cell can say "failed on the ledger" on its own, and a line that
+ * follows "payment #80" needs a verb. Both are exported, so the pages that paint a status use one
+ * sentence table instead of printing the enum and hoping it reads. */
 const STATUS_SENTENCE = {
   NOT_FOUND: "not seen on the ledger yet",
   SUCCESS: "on the ledger",
   FAILED: "failed on the ledger",
+  LOCKED: "held by the escrow",
+  CLAIMED: "paid to the recipient",
+  RECLAIMED: "returned to the sender",
+  EXPIRED: "past its deadline and still held",
 };
 const statusLabel = (value) => {
   const key = String(value == null ? "" : value).toUpperCase();
   if (STATUS_SENTENCE[key]) return STATUS_SENTENCE[key];
   return value == null || value === "" ? "-" : String(value);
 };
+const STATUS_LINE = {
+  NOT_FOUND: "is not on the ledger yet",
+  SUCCESS: "is on the ledger",
+  FAILED: "failed on the ledger",
+  LOCKED: "is held by the escrow, waiting for the recipient",
+  CLAIMED: "is paid to the recipient",
+  RECLAIMED: "is back with the sender",
+  EXPIRED: "is past its deadline and still held",
+};
+const statusLine = (value) => {
+  const key = String(value == null ? "" : value).toUpperCase();
+  if (STATUS_LINE[key]) return STATUS_LINE[key];
+  return value == null || value === "" ? "-" : "is " + String(value);
+};
+export { statusLabel, statusLine };
 
+export function createView(root) {
+  const $ = (sel) => root.querySelector(sel);
+  
 const set = (sel, text) => { const el = $(sel); if (el && el.textContent !== text) el.textContent = text; };
   const stage = $("#stage");
   const amountInput = $("[data-amount]");
@@ -309,9 +333,9 @@ const set = (sel, text) => { const el = $(sel); if (el && el.textContent !== tex
     /* ------------------------------------------------------------------ log */
     // never "idle" once there is a payment: the line says what state the money is in
     const stateLine = pay
-      // statusLabel already carries the whole sentence ("on the ledger", "not seen on the ledger
-      // yet"): appending "on the ledger" here printed it twice, which is what the render caught
-      ? "payment #" + pay.id + (payRead ? " is " + statusLabel(pay.status) : " is being read from the contract")
+      // statusLine phrases the state to follow the id ("payment #80 failed on the ledger"), which
+      // the cell label cannot do: gluing "is" onto it printed "is failed on the ledger"
+      ? "payment #" + pay.id + (payRead ? " " + statusLine(pay.status) : " is being read from the contract")
       : wallets
         ? "no payment yet: both wallets are ready, the recipient picks a route first"
         : "no payment yet: create the two wallets, then the recipient picks a route";

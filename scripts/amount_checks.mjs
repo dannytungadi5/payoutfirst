@@ -47,10 +47,23 @@ for (const stroops of [0, 1, 3, 10, 1000000, 1500000, 12345678, 999999999999999]
 }
 
 // seven decimals is the limit: eight is refused rather than rounded, and non-decimals are refused
-for (const bad of ["0.00000001", "1.23456789", "abc", "", "1e7", "-1", "1,5", "1.2.3", "  "]) {
+for (const bad of ["0.00000001", "1.23456789", "abc", "", "1e7", "-1", "1.2.3", "1.234,5", "1,234.5", "  "]) {
   let threw = false;
   try { stroopsFromDecimal(bad); } catch (e) { threw = true; }
   check(threw, `"${bad}" is refused, not rounded`);
+}
+
+// a comma is a decimal separator, and both entry points have to agree about it: the two pages used
+// to differ, one accepting "0,1" and the other refusing it, because the rewrite lived in one of them
+for (const typed of ["1,5", "0,1", "1.234,5", "1,234.5"]) {
+  const results = [];
+  for (const fn of [stroopsFromDecimal, stroopsFromAmount]) {
+    try { results.push(fn(typed)); } catch (e) { results.push("threw"); }
+  }
+  const accepted = results[0] === results[1];
+  const correct = typed === "1,5" ? 15000000 : typed === "0,1" ? 1000000 : null;
+  check(accepted && (correct === null ? results[0] === "threw" : results[0] === correct),
+    `"${typed}" reads the same through both entry points (${results.join(" / ")})`);
 }
 
 // the parser the pages use takes what a field holds: a string someone typed, or a number the page

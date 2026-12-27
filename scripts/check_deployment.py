@@ -17,6 +17,7 @@ Nothing here writes, signs or spends anything, so it needs no funded account, no
 setup.
 
     python3 scripts/check_deployment.py
+    python3 scripts/check_deployment.py --pre-deploy   # a tree that is not deployed yet
 
 Exit code 0 means every transaction was found, behaved as the evidence says, and invoked the contract the
 manifest records. Exit code 1 means at least one did not, and the table says which.
@@ -43,6 +44,12 @@ REFUSALS = os.path.join(ROOT, "evidence", "refusals.json")
 # different and much worse claim than "this page could not be fetched". Every fetch retries, and every
 # check that gives up says so in NOT_CHECKED.
 NOT_CHECKED = []
+
+# A tree that has not been deployed yet cannot be compared with the site, and running the comparison
+# anyway turns the whole script red for a reason that is not a defect. --pre-deploy skips exactly
+# those two checks, says so in the report, and leaves every other check and the exit code alone.
+PRE_DEPLOY = "--pre-deploy" in sys.argv[1:]
+PRE_DEPLOY_SKIPPED = []
 
 
 def _fetch(url, tries=4):
@@ -204,13 +211,20 @@ def check_build_stamp():
     except Exception as error:
         print("  staging/build.json could not be read in this clone: %s" % error)
         return 1
-    try:
-        live = json.loads(fetch_bytes(SITE + "/build.json").decode("utf-8"))
-    except Exception as error:
-        note_not_checked("build stamp", SITE + "/build.json", error)
-        return 0
+    if PRE_DEPLOY:
+        PRE_DEPLOY_SKIPPED.append("live build stamp: this tree is %s and has not been deployed, so "
+                                  "the site's stamp was not compared (--pre-deploy)" % local.get("tag"))
+        live = {}
+    else:
+        try:
+            live = json.loads(fetch_bytes(SITE + "/build.json").decode("utf-8"))
+        except Exception as error:
+            note_not_checked("build stamp", SITE + "/build.json", error)
+            return 0
 
-    if live.get("tag") == local.get("tag"):
+    if PRE_DEPLOY:
+        pass
+    elif live.get("tag") == local.get("tag"):
         print("  live build stamp: %s, same as this clone" % live.get("tag"))
     else:
         print("  live build stamp: %s, this clone is %s" % (live.get("tag"), local.get("tag")))
@@ -233,7 +247,12 @@ def check_build_stamp():
                   % (tag, ", ".join(sorted(set(re.findall(r"v1\.0\.[0-9]+", readme))) or ["no tag"])))
             failures += 1
 
+    if PRE_DEPLOY:
+        PRE_DEPLOY_SKIPPED.append("judge page bytes: the site is serving the previous build until this "
+                                  "tree is deployed, so the two were not compared (--pre-deploy)")
     try:
+        if PRE_DEPLOY:
+            raise RuntimeError("skipped by --pre-deploy")
         live_judge = fetch_bytes(SITE + "/judge")   # /judge.html answers 308 to this canonical URL
         with open(JUDGE, "rb") as handle:
             local_judge = handle.read()
@@ -244,7 +263,8 @@ def check_build_stamp():
                 hashlib.sha256(live_judge).hexdigest()[:12], hashlib.sha256(local_judge).hexdigest()[:12]))
             failures += 1
     except Exception as error:
-        note_not_checked("judge page", SITE + "/judge", error)
+        if not PRE_DEPLOY:
+            note_not_checked("judge page", SITE + "/judge", error)
     return failures
 
 
@@ -598,6 +618,13 @@ def check_wasm():
 
 
 def main():
+    # stdout is a pipe when this runs from CI or from another program, and a pipe buffers by block:
+    # a run that spent 100 seconds waiting on a dead network printed nothing at all, which reads as a
+    # hang rather than as a check in progress. Every line is flushed as it is written.
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
     with open(MANIFEST) as handle:
         manifest = json.load(handle)
 
@@ -727,18 +754,25 @@ def main():
         print("%d repository link(s) point at a ref this build is not." % link_failures)
         return 1
 
-    header_failures = check_headers_effect()
-    if header_failures:
-        print("%d header check(s) failed: the headers _headers declares are not the ones served." % header_failures)
+    # The header and file checks compare what the site serves with what this tree declares. Before a
+    # deploy the site is still the previous build, so both would report the whole tree as drifted:
+    # that is the deploy that has not happened, not a defect in the tree.
+    if PRE_DEPLOY:
+        PRE_DEPLOY_SKIPPED.append("served files and headers: the site is still the previous build, so "
+                                  "no file in staging/ was compared with what it serves (--pre-deploy)")
+    else:
+        header_failures = check_headers_effect()
+        if header_failures:
+            print("%d header check(s) failed: the headers _headers declares are not the ones served." % header_failures)
+
+        file_failures = check_every_file()
+        if file_failures:
+            print("%d served file(s) do not match this tree." % file_failures)
+            return 1
 
     function_failures = check_functions()
     if function_failures:
         print("%d function route(s) did not answer." % function_failures)
-
-    file_failures = check_every_file()
-    if file_failures:
-        print("%d served file(s) do not match this tree." % file_failures)
-        return 1
     print()
     wasm_failures = check_wasm()
     if wasm_failures:
@@ -747,11 +781,20 @@ def main():
     # A check this run could not perform is not a check that passed. The verdict names it, and the
     # exit code says the release is not verified rather than green.
     print()
+    if PRE_DEPLOY_SKIPPED:
+        print("NOT CHECKED by --pre-deploy (this tree is not deployed yet, so these cannot be compared):")
+        for line in PRE_DEPLOY_SKIPPED:
+            print("  - " + line)
+        print()
     if NOT_CHECKED:
         print("VERDICT: %d check(s) could not be performed, so this release is NOT verified:" % len(NOT_CHECKED))
         for line in NOT_CHECKED:
             print("  - " + line)
         return 3
+    if PRE_DEPLOY_SKIPPED:
+        print("VERDICT: every check that can run on an undeployed tree passed; %d comparison(s) were "
+              "skipped by --pre-deploy and are named above." % len(PRE_DEPLOY_SKIPPED))
+        return 0
     print("VERDICT: every check ran; nothing was left unchecked.")
     return 0
 

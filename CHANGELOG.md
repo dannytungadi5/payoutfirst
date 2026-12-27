@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.0.49 - 2026-12-27
+
+- A send whose answer never came was marked as unknown and nothing read the mark, so three places went
+  on to say "nothing was sent" about a send that may already have been on its way. The lock failure,
+  the reclaim failure and the embed's lock now each have that case of their own: the status is unknown,
+  the payment's status is read before anything else, and a second press waits for it. For a reclaim the
+  sentence says what a landed one would mean, and both buttons are left off until the read answers
+  (`staging/send.js`, `staging/payoutfirst-embed.js`, `staging/receive.js`).
+- The embed built its own copy of the recipient's authorization entry. It now asks the module that owns
+  it, `PF.signLockEntry`, which is the entry the receive page hands the sender; one lock in the embed is
+  two simulations instead of three, and there is one place to keep right
+  (`staging/payoutfirst-embed.js`).
+- The payment status reached the reader as an enum on `/send` ("LOCKED"). The status sentences moved to
+  module scope in `staging/pf-view.js` and are exported, the two pages paint them, and they cover the
+  payment's own states as well as the ledger's: a cell says "held by the escrow" and the line says
+  "payment #80 is held by the escrow, waiting for the recipient" (`staging/pf-view.js`,
+  `staging/send.js`). The embed's race sentence now names the button that is on the screen, and the
+  sentence for a payment line no longer glues "is" onto a label ("payment #80 is failed on the ledger"
+  is gone).
+- One reader decides what a decimal separator is: `normalizeDecimal` in `staging/pf-units.js`, used by
+  every parse, so "0,1" is one tenth on both pages and "1.234,5" is refused rather than guessed at.
+  `staging/send.js` carried its own rewrite of the comma, and `stroopsFromDecimal` refused it while
+  `stroopsFromAmount` accepted it (`staging/pf-units.js`, `staging/send.js`).
+- `scripts/check_deployment.py` compares the tree with the site, which a tree that has not been deployed
+  yet cannot pass. `--pre-deploy` skips exactly those comparisons, prints them as not checked with the
+  reason, and keeps the exit code honest for everything else; a run of the whole check without the flag
+  still fails on a tree the site is not serving. The script also flushes each line as it is written, so
+  a run waiting on a dead network reports progress instead of printing nothing for a hundred seconds
+  (`scripts/check_deployment.py`, `README.md`).
+- `README.md` says which checks need secrets: `scripts/refusals.mjs` needs two funded testnet keys and
+  rewrites `evidence/refusals.json`, so it is not part of the clean-clone verification. Everything else
+  in that section runs from a clean clone with no keys.
+- `scripts/error_checks.mjs` holds the unknown-send sentences to their readers: the marker has a reader
+  on every surface that can receive it, each branch says the status is unknown and points at the payment,
+  the lock branch comes before the sentence that claims nothing was sent, and the buttons are left off.
+
 ## v1.0.48 - 2026-12-27
 
 - The embed page had its own lock path, so every fix the sender page gained stopped at its door. It

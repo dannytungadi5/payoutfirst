@@ -85,5 +85,72 @@ check("the refusal says nothing was sent",
 check("the sender page also says a shortfall before the press",
   /this lock needs .* and this wallet holds/.test(sendSrc) && /Nothing has been sent/.test(sendSrc));
 
+
+/* ---------------------------------------------------------------- receive.js, the unknown send
+ * A claim whose send never answered is the one failure a reader can make worse by pressing again,
+ * and receive.js is not rendered by any other check. These assertions hold its wording and its
+ * button to each other: the sentence must forbid the second press, the raw transport text must not
+ * be printed for this case, and the button must be left off so the screen and the sentence agree.
+ */
+const receiveSrc = readFileSync(new URL("../staging/receive.js", import.meta.url), "utf8");
+const unknownAt = receiveSrc.indexOf("const unknown = e && e.unknown");
+check("receive.js has the unknown-send branch", unknownAt > 0);
+const unknownBlock = unknownAt > 0 ? receiveSrc.slice(unknownAt, unknownAt + 900) : "";
+check("the unknown sentence says the claim may or may not have been sent",
+  /may or may not have been sent/.test(unknownBlock));
+check("the unknown sentence forbids the second press",
+  /Do not press Claim again until that read answers/.test(unknownBlock));
+check("the unknown sentence prints no raw transport text",
+  /\(e && e\.unknown \? "" : PF\.readableError\(e\)\)/.test(unknownBlock));
+check("the unknown branch never says to try again",
+  !/\btry again\b/i.test(unknownBlock) && !/press (Claim )?again(?! until)/i.test(unknownBlock.replace(/Do not press Claim again/g, "")));
+check("a failed re-read points at the track page instead of a second press",
+  /open the track page for #/.test(receiveSrc));
+check("the claim button is left off after an unknown send",
+  /if \(!\(e && e\.unknown && !handled\)\) \$\("claim-do"\)\.disabled = false;/.test(receiveSrc));
+
+
+/* ------------------------------------------------- the send whose answer never came
+ * pf-peer.js marks this case with err.unknown. For a while nothing read that flag, so three places
+ * went on to say "nothing was sent" about a send that may have been on its way. These checks hold the
+ * marker to its readers: every surface that can receive it must say the status is unknown and send
+ * the reader to the payment before another press.
+ */
+const peerSrc = readFileSync(new URL("../staging/pf-peer.js", import.meta.url), "utf8");
+check("pf-peer.js marks a send whose answer never came", /err\.unknown = true;/.test(peerSrc));
+const readers = ["send.js", "receive.js", "payoutfirst-embed.js"]
+  .map((f) => readFileSync(new URL("../staging/" + f, import.meta.url), "utf8"));
+check("every surface that can receive it reads it",
+  readers.every((src) => /e && e\.unknown/.test(src)),
+  "a marker with no reader is how \"nothing was sent\" got printed about a send that may have gone out");
+
+const lockBlockAt = sendSrc.indexOf("function lockFailure(e) {");
+const lockBlock = lockBlockAt >= 0 ? sendSrc.slice(lockBlockAt, lockBlockAt + 3000) : "";
+check("the lock failure has an unknown branch", /if \(e && e\.unknown\) \{/.test(lockBlock));
+check("the unknown lock sentence says the status is unknown",
+  /cannot tell whether it was sent/.test(lockBlock));
+check("the unknown lock sentence sends the reader to the payment first",
+  /Read the payment's status below before pressing anything/.test(lockBlock));
+check("the unknown lock branch comes before the nothing-was-sent fallback",
+  lockBlockAt >= 0
+  && lockBlock.indexOf("e.unknown") >= 0
+  && lockBlock.indexOf("e.unknown") < lockBlock.indexOf("Nothing was sent by this click"));
+
+const reclaimAt = sendSrc.indexOf("function reclaimFailure(e) {");
+const reclaimBlock = reclaimAt >= 0 ? sendSrc.slice(reclaimAt, reclaimAt + 1200) : "";
+check("the reclaim failure has an unknown branch", reclaimAt >= 0 && /if \(e && e\.unknown\) \{/.test(reclaimBlock));
+check("the unknown reclaim sentence says what a landed reclaim would mean",
+  /the reclaim already happened and there is nothing to repeat/.test(reclaimBlock));
+check("the reclaim button is left off after an unknown send",
+  /if \(!\(e && e\.unknown\)\) \$\("reclaim"\)\.disabled = false;/.test(sendSrc));
+
+const embedCatchAt = embedSrc.indexOf("} catch (e) {\n    if (e && e.footprintRace) {");
+const embedCatch = embedCatchAt >= 0 ? embedSrc.slice(embedCatchAt, embedCatchAt + 2000) : "";
+check("the embed's lock catch has an unknown branch", /\} else if \(e && e\.unknown\) \{/.test(embedCatch));
+check("the embed never calls an unknown send a refusal",
+  embedCatch.indexOf("e.unknown") >= 0 && embedCatch.indexOf("e.unknown") < embedCatch.indexOf('"lock refused: "'));
+check("the embed's unknown sentence says the status is unknown",
+  /cannot tell whether it was sent/.test(embedCatch));
+
 console.log(failed ? failed + " check(s) failed" : "all checks passed");
 process.exit(failed ? 1 : 0);

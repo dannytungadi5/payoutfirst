@@ -855,7 +855,10 @@ async function lock() {
     // call removes.
     const senderKp = S.Keypair.fromSecret(state.wallet.sender.secret);
     const recipientKp = S.Keypair.fromSecret(state.wallet.recipient.secret);
-    const recipientEntry = await recipientEntryFor(lockArgs, recipientKp, senderKp);
+    // the recipient's entry comes from the module that owns it, the same one the receive page hands
+    // the sender: this file used to build its own copy, which meant a third simulation per lock and
+    // a second place to keep right
+    const recipientEntry = (await PF.signLockEntry({ keypair: recipientKp, args: lockArgs })).entry;
     const sendLock = state.lockAgain ? PF.signLockAgain : PF.submitLock;
     const res = await sendLock({ args: lockArgs, recipientEntry, senderKeypair: senderKp });
     state.lockAgain = false;
@@ -870,40 +873,21 @@ async function lock() {
     if (e && e.footprintRace) {
       // a lost race is not a refusal to report and forget: the second attempt is the reader's press
       state.lockAgain = true;
-      state.log = "another payment landed first, so the escrow's payment number moved after this lock was simulated and the host refused the write. Nothing was locked, and this page sent nothing a second time. Press Lock again to simulate this lock once more and sign it once.";
+      state.log = "another payment landed first, so the escrow's payment number moved after this lock was simulated and the host refused the write. Nothing was locked, and this page sent nothing a second time. Press Simulate and sign again to simulate this lock once more and sign it once.";
     } else if (e && e.writeFailed) {
       state.log = "the lock transaction landed on chain and failed: the escrow's storage refused a write, and this page will not claim to know why. Nothing was locked. The ledger's own record is " + txLink(e.hash);
     } else if (e && e.landed) {
       state.log = "the lock transaction landed on chain and failed, so nothing was locked: " + (e.detail || "the ledger's own reason could not be read") + ". The network fee for that attempt was spent. " + txLink(e.hash);
+    } else if (e && e.unknown) {
+      // the one case where a refusal is not a refusal: the send may be on its way, so this page does
+      // not tell the reader to press again before the payment's status has been read
+      state.log = "the network did not answer this lock, so this page cannot tell whether it was sent: it may already be on its way to the escrow. Read the payment's status below before pressing again. If a new payment appears, the lock landed and there is nothing to send; if none appears, it did not land and the attempt is yours to repeat.";
     } else {
       state.log = "lock refused: " + readableError(e);
     }
   }
   state.busy = null;
   paint();
-}
-
-/* The recipient's authorization entry for a lock, signed by the recipient key this demo holds. It is
- * the same thing the receive page hands the sender, so the embed and the two-browser flow go through
- * one lock path. */
-async function recipientEntryFor(args, recipientKp, senderKp) {
-  const S = await sdk();
-  const server = rpcServer();
-  const source = await server.getAccount(senderKp.publicKey());
-  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: cfg.passphrase })
-    .addOperation(new S.Contract(cfg.escrow).call("lock", ...args)).setTimeout(180).build();
-  const sim = await server.simulateTransaction(tx);
-  if (S.rpc.Api.isSimulationError(sim)) throw new Error(readableError(sim.error));
-  const wanted = (sim.result && sim.result.auth) || [];
-  const mine = wanted.find((entry) => {
-    try {
-      const node = entry.credentials.address || entry.credentials.addressV2;
-      return node && node.address && S.Address.fromScAddress(node.address).toString() === recipientKp.publicKey();
-    } catch (err) { return false; }
-  });
-  if (!mine) throw new Error("the lock does not ask for the recipient's signature, so this page cannot sign it");
-  const head = await server.getLatestLedger();
-  return S.authorizeEntry(mine, recipientKp, head.sequence + 720, cfg.passphrase);
 }
 
 async function claim() {

@@ -178,13 +178,13 @@ Prerequisites, in the versions this was run with:
 - Stellar CLI 30.1.0. A plain `cargo build --target wasm32v1-none --release` stops with "soroban-sdk requires stellar-cli v30.0.0+ to build a contract", so build with `stellar contract build`.
 - Python 3.10 with `python3 -m pip install -r requirements.txt` (stellar-sdk 17.1.0). The verifier also imports `cryptography` (51.0.1 here) for the P-256 check.
 
-Clone the repository and check out the tag this branch is built on, `v1.0.48`. The branch
+Clone the repository and check out the tag this branch is built on, `v1.0.49`. The branch
 `feat/net-floor-contract-v1.0.28` is pushed and carries this tag, so the tag is the tree below:
 
 ```
 git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
-git checkout v1.0.48
+git checkout v1.0.49
 ```
 
 Build both contracts:
@@ -237,6 +237,14 @@ python3 scripts/check_deployment.py
 ```
 
 Expected: the contract ids with the first bytes of their wasm hashes, then a table of the twelve transactions in `evidence/testnet-state-manifest.json`, each one marked `SUCCESS` or `FAILED as the evidence says` and each one's contract compared with the manifest's escrow, then `All 12 transactions were found on testnet, behaved as the evidence says, and invoked the contract this manifest records`, exit code 0. The contract column is read back from each transaction's own operation, so a hash from an earlier deployment fails this check instead of passing it; `evidence/refusals.json` is held to the same rule. It reads Stellar testnet and Horizon, and it checks each transaction against `evidence/refusals.json`. It signs nothing, sends nothing and spends nothing.
+
+A tree that is not deployed yet cannot be compared with the site, so that comparison is the one part of this check that needs the deploy. Run it with `--pre-deploy` before a deploy and the script skips exactly those two comparisons, prints them as not checked and why, and keeps its exit code honest for every other check:
+
+```
+python3 scripts/check_deployment.py --pre-deploy
+```
+
+`scripts/refusals.mjs` needs two funded testnet keys in `PF_SENDER_SECRET` and `PF_RECIPIENT_SECRET`, and it is not part of the clean-clone verification for that reason: without them it stops and says so rather than running. It also submits real transactions, so running it rewrites `evidence/refusals.json`. Everything else in this section runs from a clean clone with no keys.
 
 The testnet regression scripts (`scripts/escrow_cases.py`, `escrow_demo_round.py`, `p3_run.py`, `p3_account.py`, `relayer_claim.py`, `make_receipt.py`) do not run from a clean clone. They read `keys/state-*.json`, which holds funded testnet secret keys and is not in the repository, so `python3 scripts/escrow_cases.py` stops before it does anything and prints what is missing, where it looked, and the two ways forward: `python3 scripts/check_deployment.py` to check what is already on testnet without keys, or `python3 scripts/escrow_testnet.py` to make a fresh deployment. Re-running them means funding new testnet accounts, writing that state file and issuing a fresh test token first. It is a setup job, not a single command. The transactions and receipts they produced are the ones recorded above.
 

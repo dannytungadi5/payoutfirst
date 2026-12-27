@@ -694,7 +694,11 @@ async function claim() {
       if (e && e.unknown) why += "The payment could not be read either, so open the track page for #" + state.payment.id + " and read its status there before pressing anything. ";
     }
     if (!handled) say($("claim-log"), why, "bad");
-    $("claim-do").disabled = false;
+    // the sentence above tells the reader not to press again until the payment is read, so the
+    // button is left off for that case: a lit button beside that sentence is an invitation to
+    // claim twice. A send whose answer never came is the only case that keeps it off; every other
+    // refusal is one the reader can act on.
+    if (!(e && e.unknown && !handled)) $("claim-do").disabled = false;
   }
   state.busy = false;
 }
