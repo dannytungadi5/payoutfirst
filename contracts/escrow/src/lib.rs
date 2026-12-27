@@ -24,6 +24,12 @@ pub const BPS_DENOM: u32 = 10_000;
 /// The highest fee any channel may charge. A channel that asks for more is refused.
 pub const MAX_CHANNEL_BPS: u32 = 250;
 
+/// The longest deadline this contract accepts, in seconds. The escrow stores an entry's time to
+/// live as `(deadline - now + grace) / 5` in a `u32`, so a deadline far enough out could wrap that
+/// value and leave the entry expiring before its own deadline. Thirty days keeps the arithmetic
+/// well inside the type, and a payout rail has no use for a quote a year out.
+pub const MAX_DEADLINE_SECONDS: u64 = 30 * 24 * 60 * 60;
+
 /// Fee per payout channel, in basis points of the amount the recipient receives.
 /// These are the same numbers the page shows, so the screen and the chain cannot disagree.
 pub fn default_channel_bps(channel: &Symbol) -> Option<u32> {
@@ -92,6 +98,8 @@ pub enum Error {
     FloorNegative = 23,
     /// A payout id must be greater than zero.
     PayoutIdInvalid = 24,
+    /// The deadline is further out than this contract accepts.
+    DeadlineTooFar = 25,
 }
 
 /// One payout path: where the money goes, what share of the locked amount it carries, and the
@@ -265,8 +273,12 @@ impl PayoutFirstEscrow {
         if net_amount <= 0 {
             soroban_sdk::panic_with_error!(&env, Error::AmountNotPositive);
         }
-        if deadline <= env.ledger().timestamp() {
+        let now = env.ledger().timestamp();
+        if deadline <= now {
             soroban_sdk::panic_with_error!(&env, Error::DeadlineNotInFuture);
+        }
+        if deadline > now + MAX_DEADLINE_SECONDS {
+            soroban_sdk::panic_with_error!(&env, Error::DeadlineTooFar);
         }
         if floor < 0 {
             soroban_sdk::panic_with_error!(&env, Error::FloorNegative);

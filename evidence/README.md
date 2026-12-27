@@ -1,6 +1,6 @@
 # Evidence
 
-This branch deploys its own escrow (`CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV`) and its own PFT asset contract (`CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C`). `b-net-floor.json` is the canonical record for this build: the deployment, the parties, and the seven testnet proofs (a bank lock, a two-leg split, a cash pickup, a keep-as-PFT lock and their claims, a reclaim, a lock refused below the recipient's floor, and a claim refused without the recipient's signature). The files below it are the record of the earlier deployment, kept as it was.
+This branch deploys its own escrow (`CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV`) and its own PFT asset contract (`CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C`). `b-net-floor.json` is the only canonical record for this build: the deployment, the parties, and the seven testnet proofs (a bank lock, a two-leg split, a cash pickup, a keep-as-PFT lock and their claims, a reclaim, a lock refused below the recipient's floor, and a claim refused without the recipient's signature). The files below it are the record of the earlier deployment, kept as it was: `receipt-8.json`, `receipt-8-v2.json`, `receipt-60.json`, `refusals.json`, `judge-run.json`, `judge-run-109.json`, `judge-run-2026-12-25.json`, `testnet-state-manifest.json`, `escrow-contract.json`, `policy-account.json` and the rest describe the older contract and are not part of this build.
 
 # What each evidence file is
 

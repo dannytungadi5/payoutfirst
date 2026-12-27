@@ -40,7 +40,7 @@ def get(url):
         return json.load(handle)
 
 
-SITE = "https://payoutfirst-staging.pages.dev"
+SITE = "https://payoutfirst-b-staging.pages.dev"
 BUILD = os.path.join(ROOT, "staging", "build.json")
 JUDGE = os.path.join(ROOT, "staging", "judge.html")
 

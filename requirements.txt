@@ -1,2 +1,2 @@
-stellar-sdk>=17,<18
-cryptography>=41
+stellar-sdk==17.1.0
+cryptography==51.0.1

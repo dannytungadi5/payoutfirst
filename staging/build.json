@@ -1,5 +1,5 @@
 {
-  "tag": "v1.0.28",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/releases/tag/v1.0.28",
-  "note": "This stamp names the tag this build was cut from, and the commit behind it. The repository's own tests are the ones in the tree at that tag, and anyone can run them again from it; this stamp does not claim a CI run on the release page, because a tag is not guaranteed to have one. scripts/check_deployment.py compares the build stamp the live site serves against this tree's staging/build.json, the bytes of the judge page the live site serves against this tree's staging/judge.html, every other file in staging/ against the same path here, and every route under functions/api/ against the URL Pages answers it on. _headers and _redirects are read by Pages at build time and are not served as files, so what is checked is their effect: the HSTS header on / and the CSP on /send, as the site actually sends them. It does not re-derive the wasm: it reports the hash this tree builds when there is a build, and says plainly when there is not."
+  "tag": "jalur-b",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/feat/net-floor-contract",
+  "note": "jalur B build: the net-floor escrow deployed as CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV, with the staging folder in this tree served at https://payoutfirst-b-staging.pages.dev"
 }

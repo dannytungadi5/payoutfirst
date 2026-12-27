@@ -477,7 +477,7 @@ fn an_assertion_for_another_challenge_is_refused() {
     let mut signature = pinned_assertion(&a.env);
     signature.client_data_json = Bytes::from_slice(
         &a.env,
-        b"{\"type\":\"webauthn.get\",\"challenge\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"origin\":\"https://payoutfirst.test\"}",
+        b"{\"type\":\"webauthn.get\",\"challenge\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"origin\":\"https://payoutfirst.test\",\"crossOrigin\":false}",
     );
     assert_eq!(check(&a, signature, &contexts), Err(Error::BadChallenge));
 }

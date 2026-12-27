@@ -112,7 +112,7 @@
 
   <h2>Read it yourself</h2>
   <p>No key and no setup:</p>
-  <pre><code>python3 scripts/policy_read.py CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN
+  <pre><code>python3 scripts/policy_read.py CDH4OGH7VIZKPSFBZF66MTCYFTZDVZAIBBH4X2YKZSXXR2RH2KNCHO7J
 python3 scripts/policy_read.py CCL2NG555WC76OIIGR2H6AQ6TPEB3A4AFJ4543X3MAVITDDJ3DNAQNYA</code></pre>
   <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>. The three transactions from the second account, with the error each one carried, are also in <code>evidence/policy-account.json</code>.</p>
 </main>
@@ -165,7 +165,7 @@ try {
   const tr = document.createElement("tr");
   const td = document.createElement("td");
   td.colSpan = 2;
-  td.textContent = "The policy file could not be read just now (" + e.message + "), so no value is shown. A stale number is not the policy: reload, or read the contract yourself with python3 scripts/policy_read.py CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN.";
+  td.textContent = "The policy file could not be read just now (" + e.message + "), so no value is shown. A stale number is not the policy: reload, or read the contract yourself with python3 scripts/policy_read.py CDH4OGH7VIZKPSFBZF66MTCYFTZDVZAIBBH4X2YKZSXXR2RH2KNCHO7J.";
   tr.appendChild(td);
   rows.appendChild(tr);
   note.textContent = "";

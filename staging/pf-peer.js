@@ -465,7 +465,9 @@ export async function readPayment(id) {
     quoteHash: hex(p.quote_hash),
     expiry: Number(p.expiry),
     dest: String(p.dest),
-    legs: (p.legs || []).map((l) => ({ to: String(l.to), bps: Number(l.bps) })),
+    floor: Number(p.floor || 0),
+    payoutId: String(p.payout_id),
+    legs: (p.legs || []).map((l) => ({ to: String(l.to), bps: Number(l.bps), min_net: Number(l.min_net || 0) })),
   };
 }
 
@@ -557,8 +559,9 @@ export const bytes32 = (bytes) => sdkSync().nativeToScVal(bytes, { type: "bytes"
 
 export function legsScVal(legs) {
   const S = sdkSync();
-  return S.xdr.ScVal.scvVec(legs.map(([to, bps]) => S.xdr.ScVal.scvMap([
+  return S.xdr.ScVal.scvVec(legs.map(([to, bps, minNet]) => S.xdr.ScVal.scvMap([
     new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(Number(bps), { type: "u32" }) }),
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("min_net"), val: i128(minNet || 0) }),
     new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: S.nativeToScVal(String(to), { type: "address" }) }),
   ])));
 }
@@ -943,7 +946,9 @@ export async function claimPayment({ id, keypair }) {
     i128(p.net),
     i128(p.fee),
     u64(p.expiry),
-    legsScVal(p.legs.map((l) => [l.to, l.bps])),
+    legsScVal(p.legs.map((l) => [l.to, l.bps, l.min_net])),
+    addr(CFG.token),
+    u64(p.payoutId),
   ];
   return submit("claim_to", args, [keypair]);
 }

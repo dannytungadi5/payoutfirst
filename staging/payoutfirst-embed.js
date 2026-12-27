@@ -298,8 +298,9 @@ const addr = (a) => state.S.nativeToScVal(a, { type: "address" });
 
 function legsScVal(legs) {
   const S = state.S;
-  return S.xdr.ScVal.scvVec(legs.map(([to, bps]) => S.xdr.ScVal.scvMap([
+  return S.xdr.ScVal.scvVec(legs.map(([to, bps, minNet]) => S.xdr.ScVal.scvMap([
     new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(bps, { type: "u32" }) }),
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("min_net"), val: i128(minNet || 0) }),
     new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: S.nativeToScVal(to, { type: "address" }) }),
   ])));
 }
@@ -557,7 +558,9 @@ async function readPayment(id) {
     expiry: Number(p.expiry),
     route: String(p.route || ""),
     dest: String(p.dest || ""),
-    legs: (p.legs || []).map((l) => ({ to: l.to, bps: Number(l.bps) })),
+    floor: Number(p.floor || 0),
+    payoutId: String(p.payout_id),
+    legs: (p.legs || []).map((l) => ({ to: l.to, bps: Number(l.bps), min_net: Number(l.min_net || 0) })),
     quoteHash: Array.from(p.quote_hash || []).map((b) => Number(b).toString(16).padStart(2, "0")).join(""),
   };
 }
@@ -810,6 +813,8 @@ async function lock() {
       u64(deadline),
       legsScVal(legs),
       addr(dest),
+      i128(0),
+      u64(Math.floor(Math.random() * 9007199254740991) + 1),
     ], [S.Keypair.fromSecret(state.wallet.sender.secret), S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     state.payment = { id: String(res.returned) };
     localStorage.setItem(LS.payment, JSON.stringify({ id: String(res.returned) }));
@@ -842,6 +847,8 @@ async function claim() {
       i128(p.fee),
       u64(p.expiry),
       legsScVal(legs),
+      addr(cfg.token),
+      u64(p.payoutId),
     ], [S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     addTx("claim", res.hash);
     state.log = "the recipient claimed payment #" + p.id + " - tx " + res.hash.slice(0, 10) + "...";

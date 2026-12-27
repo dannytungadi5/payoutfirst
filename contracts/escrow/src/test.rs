@@ -4,8 +4,22 @@ extern crate std;
 use super::*;
 use soroban_sdk::{
     testutils::{Address as _, Events as _, Ledger as _, MockAuth, MockAuthInvoke, MuxedAddress as _},
-    token, Address, BytesN, Env, IntoVal, MuxedAddress, Symbol, TryFromVal, Val, Vec,
+    token, Address, BytesN, Env, InvokeError, IntoVal, MuxedAddress, Symbol, TryFromVal, Val, Vec,
 };
+
+/// The contract error a refused call answered with. A refusal is only proven by its code: a call
+/// that fails for another reason is a different test result.
+macro_rules! refused {
+    ($call:expr) => {{
+        let answered = $call.err().expect("expected a refusal, the call went through");
+        let text = std::format!("{:?}", answered);
+        let hash = text.find('#').expect("the refusal did not come from the contract");
+        let rest = &text[hash + 1..];
+        let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+        rest[..end].parse::<u32>().expect("the refusal carried no error code")
+    }};
+}
+
 
 struct Fixture {
     env: Env,
@@ -22,8 +36,6 @@ struct Fixture {
 /// between `mock_all_auths` and an explicit list of signatures.
 fn setup() -> Fixture {
     let env = Env::default();
-    // Mocked while the test token is minted. A test that needs to check a refusal replaces this
-    // with an explicit list of signatures through `env.mock_auths`.
     env.mock_all_auths();
     let treasury = Address::generate(&env);
     let contract = env.register(PayoutFirstEscrow, PayoutFirstEscrowArgs::__constructor(&treasury));
@@ -409,7 +421,20 @@ fn a_second_settlement_is_refused() {
     f.env.ledger().with_mut(|li| li.timestamp = 1_000_100);
     claim_of(&f, &locked, 2);
     assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("CLAIMED"));
-    assert!(try_claim_of(&f, &locked, 2));
+    assert_eq!(
+        refused!(f.client.try_claim_to(
+            &locked.id,
+            &locked.to,
+            &quote(&f.env, 2),
+            &locked.net,
+            &locked.fee,
+            &locked.deadline,
+            &locked.legs,
+            &f.token,
+            &locked.payout_id,
+        )),
+        Error::AlreadySettled as u32
+    );
     // The second call moved nothing.
     let token = token::Client::new(&f.env, &f.token);
     assert_eq!(token.balance(&f.destination), 2_000_000_000);
@@ -609,9 +634,8 @@ fn a_lock_below_the_recipients_floor_is_refused() {
     let f = setup();
     let token = token::Client::new(&f.env, &f.token);
     // 200.00 net against a 250.00 floor: the recipient would receive less than they agreed to.
-    assert!(f
-        .client
-        .try_lock(
+    assert_eq!(
+        refused!(f.client.try_lock(
             &f.sender,
             &f.recipient,
             &f.token,
@@ -623,8 +647,9 @@ fn a_lock_below_the_recipients_floor_is_refused() {
             &MuxedAddress::from(f.destination.clone()),
             &2_500_000_000,
             &21,
-        )
-        .is_err());
+        )),
+        Error::BelowFloor as u32
+    );
     // Nothing was locked and no money moved.
     assert_eq!(f.client.count(), 0);
     assert_eq!(token.balance(&f.sender), 10_000_0000000);
@@ -667,9 +692,8 @@ fn a_split_leg_below_its_own_floor_is_refused() {
     let mut legs = Vec::new(&f.env);
     legs.push_back(Leg { to: f.destination.clone(), bps: 9_500, min_net: 0 });
     legs.push_back(Leg { to: second.clone(), bps: 500, min_net: 200_000_000 });
-    assert!(f
-        .client
-        .try_lock(
+    assert_eq!(
+        refused!(f.client.try_lock(
             &f.sender,
             &f.recipient,
             &f.token,
@@ -681,8 +705,9 @@ fn a_split_leg_below_its_own_floor_is_refused() {
             &MuxedAddress::from(f.destination.clone()),
             &0,
             &24,
-        )
-        .is_err());
+        )),
+        Error::LegBelowFloor as u32
+    );
     assert_eq!(f.client.count(), 0);
 
     // The same split with the second leg's floor at the 10.00 it actually receives is allowed.
@@ -737,9 +762,8 @@ fn a_reused_payout_id_is_refused() {
     let f = setup();
     let _first = lock_at(&f, &symbol_short!("bank"), 31, 0, 777);
     // The same payout id cannot be bound to a second payment.
-    assert!(f
-        .client
-        .try_lock(
+    assert_eq!(
+        refused!(f.client.try_lock(
             &f.sender,
             &f.recipient,
             &f.token,
@@ -751,8 +775,9 @@ fn a_reused_payout_id_is_refused() {
             &MuxedAddress::from(f.destination.clone()),
             &0,
             &777,
-        )
-        .is_err());
+        )),
+        Error::PayoutIdReused as u32
+    );
     assert_eq!(f.client.count(), 1);
     // A different payout id is a different payment and is allowed.
     let second = lock_at(&f, &symbol_short!("bank"), 33, 0, 778);
@@ -786,9 +811,8 @@ fn a_claim_with_another_token_is_refused() {
     let f = setup();
     let locked = lock_one_leg(&f, &symbol_short!("bank"), 35);
     let other = f.env.register_stellar_asset_contract_v2(Address::generate(&f.env)).address();
-    assert!(f
-        .client
-        .try_claim_to(
+    assert_eq!(
+        refused!(f.client.try_claim_to(
             &locked.id,
             &locked.to,
             &quote(&f.env, 35),
@@ -798,8 +822,9 @@ fn a_claim_with_another_token_is_refused() {
             &locked.legs,
             &other,
             &locked.payout_id,
-        )
-        .is_err());
+        )),
+        Error::TokenMismatch as u32
+    );
     assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
 }
 
@@ -807,9 +832,8 @@ fn a_claim_with_another_token_is_refused() {
 fn a_claim_with_another_payout_id_is_refused() {
     let f = setup();
     let locked = lock_one_leg(&f, &symbol_short!("bank"), 36);
-    assert!(f
-        .client
-        .try_claim_to(
+    assert_eq!(
+        refused!(f.client.try_claim_to(
             &locked.id,
             &locked.to,
             &quote(&f.env, 36),
@@ -819,8 +843,9 @@ fn a_claim_with_another_payout_id_is_refused() {
             &locked.legs,
             &f.token,
             &(locked.payout_id + 1),
-        )
-        .is_err());
+        )),
+        Error::PayoutIdMismatch as u32
+    );
     assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
 }
 
@@ -854,6 +879,44 @@ fn a_claim_authorised_by_someone_else_is_refused() {
     assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
 }
 
+
+#[test]
+fn a_deadline_further_out_than_thirty_days_is_refused() {
+    let f = setup();
+    let far = 1_000_000 + MAX_DEADLINE_SECONDS + 1;
+    assert_eq!(
+        refused!(f.client.try_lock(
+            &f.sender,
+            &f.recipient,
+            &f.token,
+            &2_000_000_000,
+            &symbol_short!("bank"),
+            &quote(&f.env, 41),
+            &far,
+            &one_leg(&f.env, &f.destination),
+            &MuxedAddress::from(f.destination.clone()),
+            &0,
+            &41,
+        )),
+        Error::DeadlineTooFar as u32
+    );
+    // The longest deadline the contract accepts still locks.
+    let edge = 1_000_000 + MAX_DEADLINE_SECONDS;
+    let id = f.client.lock(
+        &f.sender,
+        &f.recipient,
+        &f.token,
+        &2_000_000_000,
+        &symbol_short!("bank"),
+        &quote(&f.env, 42),
+        &edge,
+        &one_leg(&f.env, &f.destination),
+        &MuxedAddress::from(f.destination.clone()),
+        &0,
+        &42,
+    );
+    assert_eq!(f.client.payment_view(&id).expiry, edge);
+}
 
 /* ---------------------------------------------------------------- property tests
  *

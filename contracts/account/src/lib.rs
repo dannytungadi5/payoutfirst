@@ -288,6 +288,19 @@ fn check_auth(
         if !contains(&client_data, &origin_needle) {
             return Err(Error::BadClientData);
         }
+        // A cross-origin assertion, or one made for another top-level site, is refused: the policy
+        // belongs to this origin and nowhere else.
+        if !contains(&client_data, &Bytes::from_slice(&env, b"\"crossOrigin\":false")) {
+            return Err(Error::BadClientData);
+        }
+        if contains(&client_data, &Bytes::from_slice(&env, b"\"topOrigin\":\"")) {
+            let mut top_needle = Bytes::from_slice(&env, b"\"topOrigin\":\"");
+            top_needle.append(&origin);
+            top_needle.append(&Bytes::from_slice(&env, b"\""));
+            if !contains(&client_data, &top_needle) {
+                return Err(Error::BadClientData);
+            }
+        }
         let mut challenge_needle = Bytes::from_slice(&env, b"\"challenge\":\"");
         challenge_needle.append(&b64url(&env, &BytesN::from_array(&env, &payload)));
         challenge_needle.append(&Bytes::from_slice(&env, b"\""));
@@ -383,6 +396,13 @@ fn apply_policy(
                     let legs = Vec::<Leg>::try_from_val(env, &call.args.get(7).unwrap())
                         .map_err(|_| Error::BadClaimArgs)?;
                     check_legs(&legs, allowlist)?;
+                    // The destination the payment is locked to is held to the allowlist as well,
+                    // not only the legs: a lock that pays somewhere else is refused here.
+                    let dest = MuxedAddress::try_from_val(env, &call.args.get(8).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    if !allowed(&dest.address(), allowlist) {
+                        return Err(Error::DestinationNotAllowed);
+                    }
                     // The floor this account co-signs has to be a real floor, and the payment has
                     // to be able to meet it: the account refuses to sign a lock whose net is
                     // below the floor it is being asked to accept.
