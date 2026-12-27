@@ -1,27 +1,22 @@
-/* The channel ids the escrow stores against the names the pages offer. Same four names the
- * recipient picks from, so a reader never sees "usdc" for the route they chose as "Keep as PFT". */
-const ROUTE_NAMES = { bank: "Bank transfer", ewallet: "E-wallet", cash: "Cash pickup", usdc: "Keep as PFT" };
-const routeName = (id) => ROUTE_NAMES[String(id)] || String(id || "\u2014");
-
-// The receipt the judge page walks: payment 109, copied from the link that page prints, which the
+// The receipt the judge page walks: payment 1, copied from the link that page prints, which the
 // page itself builds by reading the escrow contract and both transactions. It is the default here so
 // a reader who opens this page with no receipt in the URL starts from the payment the route names.
 const JUDGE_RECEIPT = {
   "kind": "payoutfirst.receipt.chain.v1",
   "network": "testnet",
   "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
-  "payment_id": 109,
-  "quote_hash": "90bcac092f1f53c82a831123ea66f2eb7f0725b9e08f0bf1cbf6f83536b54bd0",
-  "sender": "GCSNSAPZJODHPE6ETYPV2BCBKMAK3WHBU3LFDJXYCRVKHJXS4VS322E2",
-  "recipient": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",
-  "account": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",
-  "net": "10000000",
-  "fee": "125000",
-  "deadline": "1798262640",
-  "payout_address": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",
+  "payment_id": 1,
+  "quote_hash": "37183b0dbdafbe995cad7c1d20b7382000b69608278e67c862df0f636bcec523",
+  "sender": "GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN",
+  "recipient": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
+  "account": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
+  "net": "2000000000",
+  "fee": "25000000",
+  "deadline": "1798341940",
+  "payout_address": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
   "legs": [
     {
-      "to": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",
+      "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
       "bps": 10000
     }
   ],
@@ -29,11 +24,11 @@ const JUDGE_RECEIPT = {
   "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
   "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
   "settlement_kind": "claim",
-  "settlement_tx": "fd13d11fd52d90afcd3c2c7b9c320b9f84fb8c2a2b3bb26508ef9c7c1a6191e7",
-  "settlement_ledger": 6447471,
-  "claim_closed_at": "2026-12-26T04:56:55Z",
-  "lock_tx": "a7ea4224b7ac45c9dae150bf9964890874bb32a3422d0ebc4e1344dc2a33f0df",
-  "lock_ledger": 6447466
+  "settlement_tx": "fdb85f3d07595549cfc15e6c7566c64e4d6c5009c7d68b3bd33d83788cded824",
+  "settlement_ledger": 6462951,
+  "claim_closed_at": "2026-12-27T02:26:55Z",
+  "lock_tx": "5f02061146b412d544550c841b0c62f7e24816c301f1afc9f7dad1af8d845b56",
+  "lock_ledger": 6462937
 };
 
 const V1_RECEIPT = {
@@ -484,11 +479,9 @@ async function run() {
   // the label of every value that disagrees, so the verdict can name them instead of pointing at a
   // list the reader has to scan
   const badFields = [];
-  const compare = (label, receiptValue, chainValue, show) => {
+  const compare = (label, receiptValue, chainValue) => {
     const same = normal(receiptValue) === normal(chainValue);
-    // the comparison is on the stored ids; only what is printed goes through the display name
-    const f = show || ((v) => v);
-    line(same ? "pass" : "fail", label, `receipt ${f(normal(receiptValue))} · chain ${f(normal(chainValue))}`);
+    line(same ? "pass" : "fail", label, `receipt ${normal(receiptValue)} · chain ${normal(chainValue)}`);
     if (!same) badFields.push(label);
     return same;
   };
@@ -496,7 +489,7 @@ async function run() {
   if (view) {
     matches = compare("Net amount", p.net, view.net_amount) && matches;
     matches = compare("Fee", p.fee, view.fee) && matches;
-    matches = compare("Channel", p.channel, view.route, routeName) && matches;
+    matches = compare("Channel", p.channel, view.route) && matches;
     matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
     matches = compare("Payout address (the destination the lock records, and the field the verdict keys on)", p.payout_address, view.dest) && matches;
     matches = compare("Payout id (muxed id)", p.payout_id === undefined ? null : p.payout_id, view.dest_muxed_id) && matches;

@@ -1,14 +1,18 @@
+# Evidence
+
+This branch deploys its own escrow (`CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV`) and its own PFT asset contract (`CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C`). `b-net-floor.json` is the canonical record for this build: the deployment, the parties, and the seven testnet proofs (a bank lock, a two-leg split, a cash pickup, a keep-as-PFT lock and their claims, a reclaim, a lock refused below the recipient's floor, and a claim refused without the recipient's signature). The files below it are the record of the earlier deployment, kept as it was.
+
 # What each evidence file is
 
 The escrow contract this build deploys and that the live pages call is
-`CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3` on Stellar testnet. A file is canonical for this build only if it names that contract, or if
+`CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV` on Stellar testnet. A file is canonical for this build only if it names that contract, or if
 it is the run log for the current commit. Everything else here is a record of an earlier deployment
 or an earlier run, kept because deleting it would hide work that was really done. None of it is a
 claim about the build being submitted.
 
 You can check the split yourself:
 
-    grep -l CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3 evidence/*
+    grep -l CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV evidence/*
 
 ## Canonical for this build
 
@@ -52,7 +56,7 @@ These record earlier runs and cannot be tied to the canonical contract from thei
 | `testnet-evidence.json` | Steps, transactions, balances and expected failures from an earlier run. | none |
 | `testnet-evidence.md` | The same run written out. | none |
 | `payments.json` | The two payments the one-browser demo uses; ids are pseudonyms of the balance id. | none |
-| `escrow-canonical-regression.json` | Mixed, and the name is misleading: it names the canonical escrow **and** an earlier one, and its own note says the earlier deployment is what most of the file records. Read the note before quoting it. | `CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667`, `CBQDFRLHL65CD3NVO3HE7SJEXNGEKMJC7Q2ZCVFOFFS2EWJ64W7DMWXL`, `CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN`, `CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN`, `CDPSMISAGEFFY5JGIQER3LFAMLNCE5YB5BGC2UUXTMFI5QVZO7SYTJ6T`, `CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3`, `CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA` |
+| `escrow-canonical-regression.json` | Mixed, and the name is misleading: it names the canonical escrow **and** an earlier one, and its own note says the earlier deployment is what most of the file records. Read the note before quoting it. | `CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667`, `CBQDFRLHL65CD3NVO3HE7SJEXNGEKMJC7Q2ZCVFOFFS2EWJ64W7DMWXL`, `CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN`, `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C`, `CDPSMISAGEFFY5JGIQER3LFAMLNCE5YB5BGC2UUXTMFI5QVZO7SYTJ6T`, `CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV`, `CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA` |
 
 ## What is not here
 
