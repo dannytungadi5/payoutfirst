@@ -219,20 +219,8 @@
       "note": "a claim sent by the sender with no signature from the recipient; refused, so no transaction was submitted"
     }
   },
-  "wasm_hash": "518211f170cebeebb969da36c8fa61012be04ed981511666162469cdb3411ab8",
-  "policy_account": {
-    "account": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
-    "deploy_tx": null,
-    "wasm_hash": "1d1515d96b3898a7c34d0865459ead6f134cf682d5e8d0fa3d1369d76b167496",
-    "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
-    "allowlist": [
-      "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW"
-    ],
-    "limit": "2000000000",
-    "period_len": 86400,
-    "origin": "https://payoutfirst-b-staging.pages.dev",
-    "note": "the passkey account the policy page reads; its P-256 signer is backed up in the event's Keys folder, not in this repository"
-  },
+  "wasm_hash": "423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc",
+  "policy_account": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
   "staging": {
     "url": "https://payoutfirst-b-staging.pages.dev",
     "project": "payoutfirst-b-staging",
@@ -259,5 +247,7 @@
     "endpoint_proof_ledger": 6464095,
     "endpoint_proof_balance": "0.1500000",
     "pubkey_status": "200 on https://payoutfirst-b-staging.pages.dev/api/pubkey"
-  }
+  },
+  "escrow_wasm": "423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc",
+  "policy_account_wasm": "7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6"
 }

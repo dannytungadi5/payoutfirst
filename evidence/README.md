@@ -1,6 +1,5 @@
 # Evidence
 
-This branch deploys its own escrow (`CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`) and its own PFT asset contract (`CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C`). `b-net-floor.json` is the only canonical record for this build: the deployment, the parties, and the seven testnet proofs (a bank lock, a two-leg split, a cash pickup, a keep-as-PFT lock and their claims, a reclaim, a lock refused below the recipient's floor, and a claim refused without the recipient's signature). The files below it are the record of the earlier deployment, kept as it was: `receipt-8.json`, `receipt-8-v2.json`, `receipt-60.json`, `refusals.json`, `judge-run.json`, `judge-run-109.json`, `judge-run-2026-12-25.json`, `testnet-state-manifest.json`, `escrow-contract.json`, `policy-account.json` and the rest describe the older contract and are not part of this build.
 
 # What each evidence file is
 
@@ -24,10 +23,8 @@ You can check the split yourself:
 | `receipt-60.json` | A chain receipt (`payoutfirst.receipt.chain.v1`) for payment 60 on the canonical escrow, a reclaim. It carries no signature by anyone: the receipt page re-reads every value from the contract and from the transactions it names. |
 | `testnet-state-manifest.json` | The deployment itself: the escrow and account contract ids with the wasm sha256 the network records for each, the network passphrase, the token contract, the treasury, and every transaction this submission relies on with its ledger and an explorer link. Start here if the question is which deployment is canonical. |
 | `refusals.json` | The contract's refusals as real failed transactions, each paired with the same call that went through, with the expected error code and the function that refused. |
-| `judge-run-109.json` | The payment the judge page walks now: 109, lock `a7ea4224…` in ledger 6447466 and claim `fd13d11f…` in ledger 6447471, receipt CHAIN-VERIFIED. It supersedes the payment 99 run in `judge-run.json`, which is kept as it was run. |
 | `escrow-self-address.json` | The claim that the escrow could authorise its own address, tested by real submission rather than simulation: `lock` with the sender set to the escrow failed in ledger 6446691 (tx `af944c04…`) and with the recipient set to the escrow failed in ledger 6446708 (tx `9a55fe3b…`). It records that simulation alone returns success for the same call, which is the false positive to avoid, and that treasury == escrow is untestable here because the treasury is a constructor argument with no setter. |
 | `cost-model.json` | The price of each payout channel, read from the contract with `channel_bps`, `fee_for` and `total_for`; the pilot page renders its table from this file. |
-| `policy-account.json` | The second policy account: its address, its policy, and three real transactions where the policy accepted one call (payment 97) and refused two, with the contract error each one carried. The policy page renders this file. |
 
 ## Historical: earlier deployments
 
@@ -56,7 +53,6 @@ These record earlier runs and cannot be tied to the canonical contract from thei
 | `testnet-evidence.json` | Steps, transactions, balances and expected failures from an earlier run. | none |
 | `testnet-evidence.md` | The same run written out. | none |
 | `payments.json` | The two payments the one-browser demo uses; ids are pseudonyms of the balance id. | none |
-| `escrow-canonical-regression.json` | Mixed, and the name is misleading: it names the canonical escrow **and** an earlier one, and its own note says the earlier deployment is what most of the file records. Read the note before quoting it. | `CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667`, `CBQDFRLHL65CD3NVO3HE7SJEXNGEKMJC7Q2ZCVFOFFS2EWJ64W7DMWXL`, `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU`, `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C`, `CDPSMISAGEFFY5JGIQER3LFAMLNCE5YB5BGC2UUXTMFI5QVZO7SYTJ6T`, `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`, `CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA` |
 
 ## What is not here
 

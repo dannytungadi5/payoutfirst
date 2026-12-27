@@ -55,10 +55,10 @@ def fetch_bytes(url):
 # shows, from Horizon, instead of repeating whatever the manifest claims about it.
 JUDGE_PAYMENT = {
     "id": 109,
-    "lock_tx": "a7ea4224b7ac45c9dae150bf9964890874bb32a3422d0ebc4e1344dc2a33f0df",
-    "lock_ledger": 6447466,
-    "claim_tx": "fd13d11fd52d90afcd3c2c7b9c320b9f84fb8c2a2b3bb26508ef9c7c1a6191e7",
-    "claim_ledger": 6447471,
+    "lock_tx": "028a5eb23d9b486db780edc667e2aea3f32f6d06c9dc4574196aedaa07150d95",
+    "lock_ledger": 6464667,
+    "claim_tx": "22dd90aad04e8e03cc6df418cd9aeb2670d8da27ac3a596a7c4918b6e5bb24bf",
+    "claim_ledger": 6464673,
     "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
     "wasm_sha256": "423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc",
 }
