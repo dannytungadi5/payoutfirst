@@ -177,7 +177,15 @@
         "explorer": "https://stellar.expert/explorer/testnet/tx/fb1aef5dcec4500c6d50fc03f3541fd23ae1abe513a1ef25413976d9b43f6ff5"
       },
       "lock_ok": true,
-      "payment_id": 5
+      "payment_id": 5,
+      "reclaim": {
+        "hash": "cfd4191092f08bad5efaa03fbfa29a0576ae6b1673f2341c0adf669dfa49a8d4",
+        "ledger": 6464954,
+        "successful": true,
+        "created_at": "2026-12-27T05:13:50Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/cfd4191092f08bad5efaa03fbfa29a0576ae6b1673f2341c0adf669dfa49a8d4"
+      },
+      "reclaim_ok": true
     },
     "floor_refusal": {
       "net": 100000000,

@@ -75,8 +75,8 @@ The contract accepts exactly `bank`, `ewallet`, `cash` and `usdc`. Any other cha
 
 | What | Address | Notes |
 | --- | --- | --- |
-| Escrow | `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP` | wasm `518211f170cebeebb969da36c8fa61012be04ed981511666162469cdb3411ab8`, 19,019 bytes, built from this tree |
-| Recipient policy account | `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU` | wasm `1d1515d96b3898a7c34d0865459ead6f134cf682d5e8d0fa3d1369d76b167496`; its P-256 signer is backed up outside the repository |
+| Escrow | `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP` | wasm `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc`, 19,150 bytes, built from this tree |
+| Recipient policy account | `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU` | wasm `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6`; its P-256 signer is backed up outside the repository |
 | Treasury | `GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR` | holds the fee token on its own trustline |
 | Test asset | `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C` | `PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC`, issued on testnet for this build |
 | Faucet account | `GDG6VC3VFKK47JZKEK5RSU5FTIP2VVKJ7XCOQ4QUETAKJCXW56RURHMB` | pays 0.15 PFT once per address through `/api/faucet` |
@@ -184,7 +184,7 @@ cd contracts/escrow && stellar contract build
 cd ../account && stellar contract build
 ```
 
-That writes `contracts/escrow/target/wasm32v1-none/release/payoutfirst_escrow.wasm`, 15,123 bytes, sha256 `4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67`, and `contracts/account/target/wasm32v1-none/release/payoutfirst_account.wasm`, 14,780 bytes, sha256 `834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9`. With this toolchain the bytes are identical to the code deployed on testnet, so `sha256sum` on your own build is a second way to check the deployed wasm.
+That writes `contracts/escrow/target/wasm32v1-none/release/payoutfirst_escrow.wasm`, 19,150 bytes, sha256 `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc`, and `contracts/account/target/wasm32v1-none/release/payoutfirst_account.wasm`, 15,159 bytes, sha256 `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6`. With this toolchain the bytes are identical to the code deployed on testnet, so `sha256sum` on your own build is a second way to check the deployed wasm.
 
 Run the unit tests:
 
@@ -193,7 +193,7 @@ cargo test --manifest-path contracts/escrow/Cargo.toml
 cargo test --manifest-path contracts/account/Cargo.toml
 ```
 
-Expected: `test result: ok. 18 passed; 0 failed` for the escrow (18 declared tests in `contracts/escrow/src/test.rs`) and `test result: ok. 20 passed; 0 failed` for the account (20 declared tests in `contracts/account/src/test.rs`, the number CI reported green on v1.0.16). The first run spends about a minute and a half compiling soroban-sdk; the tests themselves run in well under a second. No network is used.
+Expected: `test result: ok. 28 passed; 0 failed` for the escrow (28 declared tests in `contracts/escrow/src/test.rs`) and `test result: ok. 20 passed; 0 failed` for the account (20 declared tests in `contracts/account/src/test.rs`, the number CI reported green on v1.0.16). The first run spends about a minute and a half compiling soroban-sdk; the tests themselves run in well under a second. No network is used.
 
 Check the receipts, including the forged one:
 

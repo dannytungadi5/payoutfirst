@@ -244,9 +244,8 @@ fn a_settlement_to_another_destination_is_refused() {
     let f = setup();
     let locked = lock_one_leg(&f, &symbol_short!("bank"), 3);
     let elsewhere = MuxedAddress::from(Address::generate(&f.env));
-    assert!(f
-        .client
-        .try_claim_to(
+    assert_eq!(
+        refused!(f.client.try_claim_to(
             &locked.id,
             &elsewhere,
             &quote(&f.env, 3),
@@ -256,8 +255,9 @@ fn a_settlement_to_another_destination_is_refused() {
             &locked.legs,
             &f.token,
             &locked.payout_id,
-        )
-        .is_err());
+        )),
+        Error::DestinationMismatch as u32
+    );
     // Nothing moved and the payment is still claimable.
     assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
 }
@@ -331,10 +331,10 @@ fn a_settlement_with_a_changed_quote_is_refused() {
     let (id, to, net, fee, expiry) = (locked.id, locked.to.clone(), locked.net, locked.fee, locked.deadline);
     let legs = locked.legs.clone();
     let pid = locked.payout_id;
-    assert!(f.client.try_claim_to(&id, &to, &quote(&f.env, 4), &(net + 1), &fee, &expiry, &legs, &f.token, &pid).is_err());
-    assert!(f.client.try_claim_to(&id, &to, &quote(&f.env, 4), &net, &(fee - 1), &expiry, &legs, &f.token, &pid).is_err());
-    assert!(f.client.try_claim_to(&id, &to, &quote(&f.env, 4), &net, &fee, &(expiry + 1), &legs, &f.token, &pid).is_err());
-    assert!(f.client.try_claim_to(&id, &to, &quote(&f.env, 5), &net, &fee, &expiry, &legs, &f.token, &pid).is_err());
+    assert_eq!(refused!(f.client.try_claim_to(&id, &to, &quote(&f.env, 4), &(net + 1), &fee, &expiry, &legs, &f.token, &pid)), Error::QuoteMismatch as u32);
+    assert_eq!(refused!(f.client.try_claim_to(&id, &to, &quote(&f.env, 4), &net, &(fee - 1), &expiry, &legs, &f.token, &pid)), Error::QuoteMismatch as u32);
+    assert_eq!(refused!(f.client.try_claim_to(&id, &to, &quote(&f.env, 4), &net, &fee, &(expiry + 1), &legs, &f.token, &pid)), Error::QuoteMismatch as u32);
+    assert_eq!(refused!(f.client.try_claim_to(&id, &to, &quote(&f.env, 5), &net, &fee, &expiry, &legs, &f.token, &pid)), Error::QuoteMismatch as u32);
     // Every refusal left the payment unsettled, and the exact quote still settles.
     assert_eq!(f.client.payment_view(&id).status, symbol_short!("LOCKED"));
     f.env.ledger().with_mut(|li| li.timestamp = 1_000_100);
@@ -349,9 +349,8 @@ fn a_settlement_with_different_legs_is_refused() {
     let elsewhere = Address::generate(&f.env);
     // Redirecting the payout by handing the contract a different split is refused.
     let hijacked = one_leg(&f.env, &elsewhere);
-    assert!(f
-        .client
-        .try_claim_to(
+    assert_eq!(
+        refused!(f.client.try_claim_to(
             &locked.id,
             &locked.to,
             &quote(&f.env, 13),
@@ -361,13 +360,13 @@ fn a_settlement_with_different_legs_is_refused() {
             &hijacked,
             &f.token,
             &locked.payout_id,
-        )
-        .is_err());
+        )),
+        Error::LegsMismatch as u32
+    );
     // So is a split that keeps the destination but adds a second leg.
     let widened = split_legs(&f.env, &f.destination, &elsewhere);
-    assert!(f
-        .client
-        .try_claim_to(
+    assert_eq!(
+        refused!(f.client.try_claim_to(
             &locked.id,
             &locked.to,
             &quote(&f.env, 13),
@@ -377,8 +376,9 @@ fn a_settlement_with_different_legs_is_refused() {
             &widened,
             &f.token,
             &locked.payout_id,
-        )
-        .is_err());
+        )),
+        Error::LegsMismatch as u32
+    );
     assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
 }
 
@@ -410,6 +410,9 @@ fn a_settlement_from_someone_other_than_the_recipient_is_refused() {
         },
     }];
     f.env.mock_auths(&auths);
+    // The refusal comes from the host, not from a numbered contract error: claim_to calls
+    // recipient.require_auth(), so a stranger's signature never reaches the contract's own checks
+    // and NotRecipient is not the code that answers. The payment is what proves the refusal.
     assert!(try_claim_of(&f, &locked, 14));
     assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
 }

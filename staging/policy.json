@@ -5,7 +5,15 @@
   ],
   "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   "how_to_recompute": "python3 scripts/policy_read.py CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
-  "last_receipt": null,
+  "last_receipt": {
+    "payment_id": 12,
+    "net": "20000000",
+    "destination": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+    "settlement_tx": "8fde7c3a70888d514f1379db9c14562fb484bc28ae092488cc573890ff2d5f0a",
+    "lock_tx": "ac4bfc2caadf1faab48d898ff486f108f1ff1d869bc9bcc4198ce77b3bf353fc",
+    "at": "2026-12-27T05:15:04Z",
+    "receipt": "receipt-12-v2.json"
+  },
   "limit": 2000000000,
   "origin": "https://payoutfirst-b-staging.pages.dev",
   "period": {
@@ -14,7 +22,7 @@
   },
   "period_len": 86400,
   "read_at_ledger": 6463828,
-  "read_at_utc": "2026-12-27T03:40:00Z",
+  "read_at_utc": "2026-12-27T05:16:00Z",
   "rp_id_hash": "45cd62dc551a26a2d764c535a4e7525552b53f7d0626a93499b42eab5aa98a29",
   "signer": "0410d14f3bf77c709ac7f76aa4b0c4c8482a56cf96bc1543b90fa154981a486ff30b4c87d0661758e75a14fe4b8e8151d817e9a59b1534c546fd481000bccefcaa"
 }

@@ -15,7 +15,9 @@ import { onRequestPost } from "../functions/api/faucet.js";
 const SEED = "SAAACAQDAQCQMBYIBEFAWDANBYHRAEISCMKBKFQXDAMRUGY4DUPB6NKI";
 const DEST = "GAQCCIRDEQSSMJZIFEVCWLBNFYXTAMJSGM2DKNRXHA4TUOZ4HU7D6R3A";
 const ISSUER = "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC";
-const FAUCET = "GAB2CB576PHBBPQ5ODORRZ2LYCMWPZGWGCN2KDK7DXOIMZASKUY3QZ6Q";
+// The faucet the handler pays from, copied from functions/api/faucet.js: the fake Horizon has to
+// answer for the account the handler actually asks about, or every case reads "faucet empty".
+const FAUCET = "GDG6VC3VFKK47JZKEK5RSU5FTIP2VVKJ7XCOQ4QUETAKJCXW56RURHMB";
 
 function fakeKV(seed) {
   const store = { ...seed };

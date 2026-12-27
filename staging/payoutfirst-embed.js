@@ -21,9 +21,9 @@ const CFG = {
   escrow: "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   token: "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
   account: "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
-  treasury: "GCTVOHYHKIMZPFFS3R7MGWB5ZEBXSJTV7RFQUOLB3INPA347TMIKLX77",
+  treasury: "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR",
   tokenCode: "PFT",
-  tokenIssuer: "GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
+  tokenIssuer: "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
   horizon: "https://horizon-testnet.stellar.org",
   rpc: "https://soroban-testnet.stellar.org",
   friendbot: "https://friendbot.stellar.org",
@@ -306,8 +306,10 @@ const addr = (a) => state.S.nativeToScVal(a, { type: "address" });
 
 function legsScVal(legs) {
   const S = state.S;
-  return S.xdr.ScVal.scvVec(legs.map(([to, bps]) => S.xdr.ScVal.scvMap([
+  // The contract's leg carries a floor of its own; zero means the leg only has to take its share.
+  return S.xdr.ScVal.scvVec(legs.map(([to, bps, minNet]) => S.xdr.ScVal.scvMap([
     new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(bps, { type: "u32" }) }),
+    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("min_net"), val: S.nativeToScVal(BigInt(minNet || 0), { type: "i128" }) }),
     new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: S.nativeToScVal(to, { type: "address" }) }),
   ])));
 }
@@ -317,6 +319,13 @@ function legsScVal(legs) {
  * The lock needs both sides. Only the source account's signature belongs in the transaction
  * envelope; every other required signer has to be attached to its own authorization entry, or the
  * network rejects the envelope for carrying a signature it was not asked for. */
+/* The payout id a request is bound to, taken from the quote both sides already share. */
+function payoutIdFor(quoteHex) {
+  const hex = String(quoteHex || "").slice(0, 16).padEnd(16, "0");
+  const value = BigInt("0x" + hex) & 0x7fffffffffffffffn;
+  return value === 0n ? 1n : value;
+}
+
 async function submit(method, args, signers) {
   const S = await sdk();
   const server = rpcServer();
@@ -565,7 +574,9 @@ async function readPayment(id) {
     expiry: Number(p.expiry),
     route: String(p.route || ""),
     dest: String(p.dest || ""),
-    legs: (p.legs || []).map((l) => ({ to: l.to, bps: Number(l.bps) })),
+    legs: (p.legs || []).map((l) => ({ to: l.to, bps: Number(l.bps), minNet: Number(l.min_net || 0) })),
+    floor: Number(p.floor || 0),
+    payoutId: String(p.payout_id),
     quoteHash: Array.from(p.quote_hash || []).map((b) => Number(b).toString(16).padStart(2, "0")).join(""),
   };
 }
@@ -808,16 +819,21 @@ async function lock() {
       paint();
       return;
     }
+    // One hash for the lock and for the payout id derived from it: the two must not disagree.
+    const quoteBytes = freshHash();
+    const quoteHex = Array.from(quoteBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
     const res = await submit("lock", [
       addr(state.wallet.sender.publicKey),
       addr(state.wallet.recipient.publicKey),
       addr(cfg.token),
       i128(net),
       sym(state.route),
-      state.S.nativeToScVal(freshHash(), { type: "bytes" }),
+      state.S.nativeToScVal(quoteBytes, { type: "bytes" }),
       u64(deadline),
       legsScVal(legs),
       addr(dest),
+      i128(state.floor || 0),
+      u64(payoutIdFor(quoteHex)),
     ], [S.Keypair.fromSecret(state.wallet.sender.secret), S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     state.payment = { id: String(res.returned) };
     localStorage.setItem(LS.payment, JSON.stringify({ id: String(res.returned) }));
@@ -849,7 +865,9 @@ async function claim() {
       i128(p.net),
       i128(p.fee),
       u64(p.expiry),
-      legsScVal(legs),
+      legsScVal(legs.map(([to, bps]) => [to, bps, 0])),
+      addr(cfg.token),
+      u64(p.payoutId),
     ], [S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     addTx("claim", res.hash);
     state.log = "the recipient claimed payment #" + p.id + " - tx " + res.hash.slice(0, 10) + "...";

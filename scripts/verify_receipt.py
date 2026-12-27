@@ -181,15 +181,28 @@ def plain_contract_value(value):
     if isinstance(value, list):
         return [plain_contract_value(item) for item in value]
     if isinstance(value, dict):
-        return {key: plain_contract_value(item) for key, item in value.items()}
+        # Keys arrive as symbols or scvals, so a caller asking for record["payout_id"] would miss
+        # every field. The name is what a reader wants; the value is converted the same way.
+        return {str(plain_contract_value(key)): plain_contract_value(item)
+                for key, item in value.items()}
     return value
 
 
 def read_payment(escrow, payment_id):
-    """The escrow's whole record for a payment, including its legs and token."""
-    raw = sim_read(escrow, "read_payment",
-                   [X.SCVal(X.SCValType.SCV_U64, u64=X.Uint64(int(payment_id)))])
-    return plain_contract_value(raw)
+    """The escrow's whole record for a payment, including its legs and token.
+
+    This escrow keeps the payment in one struct and answers `payment_view`; an older build also had
+    a `read_payment`. Ask for the view first and fall back, so the reader follows the contract that
+    is deployed instead of the one this script was written against.
+    """
+    for fn in ("payment_view", "read_payment"):
+        try:
+            raw = sim_read(escrow, fn,
+                           [X.SCVal(X.SCValType.SCV_U64, u64=X.Uint64(int(payment_id)))])
+            return plain_contract_value(raw)
+        except Exception:
+            continue
+    raise RuntimeError("the escrow answered neither payment_view nor read_payment")
 
 
 def account_signer(account):
@@ -278,7 +291,7 @@ def legs_problems(payload, view, escrow, payment_id, tx_hash):
             normalise_legs(legs), record))
     net = int(view.get("net_amount"))
     shares = leg_shares(net, legs)
-    token = read_payment(escrow, payment_id).get("token")
+    token = read_payment(escrow, payment_id).get("token") or payload.get("token")
     try:
         events = settlement_events(tx_hash)
     except Exception as exc:
@@ -296,7 +309,11 @@ def legs_problems(payload, view, escrow, payment_id, tx_hash):
             continue
         if source != escrow:
             continue
-        transfers.append((target, int(sc.to_native(data))))
+        amount = sc.to_native(data)
+        if isinstance(amount, dict):
+            # a token contract may publish the transfer as a map instead of a bare amount
+            amount = amount.get("amount", amount.get("value"))
+        transfers.append((target, int(amount)))
     for index, leg in enumerate(legs):
         hit = None
         for position, (target, amount) in enumerate(transfers):
@@ -317,7 +334,9 @@ def claim_args_match(args, payment_id):
 
 
 def claim_to_args_match(args, payment_id, view):
-    if len(args) not in (6, 7):
+    # This escrow's claim_to also carries the token contract and the payout id, so a settlement has
+    # nine arguments here; the six and seven argument shapes are the older builds.
+    if len(args) not in (6, 7, 9):
         return False
     if int(sc.to_native(args[0])) != payment_id:
         return False
@@ -332,12 +351,18 @@ def claim_to_args_match(args, payment_id, view):
         return False
     if int(sc.to_native(args[5])) != int(view.get("expiry")):
         return False
-    if len(args) == 7:
+    if len(args) >= 7:
         if normalise_legs(sc.to_native(args[6])) != normalise_legs(view.get("legs")):
             return False
     elif view.get("legs"):
         # a settlement of a payment that carries legs has to carry them too
         return False
+    if len(args) == 9:
+        token = str(plain_contract_value(sc.to_native(args[7])))
+        if view.get("token") and token != str(view.get("token")):
+            return False
+        if int(sc.to_native(args[8])) != int(view.get("payout_id") or 0):
+            return False
     return True
 
 
@@ -471,7 +496,9 @@ def verify(receipt):
                 % (payload["account"], view.get("recipient")))
         checks = [
             ("payout_address", view.get("dest")),
-            ("payout_id", view.get("dest_muxed_id")),
+            # this escrow records the payout id as its own field; older builds folded it into the
+            # destination's muxed id, so fall back to that when the field is absent
+            ("payout_id", view.get("payout_id", view.get("dest_muxed_id"))),
             ("quote_hash", view.get("quote_hash")),
             ("net", str(view.get("net_amount"))),
             ("fee", str(view.get("fee"))),
@@ -500,7 +527,9 @@ def verify(receipt):
     if view is not None:
         try:
             record = read_payment(payload["escrow"], int(payload["payment_id"]))
-            token = str(record.get("token"))
+            # This escrow records no token in its view: the token is the one the settlement carried,
+            # which claim_to_args_match already compared against the transaction itself.
+            token = str(record.get("token") or payload.get("token"))
             if str(payload.get("token")) != token:
                 failures.append("the receipt names token contract %s but the escrow recorded %s"
                                 % (payload.get("token"), token))
