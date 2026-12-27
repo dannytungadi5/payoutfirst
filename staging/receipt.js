@@ -65,7 +65,8 @@ const V1_RECEIPT = {
   "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
   "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
 };
-// payoutfirst.receipt.v2 for payment 12, signed by the policy account's passkey: it names the asset,
+// payoutfirst.receipt.v2 for payment 12, signed by the passkey of the policy account this build
+// replaced, and kept here as a sample: it names the asset,
 // the token contract and the settlement that closed the payment. This is evidence/receipt-12-v2.json,
 // the receipt the verifier reads as VALID, so the button that loads it shows a verdict that holds.
 const VALID_RECEIPT = {

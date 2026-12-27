@@ -238,7 +238,7 @@
           <a class="receipt-link" data-receipt-link href="./receipt.html">Open the receipt checker</a>
         </div>
 
-        <p class="fine">A passkey claim has to satisfy the account's policy, which is on <a href="./policy.html">its own page</a>: the destinations it accepts, the limit per period, and the one settlement it authorised.</p>
+        <p class="fine">A passkey claim has to satisfy the account's policy, which is on <a href="./policy.html">its own page</a>: the destinations it accepts, the limit per period, and the settlements it authorised.</p>
 
         <p class="log" data-claim-log role="status">idle</p>
       </div>
@@ -351,7 +351,7 @@
     <div class="market-grid">
       <div class="mcard"><p class="mval">Payment 1</p><p class="mline">A two-party payment made on this build: 2 PFT locked on the bank channel and claimed, both transactions readable on an explorer.</p><p class="msrc">lock <a href="https://stellar.expert/explorer/testnet/tx/2062f2941235d3826df532fc9f3b79f021cf95ba10b225e24988360b34a0a9e5">2062f29412&hellip;</a> in ledger 6464488<br />claim <a href="https://stellar.expert/explorer/testnet/tx/c5c7d9eae6728b8b8fa6ac4b068f2162ff5c78d6a0a0d1bd8a33d204619a60c5">c5c7d9eae6&hellip;</a> in ledger 6464489</p></div>
       <div class="mcard"><p class="mval">Payment 9</p><p class="mline">The recorded walkthrough payment, read back from the escrow by the judge page and by the track page.</p><p class="msrc"><a href="./track.html?id=9">track 9</a> &middot; <a href="./judge.html">the walk</a></p></div>
-      <div class="mcard"><p class="mval">Policy claim</p><p class="mline">The claim that had to satisfy the passkey account's allowlist and period limit before it could pay out.</p><p class="msrc"><a href="https://stellar.expert/explorer/testnet/tx/8fde7c3a70888d514f1379db9c14562fb484bc28ae092488cc573890ff2d5f0a">8fde7c3a70&hellip;</a> in ledger 6464971 &middot; <a href="./policy.html">policy page</a></p></div>
+      <div class="mcard"><p class="mval">Policy claim</p><p class="mline">The claim that had to satisfy the passkey account's allowlist and period limit before it could pay out.</p><p class="msrc"><a href="https://stellar.expert/explorer/testnet/tx/5ec96c15b033e0beb1178e76a6128f8dfd3f7b0201bcaf452161759126b6dba4">5ec96c15b0&hellip;</a> in ledger 6476704 &middot; <a href="./policy.html">policy page</a></p></div>
       <div class="mcard"><p class="mval">The verifier</p><p class="mline">A receipt checked against the contract and the two transactions it names. It answers by exit code: 0 VALID, 1 INVALID, anything else means it reached no verdict.</p><p class="msrc"><a href="./receipt.html">check one yourself</a></p></div>
     </div>
     <p class="msrc">Three payments are named on this site and each has one job, so a reader knows which one to open: <strong>payment 1</strong> is the demo's own two-party payment on this escrow (the first card), <strong>payment 9</strong> is the one the <a href="./judge.html">judge walkthrough</a> reads back from the escrow (the second card), and <strong>payment 113</strong> is the <a href="./policy.html">policy account</a>'s last settlement, the receipt <code>policy.json</code> records (the third card's transaction).</p>

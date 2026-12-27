@@ -1,0 +1,32 @@
+{
+  "payload": {
+    "kind": "payoutfirst.receipt.v2",
+    "network": "testnet",
+    "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
+    "account": "CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M",
+    "payment_id": 112,
+    "quote_hash": "b48fdca0feb143e7bcc8c6f5a428d70fe23616e2f39bc8be0f0aa432c5399662",
+    "net": "1000000",
+    "fee": "12500",
+    "payout_address": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+    "payout_id": "8487764913219696935",
+    "legs": [
+      {
+        "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+        "bps": 10000
+      }
+    ],
+    "channel": "bank",
+    "asset": "PFT",
+    "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
+    "settlement_kind": "claim",
+    "settlement_tx": "5e88b56034fe204106f4ac6d584458a8155cb89e841ef352136297e57cc89a7e",
+    "settlement_ledger": 6476632,
+    "settlement_closed_at": "2026-12-27T21:27:00Z",
+    "claim_closed_at": "2026-12-27T21:27:00Z"
+  },
+  "signature": "5e4e70f78187cbc47c417a7613036adec855a238cdc7647fb12dae188abd6d6140f671895d6a638ff85d0ac5954c5e06e529b222ab87c74a41417936360041fa",
+  "signer_public_key": "049f1cae3fd80a0407f3fec973a92d23b85bf87d72c7563bc598a6660e8d9cee0ebad82c7c46d0b6b9c36f4041ee9e33562a9bd03635d9bf0c4ac55564d4a1c247",
+  "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
+  "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
+}

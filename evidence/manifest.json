@@ -28,6 +28,30 @@
       "why": "the escrow-authorises-itself cases, tested by real submission on this escrow"
     },
     {
+      "file": "receipt-110-v2.json",
+      "bytes": 1489,
+      "sha256": "f31d7274656735d455064bb2a897c5dca7eb7d3f1ca4b19193649054e8b1f10c",
+      "names_canonical_escrow": true,
+      "canonical": true,
+      "why": "the v2 receipt for payment 110, the settlement that spent the account's 20 PFT period limit"
+    },
+    {
+      "file": "receipt-112-v2.json",
+      "bytes": 1487,
+      "sha256": "837e4211df7d6229fb85d33e2d4e736787fef823fb4092e9eddea290fc41eb8b",
+      "names_canonical_escrow": true,
+      "canonical": true,
+      "why": "the v2 receipt for payment 112, the first 1 PFT settlement after it"
+    },
+    {
+      "file": "receipt-113-v2.json",
+      "bytes": 1487,
+      "sha256": "78229e4ba057517d7a22a15b278cc481aa4681a6cd04035a102087f012f1bed9",
+      "names_canonical_escrow": true,
+      "canonical": true,
+      "why": "the v2 receipt for payment 113, the account's last settlement and the one staging/policy.json records"
+    },
+    {
       "file": "receipt-12-v2.json",
       "bytes": 1537,
       "sha256": "48ae1c54ee9e289de283df445242374d2b1442b1de199cb9e52069f86a482f8e",

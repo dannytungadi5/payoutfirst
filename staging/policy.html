@@ -50,7 +50,7 @@
   <p class="lede">This page has two kinds of content, and each says which it is where you meet it. The allowance figures are a snapshot: nine read-only simulations of the account contract, taken at the ledger printed directly above them, so a spent figure shows what it was at that ledger and not what it is now. The settlement record below them is a fixed past claim. Nothing here needs a wallet, a key or an authorisation, and nothing here is read live as you look at it.</p>
 
   <h2>The passkey account</h2>
-  <p class="fine">This is the account the demo's policy was written for. Its signing key is not in this repository, so this block shows its policy and the one settlement it authorised, not refusals.</p>
+  <p class="fine">This is the account the demo's policy was written for. Its signing key is not in this repository, so this block shows its policy and the settlements it authorised, not refusals.</p>
   <table>
     <tbody id="policy-rows">
       <tr><td colspan="2">Reading the policy from the contract...</td></tr>
@@ -76,14 +76,20 @@
     <li>There is no admin and no upgrade path: no setter for the signer, the allowlist, the limit, the token or the period, and no function that replaces the contract's code. Changing any of them means deploying a new account. <span class="fine">Property of the contract.</span></li>
   </ol>
 
-  <h2>The one settlement the policy authorised</h2>
-  <p>Payment 12 on the canonical escrow is the settlement this account authorised, and it is this page's payment: the front page's two-party demo is payment 1 and the <a href="./judge.html">judge walkthrough</a> reads payment 9, and it is the one <code>policy.json</code> records as its last receipt. The receipt for it names the account, the quote, the asset and the settlement transaction, and <code>python3 scripts/verify_receipt.py evidence/receipt-12-v2.json</code> checks all of that against the chain:</p>
+  <h2>The settlements this account authorised</h2>
+  <p>Three payments have settled through this account, and they add up to the 22 PFT its period has spent: payment 110 for 20 PFT, then payment 112 and payment 113 for 1 PFT each. Each one was locked with the account as the recipient, co-signed with the account's passkey, and claimed by the escrow. Payment 111 was locked for 1 PFT and never settled; it expired, and its 1 PFT is not in the 22. The receipt <code>policy.json</code> records is payment 113's, the last of the three:</p>
   <table>
     <tbody>
-      <tr><th>payment</th><td>12, <span id="r12-net">2.0000000</span> PFT to <span class="mono">GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW</span>, bank channel</td></tr>
-      <tr><th>settlement transaction</th><td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/8fde7c3a70888d514f1379db9c14562fb484bc28ae092488cc573890ff2d5f0a">8fde7c3a70888d514f1379db9c14562fb484bc28ae092488cc573890ff2d5f0a</a>, ledger 6464971</td></tr>
-      <tr><th>quote hash</th><td class="mono">70987d2af8054405d864daa5599b328b1f5efa20e02c93938c12d1cd31f54c9e</td></tr>
-      <tr><th>receipt</th><td><a href="./receipt.html">check it on the receipt page</a>, or in the repository at <code>evidence/receipt-12-v2.json</code></td></tr>
+      <tr><th>payment 110</th><td>20.0000000 PFT to <span class="mono">GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW</span>, bank channel</td></tr>
+      <tr><th>lock</th><td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/fec755f9696f4bd26ac80aabd803f6c4f61693fd8112cd872654baf5cfb05273">fec755f9696f4bd26ac80aabd803f6c4f61693fd8112cd872654baf5cfb05273</a>, ledger 6474734</td></tr>
+      <tr><th>claim</th><td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/96a820411052421bce4aba9a2030bdf1216822761b50cb623ada5242f01c4385">96a820411052421bce4aba9a2030bdf1216822761b50cb623ada5242f01c4385</a>, ledger 6474736 · receipt <code>evidence/receipt-110-v2.json</code></td></tr>
+      <tr><th>payment 112</th><td>1.0000000 PFT to the same destination, bank channel</td></tr>
+      <tr><th>lock</th><td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/1e863659f0b7f44a0bd49575d28a4b2381aec9265d6b2c5740a963f4522eee3b">1e863659f0b7f44a0bd49575d28a4b2381aec9265d6b2c5740a963f4522eee3b</a>, ledger 6476631</td></tr>
+      <tr><th>claim</th><td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/5e88b56034fe204106f4ac6d584458a8155cb89e841ef352136297e57cc89a7e">5e88b56034fe204106f4ac6d584458a8155cb89e841ef352136297e57cc89a7e</a>, ledger 6476632</td></tr>
+      <tr><th>payment 113</th><td>1.0000000 PFT to the same destination, bank channel — the last settlement, and the one <code>policy.json</code> records</td></tr>
+      <tr><th>lock</th><td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/b872644be78edce221f2f4e9ca144898698b05b5583c59400d57e20e87b36341">b872644be78edce221f2f4e9ca144898698b05b5583c59400d57e20e87b36341</a>, ledger 6476703</td></tr>
+      <tr><th>claim</th><td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/5ec96c15b033e0beb1178e76a6128f8dfd3f7b0201bcaf452161759126b6dba4">5ec96c15b033e0beb1178e76a6128f8dfd3f7b0201bcaf452161759126b6dba4</a>, ledger 6476704 · receipt <a href="./receipt-113-v2.json">receipt-113-v2.json</a></td></tr>
+      <tr><th>payment 111</th><td>1.0000000 PFT, locked and never settled: it passed its deadline, so it is not part of the 22 PFT spent</td></tr>
     </tbody>
   </table>
 
@@ -97,7 +103,7 @@
   <pre><code>python3 scripts/policy_read.py CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M</code></pre>
   <p><a href="./account.html">Run the account side yourself: make a passkey and deploy an account with it in this browser, and see the lock and the claim that settled a payment through it</a>.</p>
   <p class="fine">The receipt the account writes is a persistent entry of its own, not part of the account's instance, so extending the instance does not extend it: left alone it would archive after about seven days while the account stayed live, and the audit trail would go with it. <code>scripts/bump_instance_ttl.sh</code> extends both the instances and that entry, and the entry is currently kept until ledger 9581956. What the account can prove after that ledger depends on that entry being extended again before it lapses.</p>
-  <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>. This build has one policy account, the one named above: its last settlement is payment 113, locked with the account as the recipient and claimed with the account's passkey, and the receipt for it is <a href="./receipt-113-v2.json">receipt-113-v2.json</a>, which <code>scripts/verify_receipt.py</code> reads as VALID. Payment 110, the settlement before it, has its own receipt in the same form. Payment 12, which earlier versions of this page showed, belongs to the account this build replaced (<code>CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU</code>), settled in ledger 6464971; it is not a settlement of the account above and <code>policy.json</code> does not record it.</p>
+  <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>. This build has one policy account, the one named above: its last settlement is payment 113, locked with the account as the recipient and claimed with the account's passkey, and the receipt for it is <a href="./receipt-113-v2.json">receipt-113-v2.json</a>, which <code>scripts/verify_receipt.py</code> reads as VALID. Payments 110 and 112, the two settlements before it, have their own receipts in the same form (<a href="./receipt-110-v2.json">receipt-110-v2.json</a> and <a href="./receipt-112-v2.json">receipt-112-v2.json</a>), and <code>scripts/verify_receipt.py</code> reads all three as VALID. Payment 12, which earlier versions of this page showed, belongs to the account this build replaced (<code>CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU</code>), settled in ledger 6464971; it is not a settlement of the account above and <code>policy.json</code> does not record it.</p>
 </main>
 
 <script type="module">
