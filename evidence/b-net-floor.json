@@ -232,14 +232,16 @@
     "note": "deployed by direct upload, so the site is the staging/ folder only: the demo faucet under functions/api/ is not part of a direct upload and is missing there until the project is connected to the repository or the functions are deployed with wrangler"
   },
   "faucet": {
-    "account": "GDTSYRDQGEDNXC2VGWDIFALZVLTREQNUFI6Z62DDLNNTWR46443MOZZ7",
-    "trustline_tx": "4752e5882e10e8bf39f0af3a4329bc2b3c450810f92d218af24b3921102898ab",
-    "funded_tx": "5cf0a960f7a09dd0969bb447a3ab589c8ef6bc4ba97c80b555cbd9d79846e086",
-    "proof_wallet": "GCVI7Y2BYXSEIDWW6RGNLNBMNYOF5RHHNZSOID7GGDYW33Q4OO6Y3ZTK",
-    "proof_create_tx": "000bdb536648df782151ed8a5408815e325b5fa832a8ff670ff3c2921c58189b",
-    "proof_trustline_tx": "46c98e80816c0ccd848127965ae5b39ea70fbd157065d5cd627464f74806f2de",
-    "proof_payment_tx": "f76bbba372ff9336d0a347de11c7c41777b9cb4a99bcd5c872174523b436a7b7",
-    "proof_payment_ledger": 6463825,
+    "account": "GDG6VC3VFKK47JZKEK5RSU5FTIP2VVKJ7XCOQ4QUETAKJCXW56RURHMB",
+    "note": "this build's own faucet account, funded from this build's issuer; nothing of the earlier build's faucet is used",
+    "create_tx": "88bfe506cff9bdad87ff4881f640a17285df6df26ecb60c85c841a21783c8ce8",
+    "trustline_tx": "d33ff89afb21e164b35c03150e289a5d06dfc76ff86e21bc1fa2851d3114ffa1",
+    "funded_tx": "488bb5b2baaa0c6bfaf04efdc069a0555cb38ff283f0addc06c6991172111aa7",
+    "proof_wallet": "GBXFDKSZ7J3YPD446WCWQS76RJZPBQNXKPA4YNQTLK6YXQDEKFDRS7AR",
+    "proof_create_tx": "3e527914c39d85317ef9b52d7aac37f04c267437a4fa6c6f06337ccca7c09e9d",
+    "proof_trustline_tx": "5db94e989b28f894ed77477384f7086d9941941520b4e7465038e9c59b832aa4",
+    "proof_payment_tx": "f84ffe4dbca70e8c35a7ea865fe47d24fe602acc70cd12290a617166ffcfb325",
+    "proof_payment_ledger": 6463867,
     "proof_balance": "0.1500000"
   }
 }
