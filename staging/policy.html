@@ -135,7 +135,7 @@ try {
   add("period started", started);
   if (p.last_receipt) {
     const r = p.last_receipt;
-    add("last settlement it authorised", "payment " + r.payment_id + ", " + money(r.net) + " PFT to " + short(r.destination) + ", fee " + money(r.fee) + " PFT");
+    add("last settlement it authorised", "payment " + r.payment_id + ", " + money(r.net) + " PFT to " + short(r.destination) + ", fee " + (r.fee === undefined || r.fee === null ? "not recorded" : money(r.fee) + " PFT"));
   } else {
     add("last settlement it authorised", "none yet");
   }

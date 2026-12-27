@@ -77,20 +77,20 @@
   <p class="fine" id="fee-note">These rows are rendered from <a href="./cost-model.json"><code>cost-model.json</code></a>, which is written by <code>scripts/cost_model.mjs</code> from <code>channel_bps</code>, <code>fee_for</code> and <code>total_for</code> on the deployed contract. No number in this table is typed by hand. The treasury can change a channel rate, but only with the treasury's authorisation and never above 250 bps.</p>
 
   <h2>4. The evidence from payments that settled: what a third party can check without a wallet</h2>
-  <p>Two payments settled on testnet against the same escrow contract this build uses, before this build was frozen. Everything in this table can be read from the public ledger and the escrow contract by anyone with a browser; nothing here needs a wallet or our site.</p>
+  <p>Two payments settled on testnet against the escrow contract this build uses, CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP: payment 12 was claimed before its deadline, payment 5 was reclaimed by its sender after the deadline passed. Every transaction below invoked that contract and succeeded; all of it can be read from the public ledger by anyone with a browser, and nothing here needs a wallet or our site.</p>
   <table>
     <tr><th>Payment</th><th>Outcome</th><th>Lock transaction</th><th>Settlement transaction</th></tr>
     <tr>
-      <td>#59</td>
+      <td>#12</td>
       <td>CLAIMED</td>
-      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/b86d83901f49858a1ff2872c8fac004802381df3502eb135d472dad7d19693eb">b86d8390…693eb</a> ledger 6437680</td>
-      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/7b7c8827053d4405860e0b59fed13d5ac7b64cf5b56255faaeb6a46def82f591">7b7c8827…2f591</a> ledger 6437686</td>
+      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/ac4bfc2caadf1faab48d898ff486f108f1ff1d869bc9bcc4198ce77b3bf353fc">ac4bfc2c…353fc</a> ledger 6464970</td>
+      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/8fde7c3a70888d514f1379db9c14562fb484bc28ae092488cc573890ff2d5f0a">8fde7c3a…d5f0a</a> ledger 6464971</td>
     </tr>
     <tr>
-      <td>#60</td>
+      <td>#5</td>
       <td>RECLAIMED after the deadline</td>
-      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/76ffbf19fdf4b152b36c1970208de2c9399ab281c2047034d7feb270b04af236">76ffbf19…4af236</a> ledger 6437846</td>
-      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/239995ba596dd02e5a275b10de7f1a476479bf6785fb0b87ae76b902a7e25522">239995ba…7e25522</a> ledger 6437870</td>
+      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/fb1aef5dcec4500c6d50fc03f3541fd23ae1abe513a1ef25413976d9b43f6ff5">fb1aef5d…f6ff5</a> ledger 6464496</td>
+      <td class="mono"><a href="https://stellar.expert/explorer/testnet/tx/cfd4191092f08bad5efaa03fbfa29a0576ae6b1673f2341c0adf669dfa49a8d4">cfd41910…9a8d4</a> ledger 6464954</td>
     </tr>
   </table>
   <h3>From public data alone</h3>
@@ -98,7 +98,8 @@
     <li>The lock transaction's arguments carry the sender, the recipient, the token contract, the net, the channel, the quote hash, the deadline, every payout leg and the destination.</li>
     <li>The settlement transaction calls <code>claim_to</code> or <code>reclaim</code> on the same escrow with the same payment id, and the contract's <code>payment_view</code> reports CLAIMED or RECLAIMED.</li>
     <li>The two transactions have different ledgers, so the order is fixed by the ledger, not by our page.</li>
-    <li>Payment #60's reclaim is the sender's own call after the deadline passed; the money went back to the sender, not to the recipient.</li>
+    <li>Payment #5's reclaim is the sender's own call after the deadline passed; the money went back to the sender, not to the recipient.</li>
+    <li>Payment 12's receipt re-checks itself against both transactions: <code>scripts/verify_receipt.py evidence/receipt-12-v2.json</code> reads it and prints VALID.</li>
   </ul>
   <h3>Only the UI shows</h3>
   <ul>

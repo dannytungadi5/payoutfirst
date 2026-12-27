@@ -8,6 +8,7 @@
   "last_receipt": {
     "payment_id": 12,
     "net": "20000000",
+    "fee": "250000",
     "destination": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
     "settlement_tx": "8fde7c3a70888d514f1379db9c14562fb484bc28ae092488cc573890ff2d5f0a",
     "lock_tx": "ac4bfc2caadf1faab48d898ff486f108f1ff1d869bc9bcc4198ce77b3bf353fc",

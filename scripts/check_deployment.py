@@ -56,7 +56,7 @@ def fetch_bytes(url):
 # The payment the judge page walks. Named here so this script checks the same payment the page
 # shows, from Horizon, instead of repeating whatever the manifest claims about it.
 JUDGE_PAYMENT = {
-    "id": 109,
+    "id": 9,
     "lock_tx": "028a5eb23d9b486db780edc667e2aea3f32f6d06c9dc4574196aedaa07150d95",
     "lock_ledger": 6464667,
     "claim_tx": "22dd90aad04e8e03cc6df418cd9aeb2670d8da27ac3a596a7c4918b6e5bb24bf",

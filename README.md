@@ -169,14 +169,13 @@ Prerequisites, in the versions this was run with:
 - Stellar CLI 30.1.0. A plain `cargo build --target wasm32v1-none --release` stops with "soroban-sdk requires stellar-cli v30.0.0+ to build a contract", so build with `stellar contract build`.
 - Python 3.10 with `python3 -m pip install -r requirements.txt` (stellar-sdk 17.1.0). The verifier also imports `cryptography` (51.0.1 here) for the P-256 check.
 
-Clone the repository and check out the tag this branch is built on, `v1.0.28`. This branch adds jalur B
-on top of that tag, so the tag is the point the tree below starts from; the commit that carries this
-README is not on a tag of its own, because nothing on this branch has been pushed:
+Clone the repository and check out the tag this branch is built on, `v1.0.30`. The branch
+`feat/net-floor-contract-v1.0.28` is pushed and carries this tag, so the tag is the tree below:
 
 ```
 git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
-git checkout v1.0.28
+git checkout v1.0.30
 ```
 
 Build both contracts:
