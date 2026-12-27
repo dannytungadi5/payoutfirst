@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.56 - 2026-12-27
 
 - On `/send`, a send whose answer never came raised a flag that held the lock button, and nothing
   ever released it: when that same attempt was later proved not to have landed, the sentence said so
