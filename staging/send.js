@@ -128,7 +128,45 @@ async function showWallet() {
   }
 }
 
-const FUND_BUDGET_MS = 60000;
+const FUND_BUDGET_MS = 45000;
+
+/* The whole wallet step runs under one wall-clock budget, not one stage of it. A limit on the
+ * funding call alone still left a reader with a dead button for the sum of every read before it:
+ * this covers everything the button waits for, from the first read to the last. */
+function walletBudget() {
+  return new Promise((_, reject) => setTimeout(() => reject(new Error(
+    "the ledger did not answer within " + Math.round(FUND_BUDGET_MS / 1000) + " seconds while this page set the wallet up, so this is a reading problem and not a missing wallet. The wallet is saved in this browser: press Retry funding in a moment."
+  )), FUND_BUDGET_MS));
+}
+
+async function createWalletWork() {
+  await PF.sdk();
+  state.wallet = PF.loadWallet("sender") || await PF.createWallet("sender");
+  state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
+  await showWallet();
+  say($("wallet-log"), "asking the friendbot for XLM, opening a PFT trustline, then the demo faucet...");
+  const b = await PF.ensureFunded(state.keypair, {
+    withPft: true,
+    say: (line) => say($("wallet-log"), line),
+  });
+  await showWallet();
+  if (b.pft > 0) {
+    try { localStorage.setItem(LS_DRIPPED + state.wallet.publicKey, "1"); } catch (e) { /* the page still works */ }
+    say($("wallet-log"), "ready: " + b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "") + " PFT to lock with", "good");
+  } else if (b.faucet && !b.faucet.ok) {
+    // the faucet said why, so the page repeats it rather than guessing: a reader who is told the
+    // faucet is empty knows the wallet is fine and there is nothing to fix here
+    say($("wallet-log"), "the faucet could not send PFT: it answered " + b.faucet.status + (b.faucet.error ? " " + b.faucet.error : "") + (b.faucet.detail ? " - " + b.faucet.detail : "") + " Nothing is wrong with this wallet; press Retry funding later.", "bad");
+  } else {
+    say($("wallet-log"), "the wallet exists but the faucet has not sent PFT yet. It sends 0.15 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
+  }
+  card("c-wallet", "done");
+  // the wallet exists now, so the button that makes one has done its job: leaving it on screen
+  // offers a second wallet to someone who already has one
+  $("create").hidden = !!state.wallet;
+  $("fund").hidden = false;
+  $("make").disabled = !state.wallet;
+}
 
 async function createWallet() {
   if (state.busy) return;
@@ -136,39 +174,7 @@ async function createWallet() {
   $("create").disabled = true;
   say($("wallet-log"), "creating a wallet in this browser...");
   try {
-    await PF.sdk();
-    state.wallet = PF.loadWallet("sender") || await PF.createWallet("sender");
-    state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
-    await showWallet();
-    say($("wallet-log"), "asking the friendbot for XLM, opening a PFT trustline, then the demo faucet...");
-    // One wall-clock budget for the whole step, on top of the deadlines inside it: the stages each
-    // have their own limit, and a reader must not sit through the sum of them with the button dead.
-    const b = await Promise.race([
-      PF.ensureFunded(state.keypair, {
-        withPft: true,
-        say: (line) => say($("wallet-log"), line),
-      }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error(
-        "the ledger did not answer within " + Math.round(FUND_BUDGET_MS / 1000) + " seconds while this page set the wallet up, so this is a reading problem and not a missing wallet. The wallet is saved in this browser: press Retry funding in a moment."
-      )), FUND_BUDGET_MS)),
-    ]);
-    await showWallet();
-    if (b.pft > 0) {
-      try { localStorage.setItem(LS_DRIPPED + state.wallet.publicKey, "1"); } catch (e) { /* the page still works */ }
-      say($("wallet-log"), "ready: " + b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "") + " PFT to lock with", "good");
-    } else if (b.faucet && !b.faucet.ok) {
-      // the faucet said why, so the page repeats it rather than guessing: a reader who is told the
-      // faucet is empty knows the wallet is fine and there is nothing to fix here
-      say($("wallet-log"), "the faucet could not send PFT: it answered " + b.faucet.status + (b.faucet.error ? " " + b.faucet.error : "") + (b.faucet.detail ? " - " + b.faucet.detail : "") + " Nothing is wrong with this wallet; press Retry funding later.", "bad");
-    } else {
-      say($("wallet-log"), "the wallet exists but the faucet has not sent PFT yet. It sends 0.15 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
-    }
-    card("c-wallet", "done");
-    // the wallet exists now, so the button that makes one has done its job: leaving it on screen
-    // offers a second wallet to someone who already has one
-    $("create").hidden = !!state.wallet;
-    $("fund").hidden = false;
-    $("make").disabled = !state.wallet;
+    await Promise.race([createWalletWork(), walletBudget()]);
   } catch (e) {
     say($("wallet-log"), PF.readableError(e), "bad");
     // the key was made before the funding step could fail, so the wallet exists either way: the
