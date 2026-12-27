@@ -8,7 +8,7 @@ here: every v1 receipt in evidence/ must come back INVALID, and the reason must 
 rather than fail somewhere further down.
 
 The rest of the file tests the v2 verifier against the canonical v2 receipt,
-evidence/receipt-8-v2.json, and the forgeries are built from it in memory. They are not read
+evidence/receipt-12-v2.json, and the forgeries are built from it in memory. They are not read
 from evidence/receipt-9-*.json, which are v1 and would be refused on their format before the
 signature and transaction checks ever ran:
 
@@ -49,7 +49,7 @@ import verify_receipt as verifier  # noqa: E402
 # The lock transaction of payment 8 on the canonical escrow. It is a real transaction on the
 # same payment that is not the settlement, which is exactly what a forged receipt would name.
 LOCK_TX_8 = "26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec"
-CANONICAL_RECEIPT = "receipt-8-v2.json"
+CANONICAL_RECEIPT = "receipt-12-v2.json"
 OTHER_ADDRESS = "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5"
 
 
@@ -163,9 +163,18 @@ class ClassicAccountTest(unittest.TestCase):
         view = verifier.payment_view(self.ESCROW, self.PAYMENT)
         record = verifier.read_payment(self.ESCROW, self.PAYMENT)
         tx = verifier.http_json("%s/transactions/%s" % (verifier.HORIZON, self.CLAIM_TX))
-        token = str(record.get("token"))
+        # This escrow answers payment_view, which does not carry the token: the token is the one the
+        # settlement moved, and the settlement check reads it from the transaction itself.
+        token = str(record.get("token") or "")
+        if not token:
+            # The view carries no token, so read it from the settlement itself: the token contract is
+            # the contract that emitted the transfers in that transaction.
+            for contract, topics, data in verifier.settlement_events(self.CLAIM_TX):
+                if contract and contract != self.ESCROW:
+                    token = contract
+                    break
         try:
-            asset = str(verifier.sim_read(token, "name", []))
+            asset = str(verifier.sim_read(token, "name", [])) if token else ""
         except Exception:
             asset = ""
         record_legs = view.get("legs")

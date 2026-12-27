@@ -72,14 +72,14 @@ jobs:
         run: |
           set +e
           for attempt in 1 2 3; do
-            python scripts/verify_receipt.py evidence/receipt-8-v2.json
+            python scripts/verify_receipt.py evidence/receipt-12-v2.json
             code=$?
             echo "attempt $attempt: exit $code"
             if [ "$code" -eq 0 ]; then
               exit 0
             fi
             if [ "$code" -eq 1 ]; then
-              echo "::error title=receipt verifier::evidence/receipt-8-v2.json came back INVALID"
+              echo "::error title=receipt verifier::evidence/receipt-12-v2.json came back INVALID"
               exit 1
             fi
             sleep 10

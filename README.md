@@ -91,23 +91,23 @@ Moving to D1 reset the per-address allowance once: the new table started empty o
 
 ## Regression evidence
 
-Seven cases ran against the canonical contracts. Three of them are refusals: the host rejects them during simulation, so no transaction exists and none is claimed.
+Seven cases ran against the escrow this build deploys (`CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`). Five of them moved money and are listed with the two transactions each; the two refusals never produced a transaction, which is the point of them.
 
 | Case | Transactions | Ledger | Result |
 | --- | --- | --- | --- |
-| Lock and settle once | lock [bfd663d2b589755ce4c89d2a9496067942cef7e1b1f6cc0f01fb982201c1d2b7](https://stellar.expert/explorer/testnet/tx/bfd663d2b589755ce4c89d2a9496067942cef7e1b1f6cc0f01fb982201c1d2b7), settle [8ad762202292ae7f64a8c88e228cdf77b9d4906065355f909cde9cfc4f8b80ca](https://stellar.expert/explorer/testnet/tx/8ad762202292ae7f64a8c88e228cdf77b9d4906065355f909cde9cfc4f8b80ca) | 6431712, 6431713 | both accepted |
-| Second settlement on the same payment | none | | refused in simulation with contract error 6 (AlreadySettled) |
-| Settlement authorized by an account that is not the recipient | lock [38bdf9b269f8e5b7de11a59c31e05e6868fdc14e9a2c6eface54d4b117f9c147](https://stellar.expert/explorer/testnet/tx/38bdf9b269f8e5b7de11a59c31e05e6868fdc14e9a2c6eface54d4b117f9c147) | 6431714 | lock accepted, settlement refused in simulation with an authorization error |
-| Reclaim after the deadline | lock [efb31ac413cf8901ffc3fd25d1f8fdbdac0e87714d2b556b2d5000dfda26e0f7](https://stellar.expert/explorer/testnet/tx/efb31ac413cf8901ffc3fd25d1f8fdbdac0e87714d2b556b2d5000dfda26e0f7), reclaim [55062a3637315baaa361e561b13a752970df64f5ae42f8c1d66a87b1bbe19ad7](https://stellar.expert/explorer/testnet/tx/55062a3637315baaa361e561b13a752970df64f5ae42f8c1d66a87b1bbe19ad7) | 6431718, 6431723 | both accepted |
-| 95/5 split paid as two legs | lock [34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b](https://stellar.expert/explorer/testnet/tx/34f6dfd7c7164f48f7aaf1badd3e3ad16090d7af5c661292c47469e84439cd3b), settle [f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398](https://stellar.expert/explorer/testnet/tx/f733096cfcc9ddd6decac182e482ca2c5e99640e9afdaff8dc724f7029473398) | 6431724, 6431725 | both accepted, 95/5 on a 20.00 net: first leg +19.00, second leg +1.00, fee 0.18 |
-| Settlement authorized by the recipient account's passkey | lock [26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec](https://stellar.expert/explorer/testnet/tx/26f2eded37072689a18c18f161a3287e627630aa53ce0b427134b1403b286cec), settle [4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a](https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a) | 6431726, 6431727 | both accepted |
-| Lock without the recipient's signature | none | | refused in simulation with an authorization error |
+| Lock and claim, bank channel | lock [2062f2941235d3826df532fc9f3b79f021cf95ba10b225e24988360b34a0a9e5](https://stellar.expert/explorer/testnet/tx/2062f2941235d3826df532fc9f3b79f021cf95ba10b225e24988360b34a0a9e5), settle [c5c7d9eae6728b8b8fa6ac4b068f2162ff5c78d6a0a0d1bd8a33d204619a60c5](https://stellar.expert/explorer/testnet/tx/c5c7d9eae6728b8b8fa6ac4b068f2162ff5c78d6a0a0d1bd8a33d204619a60c5) | 6464488, 6464489 | both accepted |
+| Lock and claim, 95/5 split | lock [07339f5df5b334e8ee2abc27b6978bb26e735fac722fdf64747e509fb1152afd](https://stellar.expert/explorer/testnet/tx/07339f5df5b334e8ee2abc27b6978bb26e735fac722fdf64747e509fb1152afd), settle [d0535da4d1ae291da2acd49679866d1a2c6bebb9973a7259c3b84da76fcfd73c](https://stellar.expert/explorer/testnet/tx/d0535da4d1ae291da2acd49679866d1a2c6bebb9973a7259c3b84da76fcfd73c) | 6464490, 6464491 | both accepted |
+| Lock and claim, cash pickup | lock [7bbd2239f74ae2da3c6ed6a0060e782701a5bb94c16cf2db26c36c316401cb96](https://stellar.expert/explorer/testnet/tx/7bbd2239f74ae2da3c6ed6a0060e782701a5bb94c16cf2db26c36c316401cb96), settle [ba7d3d97d9277f3768fa18c783f3236cd08e16c5471c380770d9a69af73ed4ac](https://stellar.expert/explorer/testnet/tx/ba7d3d97d9277f3768fa18c783f3236cd08e16c5471c380770d9a69af73ed4ac) | 6464492, 6464493 | both accepted |
+| Lock and claim, keep as PFT | lock [c9c3242af9e84aa5796c9c63d0047364f1c660f2a4feadf85034a706440a76aa](https://stellar.expert/explorer/testnet/tx/c9c3242af9e84aa5796c9c63d0047364f1c660f2a4feadf85034a706440a76aa), settle [cfe93fb29316c9d9959fc3583de226ff646f908dafbf22723370ef6468be1da4](https://stellar.expert/explorer/testnet/tx/cfe93fb29316c9d9959fc3583de226ff646f908dafbf22723370ef6468be1da4) | 6464494, 6464495 | both accepted |
+| Lock, then reclaim after the deadline | lock [fb1aef5dcec4500c6d50fc03f3541fd23ae1abe513a1ef25413976d9b43f6ff5](https://stellar.expert/explorer/testnet/tx/fb1aef5dcec4500c6d50fc03f3541fd23ae1abe513a1ef25413976d9b43f6ff5), reclaim [cfd4191092f08bad5efaa03fbfa29a0576ae6b1673f2341c0adf669dfa49a8d4](https://stellar.expert/explorer/testnet/tx/cfd4191092f08bad5efaa03fbfa29a0576ae6b1673f2341c0adf669dfa49a8d4) | 6464496, 6464954 | both accepted |
+| Lock below the recipient's floor | none | | refused by the contract with error 18 (BelowFloor), and nothing moved |
+| Settlement without the recipient's signature | none | | refused before the contract runs, by the host's authorization check |
 
-The full record, including the legs, the balances before and after, and the result XDR of each accepted transaction, is in [`evidence/escrow-canonical-regression.json`](evidence/escrow-canonical-regression.json).
+The full record, including the quote hash, the floor, the legs, and the payout id of each payment, is in [`evidence/b-net-floor.json`](evidence/b-net-floor.json).
 
 ## Receipt
 
-[`evidence/receipt-8.json`](evidence/receipt-8.json) is the receipt for the passkey settlement of payment 9 on the canonical escrow. It carries the escrow, the account, the payment id, the net, the fee, the payout address and the legs, signed with the account's P-256 passkey over the canonical payload. A verifier checks three things: the signature against the account's signer, that the claim transaction is a settlement of that payment on that escrow, and that every leg in the receipt was paid in that transaction. That receipt is v1: `scripts/verify_receipt.py` reads the v2 format, so it refuses this file and says why. [`evidence/receipt-8-v2.json`](evidence/receipt-8-v2.json) is the v2 receipt for the same settlement, with the asset and the settlement kind bound in, and that is the file the verifier accepts.
+[`evidence/receipt-12-v2.json`](evidence/receipt-12-v2.json) is the receipt for the passkey settlement of payment 12 on the escrow this build deploys. It carries the escrow, the account, the payment id, the net, the fee, the payout address and the legs, signed with the account's P-256 passkey over the canonical payload. A verifier checks three things: the signature against the account's signer, that the claim transaction is a settlement of that payment on that escrow, and that every leg in the receipt was paid in that transaction. It is a v2 receipt: the asset and the settlement kind are bound into the payload, and `scripts/verify_receipt.py` reads it as VALID.
 
 `evidence/receipt-9.json` and `evidence/receipt-9-tampered.json` belong to the earlier deployment described below. They are not receipts for the canonical contract.
 
@@ -206,8 +206,8 @@ Expected: `Ran 14 tests` then `OK`. The suite builds its tamper cases from the r
 One receipt at a time:
 
 ```
-python3 scripts/verify_receipt.py evidence/receipt-8-v2.json
-python3 scripts/verify_receipt.py evidence/receipt-8.json
+python3 scripts/verify_receipt.py evidence/receipt-12-v2.json
+python3 scripts/verify_receipt.py evidence/receipt-12-v2.json
 ```
 
 Expected output: `VALID: signature, escrow record and settlement transaction all agree, and the settlement binds this payment` for the first. For the second, `INVALID: this verifier reads payoutfirst.receipt.v2 ... this receipt says 'payoutfirst.receipt.v1'`: it predates the v2 format, so the verifier cannot tie it to the escrow's token or to the settlement, and says that instead of guessing.
