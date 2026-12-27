@@ -572,3 +572,6 @@ p code, li code, dd code, td code, h3 code { overflow-wrap: anywhere; word-break
 @media (max-width: 560px) {
   .linkish { display: inline-block; min-height: 44px; padding: 12px 0; vertical-align: middle; }
 }
+
+/* A ledger number is one number: let it move to the next line whole, never break inside it. */
+.nw { white-space: nowrap; }

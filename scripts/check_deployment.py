@@ -757,7 +757,7 @@ def check_transaction_links():
                 # when the page is not naming several ledgers at once
                 if re.search(r"ledgers\b", window[:70]):
                     continue
-                printed = re.search(r"ledger (\d{7})", window[:70])
+                printed = re.search(r"ledger\s+(\d{7})", window[:70])
                 if printed and printed.group(1) != str(ledger):
                     print("      %s says ledger %s, the transaction landed in %s" % (rel, printed.group(1), ledger))
                     failures += 1
