@@ -6,14 +6,14 @@ const JUDGE_RECEIPT = {
   "kind": "payoutfirst.receipt.chain.v1",
   "network": "testnet",
   "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
-  "payment_id": 8,
-  "quote_hash": "b165a576dad766281d2311b59f403e30468fb7782a69f2ec7adc8319e08282c5",
+  "payment_id": 9,
+  "quote_hash": "fb584b25f42235b8f4191589b72a1828d792b45753f274553168641581f6daf6",
   "sender": "GA5NK63CNWWKTJVFHQ4GXYCG24SXJPAFSJKTTQCNVH3IUSMPOOUVQ67R",
   "recipient": "GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P",
   "account": "GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P",
-  "net": "400000",
-  "fee": "5000",
-  "deadline": "1798348150",
+  "net": "50000",
+  "fee": "625",
+  "deadline": "1798348760",
   "payout_address": "GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P",
   "legs": [
     {
@@ -25,11 +25,11 @@ const JUDGE_RECEIPT = {
   "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
   "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
   "settlement_kind": "claim",
-  "settlement_tx": "bcda4a676f8150770f0cf2eaf28bb03702849172ac0f64a7ca3e007ab0106988",
-  "settlement_ledger": 6464556,
-  "claim_closed_at": "2026-12-27T04:40:40Z",
-  "lock_tx": "984c0b2ce9da5fd22033f9b07f1fc3a503bc9b35eeb7b6335a267782f860d6d8",
-  "lock_ledger": 6464546
+  "settlement_tx": "22dd90aad04e8e03cc6df418cd9aeb2670d8da27ac3a596a7c4918b6e5bb24bf",
+  "settlement_ledger": 6464673,
+  "claim_closed_at": "2026-12-27T04:50:25Z",
+  "lock_tx": "028a5eb23d9b486db780edc667e2aea3f32f6d06c9dc4574196aedaa07150d95",
+  "lock_ledger": 6464667
 };
 
 const V1_RECEIPT = {

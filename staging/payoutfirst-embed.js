@@ -72,6 +72,14 @@ const ESCROW_ERRORS = {
   15: "an amount calculation overflowed",
   16: "that payout channel is not one the contract knows, so it has no agreed fee",
   17: "the legs carried by the settlement are not the legs agreed at lock time",
+  18: "the net would be below the floor the recipient set, so the contract refused the lock",
+  19: "one leg would receive less than the floor that leg was given, so the contract refused the lock",
+  20: "the token in the lock is not the token this contract pays in",
+  21: "the payout id in the claim is not the one recorded at lock time",
+  22: "that payout id was already used by an earlier payment",
+  23: "the floor cannot be negative",
+  24: "the payout id is not a valid id",
+  25: "the deadline is further out than the contract allows",
 };
 const ACCOUNT_ERRORS = {
   3: "the destination is not one this account allows",
