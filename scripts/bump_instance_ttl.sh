@@ -8,12 +8,21 @@
 #
 #   scripts/bump_instance_ttl.sh <stellar-key-alias> [network]
 #
+# Two contracts keep their counters in instance storage and neither is extended by a payment: the
+# escrow, and the recipient policy account. A deployment starts both at the network's default, which
+# is about a week, so both are bumped here in one run.
+#
 # It reads the ceiling from the network itself (state_archival.max_entry_ttl) instead of assuming a
-# number, extends to just under it, and prints the ledger the instance now lives until. It needs the
-# stellar CLI and jq on PATH, and a funded account: the account pays the rent, no key is stored here.
+# number, extends each contract to just under it, and prints the ledger each instance now lives until.
+# It needs the stellar CLI and jq on PATH, and a funded account: the account pays the rent, no key is
+# stored here.
 set -euo pipefail
 
-CONTRACT=CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP
+# the escrow this build settles against, and the policy account the pages describe
+CONTRACTS=(
+  CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP
+  CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M
+)
 KEY=${1:?usage: scripts/bump_instance_ttl.sh <stellar-key-alias> [network]}
 NETWORK=${2:-testnet}
 
@@ -27,9 +36,12 @@ fi
 # Leave room for the ledgers that close between reading the ceiling and the operation applying: a
 # request that lands a few ledgers later would otherwise ask for one ledger more than the network allows.
 LEDGERS=$(( MAX - 6000 ))
-echo "network $NETWORK allows $MAX ledgers; extending the escrow's instance by $LEDGERS"
-stellar contract extend \
-  --contract-id "$CONTRACT" \
-  --ledgers-to-extend "$LEDGERS" \
-  --source-account "$KEY" \
-  --network "$NETWORK"
+echo "network $NETWORK allows $MAX ledgers; extending each instance by $LEDGERS"
+for CONTRACT in "${CONTRACTS[@]}"; do
+  echo "== $CONTRACT"
+  stellar contract extend \
+    --contract-id "$CONTRACT" \
+    --ledgers-to-extend "$LEDGERS" \
+    --source-account "$KEY" \
+    --network "$NETWORK"
+done

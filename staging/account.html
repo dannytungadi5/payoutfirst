@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>PayoutFirst — claim through a policy account</title>
+<meta name="description" content="Create a passkey, deploy a policy account with it, lock a payment to that account and settle it from this browser: the account, not a key, authorises the claim." />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="stylesheet" href="./app.css" />
+<style>
+  .doc { max-width: 900px; margin: 0 auto; padding: 32px 24px 72px; overflow-wrap: anywhere; }
+  .doc h1 { font-size: clamp(28px, 4.4vw, 42px); line-height: 1.06; margin: 8px 0 12px; }
+  .doc h2 { font-size: 20px; margin: 34px 0 8px; }
+  .doc p, .doc li { line-height: 1.65; }
+  .doc .fine { color: var(--muted); font-size: 13px; }
+  .step { border: 1px solid var(--grid); border-radius: 12px; padding: 16px 18px; margin: 16px 0; }
+  .step[data-state="done"] { border-color: rgba(150,200,0,.45); }
+  .step h3 { margin: 0 0 6px; font-size: 15px; letter-spacing: .02em; }
+  .step .log { font: 12px/1.55 ui-monospace, monospace; margin: 8px 0 0; white-space: pre-wrap; }
+  .step .log[data-tone="bad"] { color: #a11; }
+  .step .log[data-tone="good"] { color: #2a6; }
+  .kv { font: 12px/1.6 ui-monospace, monospace; }
+  .kv b { font-weight: 600; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="topbar"><span class="badge">STELLAR TESTNET</span></div>
+<main class="doc">
+  <h1>Claim through a policy account, in this browser.</h1>
+  <p class="fine">This page makes a passkey in your browser and deploys a policy account that holds only that
+  passkey, with no key stored anywhere. Steps 01 to 03 run here. Steps 04 and 05 - locking a payment to the
+  account and settling it, both authorised by the passkey - run from the script the repository README
+  describes, and the two transactions below are that path already settled on testnet. The account contract is
+  what authorises the claim, and its policy decides what it will pay and where.</p>
+  <p class="fine">It runs on testnet only. The money is test PFT from the demo faucet, and the fees are
+  testnet XLM from the friendbot, so nothing here is worth anything.</p>
+
+  <section class="step" id="s1" data-state="waiting">
+    <h3>01 · Make a passkey</h3>
+    <p class="fine">A passkey is a key pair your browser keeps and unlocks with you. Its public half becomes the
+    only signer the account accepts. The relying party is <code id="rp">this host</code>, so the passkey is
+    bound to the page you are reading.</p>
+    <div class="row"><button class="btn" type="button" id="do1">Create a passkey</button></div>
+    <p class="log" id="log1">idle</p>
+  </section>
+
+  <section class="step" id="s2" data-state="off">
+    <h3>02 · Get a wallet to pay with</h3>
+    <p class="fine">The account is deployed by a wallet you control here, so you pay its rent and its fees. The
+    friendbot funds it with testnet XLM and the demo faucet sends 0.5 PFT to lock with.</p>
+    <div class="row"><button class="btn" type="button" id="do2">Create and fund a wallet</button></div>
+    <p class="log" id="log2">idle</p>
+  </section>
+
+  <section class="step" id="s3" data-state="off">
+    <h3>03 · Deploy the account</h3>
+    <p class="fine">The account is a contract, and its constructor takes the passkey, this origin, the escrow it
+    may call and the one address it may pay. Everything it will ever allow is fixed at deploy time.</p>
+    <div class="row"><button class="btn" type="button" id="do3">Deploy the account</button></div>
+    <p class="kv" id="acct-kv" hidden></p>
+    <p class="log" id="log3">idle</p>
+  </section>
+
+  <section class="step" id="s4" data-state="off">
+    <h3>04 · Lock a payment to the account</h3>
+    <p class="fine">The payment is locked to the account contract, not to a key. The account co-signs the lock
+    with the passkey, which is how it agrees to the amount and the destination before any money moves.</p>
+    <p class="fine">This step is not a button on this page. It has been run on testnet through this same account
+    contract: payment 110 was locked in
+    <a href="https://stellar.expert/explorer/testnet/tx/fec755f9696f4bd26ac80aabd803f6c4f61693fd8112cd872654baf5cfb05273" target="_blank" rel="noreferrer">tx fec755f9…</a>
+    and claimed in
+    <a href="https://stellar.expert/explorer/testnet/tx/96a820411052421bce4aba9a2030bdf1216822761b50cb623ada5242f01c4385" target="_blank" rel="noreferrer">tx 96a82041…</a>,
+    with the passkey authorising both. Steps 01 to 03 above run in your browser; 04 and 05 run from the script
+    the repository README describes, because the passkey assertion has to be built outside the page while that
+    path is still being finished.</p>
+  </section>
+
+  <section class="step" id="s5" data-state="off">
+    <h3>05 · Settle it</h3>
+    <p class="fine">The claim is authorised by the account: it checks the passkey signature, the origin, the
+    destination and its own limit, then pays. This is the step a key-based wallet cannot do. The claim for
+    payment 110 is the second transaction linked above; it is not a button on this page yet.</p>
+  </section>
+
+  <h2>What you are looking at</h2>
+  <p class="fine">Every number on this page comes from the chain: the account's address, the transactions, and
+  the status of the payment. The <a href="./policy.html">policy page</a> shows the account this build ships
+  with and the settlement it authorised; the <a href="./judge.html">judge walkthrough</a> is the rest of the
+  build. Nothing on this page is a promise about mainnet.</p>
+</main>
+<script type="module" src="./account.js"></script>
+</body>
+</html>

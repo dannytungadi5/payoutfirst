@@ -94,9 +94,10 @@ The escrow's seven proofs, with the transaction hash and ledger of each, are in 
 
 ## Keeping the contract live
 
-The escrow keeps its counters in instance storage, and nothing in an ordinary payment extends that
-storage's time to live: a lock, a claim and a reclaim all leave it where it was. Only an
-`ExtendFootprintTTLOp` moves it. Left alone, the instance is evicted when its TTL runs out and every
+Two contracts keep their counters in instance storage: the escrow, and the recipient policy account.
+Nothing in an ordinary payment extends that storage's time to live: a lock, a claim and a reclaim all
+leave it where it was, and a fresh deployment starts at the network's default of about a week. Only an
+`ExtendFootprintTTLOp` moves it, so the same script bumps both contracts. Left alone, the instance is evicted when its TTL runs out and every
 call to the contract fails until someone restores it, so a reader who opens this build weeks after
 the submission would find a dead contract.
 
@@ -283,6 +284,22 @@ python3 scripts/check_deployment.py --pre-deploy
 ```
 
 `scripts/refusals.mjs` needs two funded testnet keys in `PF_SENDER_SECRET` and `PF_RECIPIENT_SECRET`, and it is not part of the clean-clone verification for that reason: without them it stops and says so rather than running. It also submits real transactions, so running it rewrites `evidence/refusals.json`. Everything else in this section runs from a clean clone with no keys.
+
+The account page, and the script behind its last two steps:
+
+`/account.html` walks a reader through the recipient side in five steps. Steps 01 to 03 run in the browser: it makes a passkey, funds a wallet, and deploys the policy account with that passkey as its only signer, then shows the account's address and the deploy transaction. Steps 04 and 05 are not buttons on the page yet; the page describes them and links the two transactions that prove the path, and they run from this script:
+
+```
+python3 scripts/account_e2e.py \
+    --account C... \
+    --passkey-pem ./passkey.pem \
+    --credential-id <base64url credential id> \
+    --sender-secret-file ./sender.secret \
+    --relayer-secret-file ./relayer.secret \
+    --dest G...
+```
+
+Expected: two JSON lines on stdout, one with `"step": "lock"` and one with `"step": "claim"`, each carrying `"status": "GetTransactionStatus.SUCCESS"`, a transaction hash, the ledger it landed in and an explorer link. Run against the deployed account `CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M` it printed lock `1e863659f0b7f44a0bd49575d28a4b2381aec9265d6b2c5740a963f4522eee3b` in ledger 6476631 (payment 112) and claim `5e88b56034fe204106f4ac6d584458a8155cb89e841ef352136297e57cc89a7e` in ledger 6476632, both `SUCCESS`. No key material is in the script: every secret is read from a file you point at, and if the passkey does not match the account's `signer` it stops before locking anything and says so. It needs `stellar-sdk` and `cryptography`, the same two the other scripts here use, and testnet access.
 
 The testnet regression scripts (`scripts/escrow_cases.py`, `escrow_demo_round.py`, `p3_run.py`, `p3_account.py`, `relayer_claim.py`, `make_receipt.py`) do not run from a clean clone. They read `keys/state-*.json`, which holds funded testnet secret keys and is not in the repository, so `python3 scripts/escrow_cases.py` stops before it does anything and prints what is missing, where it looked, and the two ways forward: `python3 scripts/check_deployment.py` to check what is already on testnet without keys, or `python3 scripts/escrow_testnet.py` to make a fresh deployment. Re-running them means funding new testnet accounts, writing that state file and issuing a fresh test token first. It is a setup job, not a single command. The transactions and receipts they produced are the ones recorded above.
 

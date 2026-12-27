@@ -611,7 +611,16 @@ export async function ensureFunded(keypair, { withPft = false, say = () => {} } 
     } else {
       faucet = { ok: true, status: r.status, sent: body.sent, hash: String(body.hash || "") };
       say("faucet sent " + body.sent + " " + CFG.tokenCode + " - tx " + String(body.hash || "").slice(0, 10) + "...");
-      await sleep(3000);
+      // The faucet's transaction lands a few ledgers after its answer, and reading the balance once,
+      // three seconds later, showed zero: the next step then tried to spend money the wallet did not
+      // have yet and the page blamed the contract. Wait for the balance the faucet announced.
+      const want = Number(body.sent || 0);
+      const paidUntil = Date.now() + WALLET_WAIT_MS;
+      while (Date.now() < paidUntil) {
+        await sleep(1500);
+        const seen = await balanceOf(publicKey).catch(() => null);
+        if (seen && Number(seen.pft || 0) >= want * 0.999) break;
+      }
     }
   }
   const balance = await balanceOf(publicKey);
