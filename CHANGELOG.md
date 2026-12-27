@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.0.60 - 2026-12-28
+
+- `/receive` kept the receipt link when the card moved to another payment. A payment the escrow still
+  held could therefore sit under "The receipt for this payment" while the link opened a different,
+  already settled payment's receipt, which read CHAIN-VERIFIED: a reader could only conclude the
+  payment in front of them had settled. Whether a receipt may be offered is one rule now, in
+  `staging/pf-view.js`: this payment settled, and the receipt was built for this payment's own id.
+  Anything else hides the link instead of relabelling it, and a receipt built for another payment is
+  dropped the moment the card moves to a new id (`staging/receive.js`).
+- The floor's refusal names itself, "with BelowFloor" and "with LegBelowFloor", which is the name the
+  judge page promises a reader will see in the message (`staging/pf-errors.js`,
+  `staging/payoutfirst-embed.js`).
+- The README sent a judge to the staging host for the judge path, the floor section, the receipt, the
+  pilot and the policy pages, and called that host the canonical URL. All of them, and the canonical
+  URL itself, point at https://payoutfirst.pages.dev (`README.md`).
+- The judge page's track example named payment 1 while every other example on the page is payment 9
+  (`staging/judge.html`), and the front page's proof block carried its comment twice
+  (`staging/index.html`).
+- `scripts/receipt_checks.mjs` drives the new rule over every state and checks that the page drops a
+  receipt built for another payment; `scripts/error_checks.mjs` checks both floor names.
+
 ## v1.0.59 - 2026-12-27
 
 - A lock refused by the floor said nothing about the floor: the number came back from a simulation
