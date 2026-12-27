@@ -142,6 +142,7 @@ function walletBudget() {
 // A run that has already timed out must not speak again: the work behind it keeps going, and it used
 // to overwrite the timeout sentence with its own progress line a few seconds later.
 let walletRuns = 0;
+let walletBusyRun = 0;
 
 async function createWalletWork(note, live) {
   await PF.sdk();
@@ -178,29 +179,36 @@ async function createWallet() {
   if (state.busy) return;
   state.busy = true;
   const run = ++walletRuns;
+  // the busy flag belongs to a run, not to the page: a run that has timed out must still release it,
+  // and must not release a later run's. Retry funding is this same function, and it returns early
+  // while busy is set, so a flag left behind makes a live-looking button that does nothing.
+  walletBusyRun = run;
   const live = () => run === walletRuns;
+  const release = () => { if (walletBusyRun === run) { walletBusyRun = 0; state.busy = false; } };
   const note = (line, kind) => { if (live()) say($("wallet-log"), line, kind); };
   $("create").disabled = true;
   note("creating a wallet in this browser...");
   try {
     await Promise.race([createWalletWork(note, live), walletBudget()]);
   } catch (e) {
-    if (!live()) return;
-    // this run is over: the work behind the budget keeps going, and it must not speak again
-    walletRuns += 1;
-    say($("wallet-log"), PF.readableError(e), "bad");
-    // the key was made before the funding step could fail, so the wallet exists either way: the
-    // button that makes one has done its job, and Retry funding is the one that applies now.
-    // Retry has to be on screen too: a disabled button with a sentence next to it and nothing to
-    // press is the same dead end the report described.
-    if (state.wallet) {
-      $("create").hidden = true;
-      $("fund").hidden = false;
-      $("make").disabled = false;
+    if (live()) {
+      // this run is over: the work behind the budget keeps going, and it must not speak again
+      walletRuns += 1;
+      say($("wallet-log"), PF.readableError(e), "bad");
+      // the key was made before the funding step could fail, so the wallet exists either way: the
+      // button that makes one has done its job, and Retry funding is the one that applies now.
+      // Retry has to be on screen too: a disabled button with a sentence next to it and nothing to
+      // press is the same dead end the report described.
+      if (state.wallet) {
+        $("create").hidden = true;
+        $("fund").hidden = false;
+        $("make").disabled = false;
+      }
+      $("create").disabled = false;
     }
-    $("create").disabled = false;
+  } finally {
+    release();
   }
-  if (live()) state.busy = false;
 }
 
 /* ----------------------------------------------------------------- request */
