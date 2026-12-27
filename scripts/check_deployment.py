@@ -292,6 +292,91 @@ def money_units(units):
     return "%d.%s" % (whole, fraction_text) if fraction_text else "%d" % whole
 
 
+def amount_note(item):
+    """The amount a transaction entry carries, rendered from the units it stores.
+
+    The manifest keeps `net_units` and `floor_units`, not a written-out amount: PFT has seven
+    decimals, and four figures typed by hand into that file were a hundred times too small while
+    this script printed one of them to the reader. The amount is rendered here instead, with the same
+    money_units() the pages use, so the file cannot disagree with the number printed from it.
+    """
+    if "net_units" not in item:
+        return ""
+    note = " \u00b7 net %s PFT" % money_units(item["net_units"])
+    if item.get("floor_units"):
+        note += " against a %s PFT floor" % money_units(item["floor_units"])
+    return note
+
+
+def check_manifest_amounts():
+    """Every PFT figure in evidence/testnet-state-manifest.json is one the entry's own units render.
+
+    The amounts live in the entries as token units. This check fails if a figure is written into the
+    file by hand and does not equal the net or the floor of the entry it sits in, and if an entry that
+    names a payment carries no units for this check to read, so a hand-typed amount cannot come back
+    unnoticed. It also compares the units with evidence/b-net-floor.json, which records the same
+    payments from the runs that made them.
+    """
+    print("Amounts in the transaction manifest")
+    failures = 0
+    path = os.path.join(ROOT, "evidence", "testnet-state-manifest.json")
+    try:
+        with open(path, encoding="utf8") as handle:
+            text = handle.read()
+        manifest = json.loads(text)
+    except Exception as error:
+        print("  evidence/testnet-state-manifest.json could not be read: %s" % error)
+        return 1
+    flows = {}
+    try:
+        with open(os.path.join(ROOT, "evidence", "b-net-floor.json"), encoding="utf8") as handle:
+            for flow in json.load(handle).get("flows", {}).values():
+                if flow.get("payment_id") is not None:
+                    flows[int(flow["payment_id"])] = flow
+    except Exception as error:
+        print("  evidence/b-net-floor.json could not be read, so the units cannot be compared: %s" % error)
+        failures += 1
+    for item in manifest.get("transactions", []):
+        label = item.get("what", "")
+        for key in ("net_units", "floor_units"):
+            if key in item:
+                if not isinstance(item[key], int):
+                    print("  %-52s %s is not an integer number of units" % (label[:52], key))
+                    failures += 1
+        payment_id = item.get("payment_id")
+        if payment_id is not None:
+            if "net_units" not in item:
+                print("  %-52s names payment %s and carries no net_units" % (label[:52], payment_id))
+                failures += 1
+            flow = flows.get(int(payment_id))
+            if flow is None:
+                print("  %-52s names payment %s, which evidence/b-net-floor.json does not record" % (label[:52], payment_id))
+                failures += 1
+            else:
+                if "net_units" in item and int(item["net_units"]) != int(flow["net"]):
+                    print("  %-52s net_units %s, and the flow records %s units" % (label[:52], item["net_units"], flow["net"]))
+                    failures += 1
+                if "floor_units" in item and flow.get("floor") is not None and int(item["floor_units"]) != int(flow["floor"]):
+                    print("  %-52s floor_units %s, and the flow records %s units" % (label[:52], item["floor_units"], flow["floor"]))
+                    failures += 1
+    # Any figure anywhere in the file has to be one an entry's units render.
+    rendered = set()
+    for item in manifest.get("transactions", []):
+        for key in ("net_units", "floor_units"):
+            if isinstance(item.get(key), int):
+                rendered.add(money_units(item[key]))
+    for figure in sorted(set(re.findall(r"(\d[\d,]*(?:\.\d+)?) PFT", text))):
+        if figure not in rendered:
+            print("  the manifest prints %s PFT, and no entry's units render that amount (%s)"
+                  % (figure, ", ".join(sorted(rendered)) or "none"))
+            failures += 1
+    if failures:
+        return failures
+    print("  %d entr(ies) carry units, and the figures the file prints are the amounts those units render"
+          % sum(1 for item in manifest.get("transactions", []) if "net_units" in item))
+    return 0
+
+
 def check_pft_figures():
     """Every PFT figure the site prints beside a settlement is the amount that settlement carries.
 
@@ -816,18 +901,19 @@ def main():
 
     failures = 0
     items = manifest.get("transactions", [])
-    width = max([len("what")] + [len(item["what"]) for item in items]) + 2
+    labels = {item["tx"]: item["what"] + amount_note(item) for item in items}
+    width = max([len("what")] + [len(label) for label in labels.values()]) + 2
     print("what".ljust(width), "ledger".ljust(9), "result".ljust(34), "contract")
     for item in items:
         tx = item["tx"]
         try:
             record = get(HORIZON + "/transactions/" + tx)
         except urllib.error.HTTPError as error:
-            print(item["what"].ljust(width), str(item.get("ledger")).ljust(9), "NOT FOUND (HTTP %s)" % error.code)
+            print(labels[tx].ljust(width), str(item.get("ledger")).ljust(9), "NOT FOUND (HTTP %s)" % error.code)
             failures += 1
             continue
         except Exception as error:
-            print(item["what"].ljust(width), str(item.get("ledger")).ljust(9), "could not be read: %s" % error)
+            print(labels[tx].ljust(width), str(item.get("ledger")).ljust(9), "could not be read: %s" % error)
             failures += 1
             continue
         succeeded = bool(record.get("successful"))
@@ -870,7 +956,7 @@ def main():
             ok = False
         if not ok:
             failures += 1
-        print(item["what"].ljust(width), str(ledger).ljust(9), verdict.ljust(34), contract_verdict)
+        print(labels[tx].ljust(width), str(ledger).ljust(9), verdict.ljust(34), contract_verdict)
 
     # The refusal cases are the other place a hash from another deployment can hide: the file names
     # an escrow at the top, so every case with a hash has to have invoked that contract.
@@ -928,6 +1014,11 @@ def main():
     figure_failures = check_pft_figures()
     if figure_failures:
         print("%d PFT figure(s) on the site are not the amount they describe." % figure_failures)
+        return 1
+
+    amount_failures = check_manifest_amounts()
+    if amount_failures:
+        print("%d amount(s) in the transaction manifest are not the units the entry carries." % amount_failures)
         return 1
 
     manifest_failures = check_evidence_manifest()

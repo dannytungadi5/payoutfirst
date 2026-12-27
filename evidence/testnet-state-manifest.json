@@ -32,7 +32,10 @@
  },
  "transactions": [
   {
-   "what": "payment 1 lock, bank channel, net 2 PFT against a 1.5 PFT floor",
+   "what": "payment 1 lock, bank channel",
+   "payment_id": 1,
+   "net_units": 2000000000,
+   "floor_units": 1500000000,
    "tx": "2062f2941235d3826df532fc9f3b79f021cf95ba10b225e24988360b34a0a9e5",
    "ledger": 6464488,
    "explorer": "https://stellar.expert/explorer/testnet/tx/2062f2941235d3826df532fc9f3b79f021cf95ba10b225e24988360b34a0a9e5",
@@ -74,7 +77,10 @@
    "explorer": "https://stellar.expert/explorer/testnet/tx/7bbd2239f74ae2da3c6ed6a0060e782701a5bb94c16cf2db26c36c316401cb96",
    "contract": "escrow_contract",
    "expect": "success",
-   "detail": "lock \u00b7 net 0.5 PFT against a 0.4 PFT floor"
+   "detail": "lock \u00b7 one leg to the cash pickup destination",
+   "payment_id": 3,
+   "net_units": 500000000,
+   "floor_units": 400000000
   },
   {
    "what": "payment 3 claim",
@@ -92,7 +98,10 @@
    "explorer": "https://stellar.expert/explorer/testnet/tx/c9c3242af9e84aa5796c9c63d0047364f1c660f2a4feadf85034a706440a76aa",
    "contract": "escrow_contract",
    "expect": "success",
-   "detail": "lock \u00b7 net 2.5 PFT against a 2 PFT floor"
+   "detail": "lock \u00b7 the payout stays in the token",
+   "payment_id": 4,
+   "net_units": 250000000,
+   "floor_units": 200000000
   },
   {
    "what": "payment 4 claim",
@@ -128,7 +137,10 @@
    "explorer": "https://stellar.expert/explorer/testnet/tx/1b9eeeb8761db381306c83081fd87ea761bfd8b0b6c3496780119ee00a40c22f",
    "contract": "escrow_contract",
    "expect": "success",
-   "detail": "lock \u00b7 net 3 PFT"
+   "detail": "lock \u00b7 one leg to the payout destination",
+   "payment_id": 6,
+   "net_units": 300000000,
+   "floor_units": 0
   },
   {
    "what": "payment 6 claim sent with no signature from the recipient",
