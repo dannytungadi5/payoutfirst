@@ -23,18 +23,35 @@ const state = {
  * when its answer comes back, because the payment this page is carrying is already done, and the
  * reader finds that out after doing the work. The button that makes a request stays off instead, and
  * the card says what to press. */
-const settledPayment = () => !!state.payment && (state.payment.status === "CLAIMED" || state.payment.status === "RECLAIMED");
-const requestAllowed = () => !!state.wallet && !settledPayment();
+const SETTLED = ["CLAIMED", "RECLAIMED"];
+const settledPayment = () => !!state.payment && SETTLED.includes(String(state.payment.status || ""));
+
+/* Three states, not two. This page carries a payment id from the moment it loads, and whether that
+ * payment is still open is read from the chain afterwards: until that read lands the page does not
+ * know, and "does not know" is not "allowed". A button that starts enabled and is turned off when the
+ * answer arrives has already offered a request for a round that is over. */
+const STATUSES = ["LOCKED", "EXPIRED"].concat(SETTLED);
+const statusKnown = () => !state.payment || (!!state.payment.status && STATUSES.includes(String(state.payment.status)));
+const requestAllowed = () => !!state.wallet && statusKnown() && !settledPayment();
 
 /* The request card's gate and the sentence next to it, in one place. Both depend on state.payment,
  * and that status is read from the chain after the first paint: a gate set once at load stayed open on
  * a payment that had already settled, because nothing ran again when the read landed. */
 function paintRequestGate() {
   if ($("make")) $("make").disabled = !requestAllowed();
+  sayRequestState();
 }
 function sayRequestState() {
   if (!$("req-log")) return;
   if (!state.wallet) { say($("req-log"), "waiting for a wallet"); return; }
+  if (!statusKnown()) {
+    // the read failed rather than being in flight: say which one it is, because one of them ends and
+    // the other needs the reader to do something
+    say($("req-log"), state.statusUnread
+      ? "payment #" + state.payment.id + "'s status could not be read from the contract, so this page will not offer another request yet: it asks again every few seconds. Nothing here has changed, and the payment card below says what the last answer was."
+      : "reading payment #" + state.payment.id + "'s status from the contract before this page offers another request: the button stays off until the answer is in.");
+    return;
+  }
   if (settledPayment()) {
     say($("req-log"), "payment #" + state.payment.id + " is " + state.payment.status + ", so this round is finished. Press Start a new round below before making another request: a new request from this wallet would be refused when its answer came back.");
     return;
@@ -196,6 +213,8 @@ async function createWalletWork(note, live) {
   // offers a second wallet to someone who already has one
   $("create").hidden = !!state.wallet;
   $("fund").hidden = false;
+  // the wallet arriving is what turns "waiting for a wallet" into the next state, so the sentence is
+  // written again here rather than only at the next click
   paintRequestGate();
 }
 
@@ -508,7 +527,15 @@ async function lock() {
     // refusal names nothing a reader can act on, and the sender still pays the fee for the attempt.
     const destProblem = await PF.destinationProblem(state.answer.terms.dest || state.answer.terms.recipient);
     if (destProblem) throw new Error(destProblem.reason);
-    const res = await PF.submitLock({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
+    const res = await PF.submitLock({
+      args: state.answer.terms.args,
+      recipientEntry: state.answer.entry,
+      senderKeypair: kp,
+      // A lock can lose a race it cannot see: the escrow numbers the payment as it executes, so a
+      // lock that lands first moves the number this one was simulated against. The page says so and
+      // tries once more rather than retrying in silence.
+      onRetry: () => say($("ans-log"), "another payment landed while this lock was being simulated, so the escrow's payment number moved: this page is simulating again and sending once more. Nothing has been locked twice."),
+    });
     const id = String(res.returned);
     state.payment = { id };
     // the id is the only way back to this payment, so it is written down before anything else can
@@ -533,10 +560,26 @@ async function lock() {
   } catch (e) {
     // The lock is this escrow's call, so the number in a refusal is the escrow's to explain: without
     // the origin the page can only say "a contract refused with error 18", which names nothing.
-    say($("ans-log"), PF.readableError(e, "escrow"), "bad");
+    say($("ans-log"), lockFailure(e), "bad");
     $("lock").disabled = false;
   }
   state.busy = false;
+}
+
+/* A lock can fail in three different ways, and a reader who is told only "failed" cannot tell them
+ * apart: a transaction that landed and failed has a hash to open and spent its network fee; a refusal
+ * before anything was built sent nothing at all; and a payment that does not exist is not a failure
+ * of anything. Each sentence below names which one it is and what the safe next step is. */
+function lockFailure(e) {
+  if (e && e.landed) {
+    const why = e.detail || "the ledger's own reason for it could not be read";
+    return "the lock transaction landed on chain and failed, so nothing was locked and the money did not move: " + why
+      + ". The network fee for that attempt was spent. Next step: check that the wallet holds enough " + PF.CFG.tokenCode
+      + " for the amount plus the fee, and that the destination still holds its trustline, then press Lock again. Transaction: "
+      + PF.txLink(e.hash);
+  }
+  const said = PF.readableError(e, "escrow");
+  return /nothing was sent|nothing was spent/i.test(said) ? said : said + " Nothing was sent by this click.";
 }
 
 /* ---------------------------------------------------------------- the payment */
@@ -665,10 +708,10 @@ async function refreshPayment() {
     // longer showing, so it is dropped rather than painted
     if (!state.payment || String(state.payment.id) !== wanted) return;
     state.payment = p;
+    state.statusUnread = false;
     // the status decides whether another request may be made, and the first paint ran before this
     // read landed: apply the gate again here rather than waiting for a second visit
     paintRequestGate();
-    if (settledPayment()) sayRequestState();
     $("pay-kv").hidden = false;
     $("p-id").textContent = "#" + p.id + earlierPaymentNote(p);
     $("p-status").textContent = p.status;
@@ -724,7 +767,13 @@ async function refreshPayment() {
     }
   } catch (e) {
     if (!state.payment || String(state.payment.id) !== wanted) return;
-    say($("pay-log"), PF.readableError(e), "bad");
+    // A read that did not come back is not a payment that failed, and a payment that does not exist is
+    // neither. The card names which of the three this is, because the reader's next step differs.
+    state.statusUnread = true;
+    $("p-status").textContent = "not read yet";
+    card("c-pay", "unknown");
+    say($("pay-log"), "this page could not read payment #" + state.payment.id + " from the contract: " + PF.readableError(e) + " That is a read that did not come back, not a payment that failed: nothing was signed or sent by it, and this page cannot yet say whether the money is held or settled. It asks again every few seconds. The payment can also be read directly: " + location.origin + "/track.html?id=" + state.payment.id + ".", "bad");
+    paintRequestGate();
   }
 }
 
@@ -753,7 +802,9 @@ async function reclaim() {
     await refreshPayment();
     await showWallet();
   } catch (e) {
-    say($("pay-log"), PF.readableError(e) + " Nothing was paid out by this click; the only cost a refused reclaim can carry is the network fee for the attempt, and that fee is spent only if the attempt reached the network.", "bad");
+    say($("pay-log"), e && e.landed
+      ? "the reclaim transaction landed on chain and failed, so the money is still held by the escrow: " + (e.detail || "the ledger's own reason for it could not be read") + ". The network fee for that attempt was spent. Next step: press Reclaim again once the deadline has passed on the ledger. Transaction: " + PF.txLink(e.hash)
+      : PF.readableError(e) + " Nothing was paid out by this click: no transaction was sent, so the only thing that could have cost anything did not.", "bad");
     $("reclaim").disabled = false;
   }
   state.busy = false;
@@ -948,6 +999,10 @@ async function boot() {
     $("check").hidden = false;
     await refreshPayment();
     watch();
+  } else {
+    // the third case a reader can meet: there is no payment, so there is nothing on the chain to read
+    $("p-status").textContent = "no payment";
+    say($("pay-log"), "this browser has no payment to look at yet: no lock has been sent from here, so there is nothing on the contract to read. A payment appears here once a lock from this wallet lands.");
   }
 }
 

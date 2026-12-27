@@ -1,5 +1,40 @@
 # Changelog
 
+## v1.0.46 - 2026-12-27
+
+- A lock could lose a race it could not see, and the page reported it as a plain failure. The escrow
+  numbers a payment from a counter in its own instance storage, so `lock` writes `Escrow(counter + 1)`
+  as the counter stands when the transaction executes; the footprint was built from a simulation taken
+  earlier, and when another lock landed in between, the host refused the write ("trying to access
+  contract data key outside of the footprint", escalated to a trap). The footprint now comes from a
+  simulation of the envelope that will be signed, run after the auth entries are placed and immediately
+  before the signature, and a lock that still loses the race is simulated again once and told to the
+  reader rather than retried in silence. Nothing pads the footprint with payment keys it hopes to write
+  (`staging/pf-peer.js`, `staging/send.js`, `scripts/lock_race.mjs`).
+- The request button offered a request while the payment it was carrying was still being read from the
+  chain. It now has three states - not known yet, allowed, not allowed - and starts off until the
+  status is in, with a sentence that says which of the three it is (`staging/send.js`).
+- A failure on the payment card said "failed" for three different things. The card now separates a
+  transaction that landed and failed (with its hash and the safe next step), a status this page could
+  not read (with a link to read it directly), and no payment at all (`staging/send.js`).
+- `scripts/check_deployment.py` stopped at the first fetch that failed and reported it as a tree
+  mismatch. Every fetch retries, a fetch that still fails is reported as NOT CHECKED with the URL, and
+  the other checks carry on; a short read is never reported as a page that differs.
+- The ledger a page prints beside a transaction was only checked on the judge page, and the pattern
+  used there could not match where the hash and the number sit in different elements. Every page is
+  checked now, the attribution is per hash, and a sentence that names several ledgers at once is left
+  alone rather than guessed at.
+- The transaction scanner read only `.html` and `.js`. It reads `.json` too, including `policy.json`,
+  and follows the receipt file a staging file names, comparing `settlement_ledger` and `lock_ledger`
+  against the transactions they belong to.
+- The policy section of the front page said the account was "proven with payment 9"; the settlement
+  the policy authorised is payment 12's, `8fde7c3a…` in ledger 6464971, which is what the page now says
+  and links (`staging/index.html`).
+- `state.amountProblem` was written and never read, and the request card's sentence was not refreshed
+  when the wallet arrived, so it said "waiting for a wallet" after the wallet was there. The unused
+  field is gone and the sentence is written when the wallet lands (`staging/payoutfirst-embed.js`,
+  `staging/send.js`).
+
 ## v1.0.45 - 2026-12-27
 
 - The front page's proof cards were the earlier deployment's transactions: "Payment 196", whose lock and

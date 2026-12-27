@@ -28,6 +28,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -37,10 +38,42 @@ MANIFEST = os.path.join(ROOT, "evidence", "testnet-state-manifest.json")
 REFUSALS = os.path.join(ROOT, "evidence", "refusals.json")
 
 
+# A check that could not be performed is not a check that failed, and the two must never read the
+# same in this report: a dropped connection used to print as "the tree does not match", which is a
+# different and much worse claim than "this page could not be fetched". Every fetch retries, and every
+# check that gives up says so in NOT_CHECKED.
+NOT_CHECKED = []
+
+
+def _fetch(url, tries=4):
+    """One URL, retried. A 4xx is the server's answer and is not retried; a 5xx, a timeout, a reset or
+    a short read is a transport failure and is."""
+    last = None
+    for attempt in range(tries):
+        request = urllib.request.Request(url, headers={"User-Agent": "payoutfirst-check/1.0"})
+        try:
+            with urllib.request.urlopen(request, timeout=30) as handle:
+                return handle.read()
+        except urllib.error.HTTPError as error:
+            if error.code < 500:
+                raise
+            last = error
+        except Exception as error:                      # timeouts, resets, IncompleteRead
+            last = error
+        if attempt + 1 < tries:
+            time.sleep(1.5 * (attempt + 1))
+    raise last
+
+
 def get(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "payoutfirst-check/1.0"})
-    with urllib.request.urlopen(request, timeout=30) as handle:
-        return json.load(handle)
+    return json.loads(_fetch(url))
+
+
+def note_not_checked(what, url, error):
+    """Record a check that could not be performed, and say it out loud once."""
+    line = "%s: %s could not be fetched after 4 tries (%s)" % (what, url, error)
+    NOT_CHECKED.append(line)
+    print("  NOT CHECKED  " + line)
 
 
 SITE = "https://payoutfirst-b-staging.pages.dev"
@@ -50,9 +83,7 @@ JUDGE = os.path.join(ROOT, "staging", "judge.html")
 
 
 def fetch_bytes(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "payoutfirst-check/1.0"})
-    with urllib.request.urlopen(request, timeout=30) as handle:
-        return handle.read()
+    return _fetch(url)
 
 
 # The payment the judge page walks. Named here so this script checks the same payment the page
@@ -176,8 +207,8 @@ def check_build_stamp():
     try:
         live = json.loads(fetch_bytes(SITE + "/build.json").decode("utf-8"))
     except Exception as error:
-        print("  the live site did not serve a build stamp: %s" % error)
-        return 1
+        note_not_checked("build stamp", SITE + "/build.json", error)
+        return 0
 
     if live.get("tag") == local.get("tag"):
         print("  live build stamp: %s, same as this clone" % live.get("tag"))
@@ -213,8 +244,7 @@ def check_build_stamp():
                 hashlib.sha256(live_judge).hexdigest()[:12], hashlib.sha256(local_judge).hexdigest()[:12]))
             failures += 1
     except Exception as error:
-        print("  the judge page could not be compared: %s" % error)
-        failures += 1
+        note_not_checked("judge page", SITE + "/judge", error)
     return failures
 
 
@@ -225,22 +255,33 @@ SKIP_SERVED = {"_redirects", "_headers"}
 
 
 def check_transaction_links():
-    """Every transaction the site links must have invoked this build's escrow.
+    """Every transaction the site names must have invoked this build's escrow, and every ledger the
+    site prints beside one must be the ledger that transaction landed in.
 
     The judge page's five refusal links were hardcoded once and stayed behind when the deployment
     moved, and so did three on the front page: real transactions that invoked the earlier escrow,
     printed next to ledger numbers from that other chain history. Checking one page would have missed
-    the other, so every link in staging/ is read back from the transaction's own operation here, and on
-    the judge page the ledger printed beside a hash has to be the ledger that transaction landed in.
+    the other, so every file in staging/ is read here, the transaction is read back from its own
+    operation, and the printed ledger is compared on whichever page prints one - not on the judge page
+    alone. The files that carry a transaction are not only .html and .js: policy.json records the
+    settlement the account authorised, and the receipt JSON the policy page links records the
+    settlement it was built from, so .json is read on the same terms.
     """
     print("Transactions the site links")
     with open(MANIFEST) as handle:
         escrow = (json.load(handle).get("escrow_contract") or {}).get("id")
     staging = os.path.join(ROOT, "staging")
     links = {}
+    # A .json file has no markup, so a transaction in one is named by a key rather than by a link: the
+    # values of keys that name a transaction are the ones checked, and a 64-hex value under any other
+    # key (a quote hash, a wasm hash) is not a transaction and is left alone.
+    tx_key = re.compile(r'"(?:[a-z_]*_?tx|[a-z_]*_?hash)"\s*:\s*"([0-9a-f]{64})"')
     for base, _dirs, names in os.walk(staging):
         for name in sorted(names):
-            if not name.endswith((".html", ".js")) or name in SKIP_SERVED:
+            if name in SKIP_SERVED:
+                continue
+            suffix = os.path.splitext(name)[1]
+            if suffix not in (".html", ".js", ".json"):
                 continue
             path = os.path.join(base, name)
             rel = os.path.relpath(path, staging).replace(os.sep, "/")
@@ -250,19 +291,58 @@ def check_transaction_links():
             except Exception as error:
                 print("  %-24s could not be read: %s" % (rel, error))
                 return 1
-            for tx in re.findall(r"/tx/([0-9a-f]{64})", text):
-                links.setdefault(tx, {"files": set(), "text": text})["files"].add(rel)
+            found = set(re.findall(r"/tx/([0-9a-f]{64})", text))
+            if suffix == ".json":
+                for key in ("settlement_tx", "lock_tx", "claim_tx", "reclaim_tx", "tx"):
+                    for value in re.findall(r'"%s"\s*:\s*"([0-9a-f]{64})"' % key, text):
+                        found.add(value)
+            for tx in found:
+                links.setdefault(tx, {"files": set(), "texts": {}})["files"].add(rel)
+                links[tx]["texts"][rel] = text
+    # A staging file can name an evidence file, and that file is part of what the site shows: the
+    # policy page's data points at the receipt it was built from, and that receipt names the same
+    # settlement with its own ledger. Following the reference is what keeps this check on the files a
+    # reader is actually handed, instead of on the pages alone.
+    referenced = set()
+    for entry in links.values():
+        for text in entry["texts"].values():
+            referenced.update(re.findall(r'"receipt"\s*:\s*"([^"/]+\.json)"', text))
+    for name in sorted(referenced):
+        path = os.path.join(ROOT, "evidence", name)
+        if not os.path.exists(path):
+            note_not_checked("receipt file", "evidence/" + name, "no such file in this tree")
+            continue
+        rel = "evidence/" + name
+        with open(path, encoding="utf8", errors="replace") as handle:
+            text = handle.read()
+        found = set(re.findall(r"/tx/([0-9a-f]{64})", text))
+        for key in ("settlement_tx", "lock_tx", "claim_tx", "reclaim_tx", "tx"):
+            found.update(re.findall(r'"%s"\s*:\s*"([0-9a-f]{64})"' % key, text))
+        for tx in found:
+            links.setdefault(tx, {"files": set(), "texts": {}})["files"].add(rel)
+            links[tx]["texts"][rel] = text
     if not links:
-        print("  the site links no transactions")
+        print("  the site names no transactions")
         return 1
     failures = 0
     for tx in sorted(links, key=lambda h: sorted(links[h]["files"])[0]):
         try:
             record = get(HORIZON + "/transactions/" + tx)
             contract = invoked_contract(tx)
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                # the site names a transaction the ledger does not have: a dead link, not a check
+                # that could not be performed
+                print("  %s…  no transaction with that hash on %s (HTTP 404) · %s"
+                      % (tx[:12], HORIZON.split("//")[1].split(".")[0], ", ".join(sorted(links[tx]["files"]))))
+                failures += 1
+            else:
+                print("  %s…  could not be read: %s" % (tx[:12], error))
+                note_not_checked("transaction link", HORIZON + "/transactions/" + tx, error)
+            continue
         except Exception as error:
             print("  %s…  could not be read: %s" % (tx[:12], error))
-            failures += 1
+            note_not_checked("transaction link", HORIZON + "/transactions/" + tx, error)
             continue
         ledger = record.get("ledger")
         ok = contract == escrow
@@ -271,13 +351,37 @@ def check_transaction_links():
               "ok" if ok else "invoked %s, not this build" % (contract or "no contract")))
         if not ok:
             failures += 1
-        if "judge.html" in links[tx]["files"]:
-            for printed in re.findall(r"%s[^<]{0,200}?ledger (\d{7})" % re.escape(tx), links[tx]["text"]):
-                if str(printed) != str(ledger):
-                    print("      the judge page says ledger %s, the transaction landed in %s" % (printed, ledger))
+        # The ledger a page prints beside a hash, on every page that prints one. The number has to be
+        # named next to the hash it belongs to, and only where the page attributes it: a sentence that
+        # says "in ledgers 6464667 and 6464673" for two transactions names both at once, and reading
+        # the first one as this hash's ledger would be this check guessing, so those are left alone.
+        for rel, text in sorted(links[tx]["texts"].items()):
+            for match in ([] if rel.endswith(".json") else re.finditer(re.escape(tx), text)):
+                tail = text[match.end():match.end() + 200]
+                following = re.search(r"[0-9a-f]{64}", tail)
+                if following:
+                    tail = tail[:following.start()]
+                window = re.sub(r"<[^<>]{0,200}>", " ", tail)
+                # the visible text of the link (a short hash and an ellipsis) sits between the
+                # href's hash and the number, so the number is read from a short window, and only
+                # when the page is not naming several ledgers at once
+                if re.search(r"ledgers\b", window[:70]):
+                    continue
+                printed = re.search(r"ledger (\d{7})", window[:70])
+                if printed and printed.group(1) != str(ledger):
+                    print("      %s says ledger %s, the transaction landed in %s" % (rel, printed.group(1), ledger))
+                    failures += 1
+            # A .json file has no sentence to attribute: it has a key per fact, so the ledger is
+            # compared only where the file itself pairs one with a transaction ("lock_tx" beside
+            # "lock_ledger"). A file that names no ledger is not a file whose ledger is wrong.
+            for prefix in re.findall(r'"([a-z_]+)_tx"\s*:\s*"%s"' % re.escape(tx), text):
+                said = re.search(r'"%s_ledger"\s*:\s*(\d+)' % re.escape(prefix), text)
+                if said and said.group(1) != str(ledger):
+                    print("      %s says %s_ledger %s, the transaction landed in %s" % (rel, prefix, said.group(1), ledger))
                     failures += 1
     if failures == 0:
-        print("  %d transaction link(s) across the site invoke this build's escrow" % len(links))
+        print("  %d transaction(s) across the site invoke this build's escrow, and every ledger printed beside one is its own"
+              % len(links))
     return failures
 
 
@@ -431,6 +535,7 @@ def check_every_file():
     print("Every served file")
     staging = os.path.join(ROOT, "staging")
     failures = 0
+    not_checked = 0
     checked = 0
     for base, _dirs, names in os.walk(staging):
         for name in sorted(names):
@@ -444,14 +549,18 @@ def check_every_file():
                     local = hashlib.sha256(handle.read()).hexdigest()
                 live = hashlib.sha256(fetch_bytes(served_url(rel))).hexdigest()
             except Exception as error:
-                print("  %-32s could not be compared: %s" % (rel, error))
-                failures += 1
+                # a page this script could not fetch is not a page that differs
+                note_not_checked("served files", served_url(rel), error)
+                not_checked += 1
                 continue
             if local != live:
                 print("  %-32s differs (served %s, here %s)" % (rel, live[:12], local[:12]))
                 failures += 1
-    if failures == 0:
+    if failures == 0 and not_checked == 0:
         print("  %d file(s) served byte-for-byte as this clone has them" % checked)
+    elif failures == 0:
+        print("  %d of %d file(s) served byte-for-byte as this clone has them; %d could not be fetched, so they are not checked"
+              % (checked - not_checked, checked, not_checked))
     return failures
 
 

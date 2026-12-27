@@ -201,6 +201,17 @@ async function failedTxCause(prepared) {
   return null;
 }
 
+/* A failed transaction carries the host's own words in its diagnostic events, XDR-encoded. The
+ * strings inside them sit in those bytes verbatim, so a trap can be read without a decoder: it is
+ * how the page knows that the write it lost was a footprint problem rather than a refusal. */
+function xdrText(blob) {
+  try {
+    const raw = String(blob || "");
+    if (typeof atob === "function") return atob(raw);
+    return Buffer.from(raw, "base64").toString("binary");
+  } catch (e) { return ""; }
+}
+
 export async function sendSigned(prepared) {
   const S = sdkSync();
   const server = rpcServer();
@@ -231,12 +242,25 @@ export async function sendSigned(prepared) {
     // so the sentence comes from the ledger state instead of from the result
     let cause = reason;
     if (!cause) { try { cause = await failedTxCause(prepared); } catch (e) { cause = null; } }
-    const err = new Error((reason
-      ? "the transaction landed on chain and the contract refused it: " + reason
-      : cause
-        ? "the transaction landed on chain and failed: " + cause
-        : "the transaction landed on chain and failed, and this page could not read the cause from the ledger") + " " + txLink(sent.hash));
+    // A trap carries no contract number: the reason is in the diagnostic events, where the host
+    // names the storage key it refused. The text sits verbatim inside those XDR blobs, so it can be
+    // read without a decoder.
+    const diagnostics = (got.diagnosticEventsXdr || []).map(xdrText).join(" ");
+    const race = /outside of the footprint/i.test(diagnostics) || /put_contract_data/i.test(diagnostics);
+    const err = new Error(race
+      ? "another payment landed between this page's simulation and this lock, so the escrow numbered it differently than the footprint promised and the host refused the write. Nothing was locked" + " " + txLink(sent.hash)
+      : (reason
+        ? "the transaction landed on chain and the contract refused it: " + reason
+        : cause
+          ? "the transaction landed on chain and failed: " + cause
+          : "the transaction landed on chain and failed, and this page could not read the cause from the ledger") + " " + txLink(sent.hash));
     err.hash = sent.hash;
+    err.diagnostics = diagnostics;
+    err.footprintRace = race;
+    // the page has to be able to say which kind of failure this is: this one landed and failed, and
+    // the sentence it can offer the reader is the reason, without the transaction link twice
+    err.landed = true;
+    err.detail = reason || cause || null;
     throw err;
   }
   let returned = null;
@@ -909,35 +933,82 @@ export async function destinationProblem(dest) {
   return null;
 }
 
-export async function submitLock({ args, recipientEntry, senderKeypair }) {
+/* A lock is the one call whose footprint cannot be known in advance.
+ *
+ * The escrow numbers a payment from a counter it keeps in its own instance storage, so `lock` writes
+ * `Escrow(counter + 1)` as the counter stands when the transaction executes, not when it was
+ * simulated. A footprint is a promise about exactly that key. When another lock lands in the gap
+ * between the simulation and this transaction's turn, the counter has moved, the promise is wrong,
+ * and the host refuses the write: "trying to access contract data key outside of the footprint",
+ * escalated to a trap. The contract is right and the network is right; the page simulated too early.
+ *
+ * So the simulation that decides the footprint runs last. The auth entries are placed first (they
+ * touch no storage of their own beyond their signature nonce), then the envelope that will be signed
+ * is simulated, and the signature and the send follow straight after. Nothing pads the footprint with
+ * the next few payment keys: that would hide the reason instead of removing it. */
+async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress }) {
   const S = sdkSync();
   const server = rpcServer();
   const contract = new S.Contract(CFG.escrow);
   const source = await server.getAccount(senderKeypair.publicKey());
   const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: CFG.passphrase })
     .addOperation(contract.call("lock", ...args)).setTimeout(180).build();
-  const prepared = await server.prepareTransaction(tx);
-  const op = prepared.operations[0];
+
+  // 1. the entries. A simulation is how the SDK learns which auth entries the call asks for; it is
+  //    read for that list alone, and the footprint it returns is thrown away.
+  const skeleton = await server.simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(skeleton)) throw new Error(readableError(skeleton.error));
   const head = await server.getLatestLedger();
-  const senderAddress = senderKeypair.publicKey();
-  const recipientAddress = entryAddress(recipientEntry);
-  if (!recipientAddress) throw new Error("that code carries no address signature");
   if (entryExpiry(recipientEntry) !== null && entryExpiry(recipientEntry) <= head.sequence) {
     throw new Error("the recipient's signature has expired; ask for a fresh answer from their page");
   }
+  const op = tx.operations[0];
+  op.auth = [];
   let placed = false;
-  for (let i = 0; i < (op.auth || []).length; i++) {
-    const who = entryAddress(op.auth[i]);
-    if (who === recipientAddress) { op.auth[i] = recipientEntry; placed = true; }
-    else if (who === senderAddress) {
-      op.auth[i] = await S.authorizeEntry(op.auth[i], senderKeypair, head.sequence + CFG.signatureLedgers, CFG.passphrase);
-    }
+  for (const wanted of ((skeleton.result && skeleton.result.auth) || [])) {
+    const who = entryAddress(wanted);
+    if (!who) { op.auth.push(wanted); continue; }               // source-account credentials
+    if (who === recipientAddress) { op.auth.push(recipientEntry); placed = true; }
+    else if (who === senderKeypair.publicKey()) {
+      op.auth.push(await S.authorizeEntry(wanted, senderKeypair, head.sequence + CFG.signatureLedgers, CFG.passphrase));
+    } else op.auth.push(wanted);
   }
   if (!placed) throw new Error("this lock does not ask for the recipient's signature, so that code cannot be used here");
+
+  // 2. the footprint, from a simulation of this exact envelope, immediately before the signature.
+  const final = await server.simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(final)) throw new Error(readableError(final.error));
+  const built = S.rpc.assembleTransaction(tx, final);
+  const prepared = typeof built.build === "function" ? built.build() : built;
+  // assembling fills the entries from the simulation; the signed ones go back, so what is signed
+  // carries the recipient's signature and not the entry the simulation invented
+  prepared.operations[0].auth = op.auth;
+
   const covered = coverNonce(prepared, recipientAddress, entryNonce(recipientEntry));
   if (!covered) throw new Error("this transaction could not declare the recipient's signature nonce, so the network would refuse it");
   covered.sign(senderKeypair);
   return sendSigned(covered);
+}
+
+export async function submitLock({ args, recipientEntry, senderKeypair, onRetry }) {
+  const recipientAddress = entryAddress(recipientEntry);
+  if (!recipientAddress) throw new Error("that code carries no address signature");
+  try {
+    return await lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress });
+  } catch (e) {
+    if (!e || !e.footprintRace) throw e;
+    // Not a silent retry: the reader is told what happened, and that the page is trying once more.
+    if (typeof onRetry === "function") onRetry(e);
+    try {
+      return await lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress });
+    } catch (again) {
+      if (!again || !again.footprintRace) throw again;
+      const err = new Error("another payment landed first, twice: this lock was simulated again and still lost the race for its payment number, so nothing was locked. Each attempt that reached the ledger cost its network fee" + (again.hash ? ", the last one " + txLink(again.hash) : ""));
+      err.hash = again.hash;
+      err.footprintRace = true;
+      throw err;
+    }
+  }
 }
 
 export async function claimPayment({ id, keypair }) {
