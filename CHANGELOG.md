@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.0.64 - 2026-12-28
+
+- `/send` fell back to the browser's clock in three places when the contract clock could not be
+  read: the reclaim window, the line that says an earlier request is still open, and the request
+  ticker. It reads the escrow's clock twice and, if both reads fail, says so and offers neither a
+  reclaim nor an "open" request instead of deciding on a guess (`staging/send.js`).
+- The sign button on `/receive` said "Sign this lock" while the page had just failed to read the
+  clock that decides whether signing is worth anything; the label says why it is not offered
+  (`staging/receive.js`).
+- The floor refusal ended without a full stop, so the sentence a caller puts after it ran on from the
+  closing bracket. The wording ends its sentence now, in both copies (`staging/pf-errors.js`,
+  `staging/payoutfirst-embed.js`).
+- The answer card's "signed by" row did not say what that address had signed; it says the address
+  signs the lock and the fee terms above, which is what the page verifies (`staging/send.html`).
+- A send the ledger answered with FAILED kept the Lock button saying "A lock of yours has no answer
+  yet". A landed attempt the ledger says failed releases the flag; one it says succeeded still holds
+  it (`staging/pf-attempts.js`).
+- The Lock button is labelled for its situation: a payment this browser already locked is not
+  offered again, and with no request in this browser the label says there is nothing here to compare
+  the answer against (`staging/send.js`).
+- A payment written by another tab was not read by this one, so the card could show a payment that
+  was already on the chain; the storage listener refreshes it (`staging/send.js`).
+- Clearing the wallet asked nothing and left the attempt records behind, which kept the next round's
+  Lock button off. It asks first and clears the records with the wallet, the request and the payment
+  (`staging/send.js`).
+- `scripts/lock_race.mjs` defaulted to the staging host and a fixed `/tmp` checkout path; it points
+  at the production host and reads the staging files from its own checkout (`scripts/lock_race.mjs`).
+- `receipt_checks`, `attempt_checks` and `samples_checks` passed offline but never ran in CI; they
+  run there now (`.github/workflows/ci.yml`).
+- `scripts/error_checks.mjs` and `scripts/attempt_checks.mjs` hold the new rules: the floor
+  sentence's full stop in both copies, the two-try clock on `/send`, the sign label, the
+  already-locked guard, the confirm-and-clear, and the landed-failed branch of the flag.
+
 ## v1.0.63 - 2026-12-28
 
 - `/track` decided whether to read the contract again when the deadline passes by comparing the

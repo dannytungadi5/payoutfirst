@@ -205,7 +205,7 @@ Prerequisites, in the versions this was run with:
 - Stellar CLI 30.1.0. A plain `cargo build --target wasm32v1-none --release` stops with "soroban-sdk requires stellar-cli v30.0.0+ to build a contract", so build with `stellar contract build`.
 - Python 3.10 with `python3 -m pip install -r requirements.txt` (stellar-sdk 17.1.0). The verifier also imports `cryptography` (51.0.1 here) for the P-256 check.
 
-Clone the repository and check out the release by its annotated tag, `v1.0.63`. The tag, and the
+Clone the repository and check out the release by its annotated tag, `v1.0.64`. The tag, and the
 commit it points at, are the only release reference: the commit the tag names is the source of truth
 for what was released, and this README does not repeat that commit's hash because a commit cannot
 name itself.
@@ -217,7 +217,7 @@ an older pin rather than the release.
 ```
 git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
-git checkout v1.0.63
+git checkout v1.0.64
 ```
 
 Build both contracts:

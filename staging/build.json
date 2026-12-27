@@ -1,6 +1,6 @@
 {
-  "tag": "v1.0.63",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.63",
+  "tag": "v1.0.64",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.64",
   "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. The commit named here is the audited one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
-  "commit": "03be89e3f316cb574c68d41ac447f8ea58b9bc9c"
+  "commit": "bd86e0c8953235e6fe095432191f128931f1dc4a"
 }
