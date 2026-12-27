@@ -66,7 +66,10 @@ async function prepare(fnName, args, sourceKeypair) {
 }
 
 async function settle(sent) {
-  if (sent.status === "ERROR") return { hash: sent.hash, status: "REJECTED", error: JSON.stringify(sent.errorResult || {}).slice(0, 200) };
+  if (sent.status === "ERROR") {
+    console.error("REJECTED", sent.hash, JSON.stringify(sent.errorResult || {}).slice(0, 400));
+    return { hash: sent.hash, status: "REJECTED", error: JSON.stringify(sent.errorResult || {}).slice(0, 200) };
+  }
   let got = null;
   for (let i = 0; i < 30; i++) {
     await sleep(2000);
@@ -81,7 +84,7 @@ async function submitPrepared({ sourceKeypair, prepared }) {
   const source = await freshAccount(sourceKeypair);
   const env = S.xdr.TransactionEnvelope.fromXDR(prepared.toXDR(), "base64");
   env.v1.tx.seqNum = BigInt(source.sequenceNumber()) + 1n;
-  const signed = S.TransactionBuilder.fromXDR(env.toXDR("base64"), "base64");
+  const signed = S.TransactionBuilder.fromXDR(env.toXDR("base64"), S.Networks.TESTNET);
   signed.sign(sourceKeypair);
   return settle(await server.sendTransaction(signed));
 }
@@ -97,12 +100,15 @@ async function submitRefused({ fnName, args, sourceKeypair, preparedFrom }) {
   const p = S.xdr.TransactionEnvelope.fromXDR(preparedFrom.toXDR(), "base64");
   env.v1.tx.ext = S.xdr.TransactionExt.sorobanData(p.v1.tx.ext.sorobanData);
   env.v1.tx.fee = p.v1.tx.fee;
-  const signed = S.TransactionBuilder.fromXDR(env.toXDR("base64"), "base64");
+  const signed = S.TransactionBuilder.fromXDR(env.toXDR("base64"), S.Networks.TESTNET);
   signed.sign(sourceKeypair);
   return settle(await server.sendTransaction(signed));
 }
 
-async function lockPayment({ net, deadline, seed, dest }) {
+// The contract refuses a payout id it has already seen (#22), so each run takes a fresh one from the clock.
+let nextPayoutId = Math.floor(Date.now() / 1000);
+
+async function lockPayment({ net, deadline, seed, dest, floor }) {
   const args = PF.lockArgs({
     sender: sender.publicKey(),
     recipient: recipient.publicKey(),
@@ -110,22 +116,29 @@ async function lockPayment({ net, deadline, seed, dest }) {
     route: "bank",
     quoteHash: new Uint8Array(32).fill(seed),
     deadline: Number(deadline),
-    legs: [[dest || recipient.publicKey(), 10000]],
+    legs: [[dest || recipient.publicKey(), 10000, floor || 0]],
     dest: dest || recipient.publicKey(),
+    floor: floor || 0,
+    payoutId: nextPayoutId++,
   });
   const entry = await PF.signLockEntry({ keypair: recipient, args });
   const id = String((await PF.submitLock({ args, recipientEntry: entry.entry, senderKeypair: sender })).returned);
   return { id, view: await PF.readPayment(id) };
 }
 
+// claim_to on this build takes the legs with their floors, the token and the payout id: the contract
+// enforces each leg's floor itself, so the arguments a receipt is checked against are the ones the
+// claim carries.
 const claimArgsFor = (v, dest) => [
   S.nativeToScVal(Number(v.id), { type: "u64" }),
   S.nativeToScVal(dest, { type: "address" }),
-  S.xdr.ScVal.scvBytes(Buffer.from(String(v.quoteHash).replace(/^0x/, ""), "hex")),
+  PF.bytes32(Buffer.from(String(v.quoteHash).replace(/^0x/, ""), "hex")),
   S.nativeToScVal(BigInt(v.net), { type: "i128" }),
   S.nativeToScVal(BigInt(v.fee), { type: "i128" }),
   S.nativeToScVal(Number(v.expiry), { type: "u64" }),
-  PF.legsScVal(v.legs.map((l) => [l.to, l.bps])),
+  PF.legsScVal(v.legs.map((l) => [l.to, l.bps, l.min_net])),
+  S.nativeToScVal(String(PF.CFG.token), { type: "address" }),
+  S.nativeToScVal(Number(v.payoutId), { type: "u64" }),
 ];
 
 const now = Math.floor(Date.now() / 1000);

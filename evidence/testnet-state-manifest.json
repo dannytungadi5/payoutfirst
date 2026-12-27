@@ -1,128 +1,152 @@
 {
-  "kind": "payoutfirst.testnet-state-manifest.v1",
-  "network": "testnet",
-  "network_passphrase": "Test SDF Network ; September 2015",
-  "read_at_utc": "2026-12-27T05:20:00Z",
-  "read_at_ledger": "2026-12-27T05:20:00Z",
-  "escrow_contract": {
-    "id": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
-    "wasm_sha256": "423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc",
-    "deployed": "the contract the live pages call and the one every receipt and refusal in evidence/ names"
+ "kind": "payoutfirst.testnet-state-manifest.v1",
+ "network": "testnet",
+ "network_passphrase": "Test SDF Network ; September 2015",
+ "read_at_utc": "2026-12-27T05:20:00Z",
+ "read_at_ledger": "2026-12-27T05:20:00Z",
+ "escrow_contract": {
+  "id": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
+  "wasm_sha256": "423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc",
+  "deployed": "the contract the live pages call and the one every receipt and refusal in evidence/ names"
+ },
+ "account_contract": {
+  "id": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
+  "wasm_sha256": "7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6",
+  "note": "the recipient account contract that holds a passkey signer; it authorises a claim by policy, not by a secret key in a browser"
+ },
+ "token_contract": {
+  "id": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
+  "code": "PFT",
+  "issuer": "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
+  "wasm_sha256": "built-in (stellar asset contract)",
+  "note": "self-issued test asset on testnet; there is no issuer-backed asset in this build"
+ },
+ "treasury": {
+  "address": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR",
+  "note": "receives the channel fee at settlement, read from the contract with treasury()"
+ },
+ "policy_account": {
+  "address": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
+  "origin": "https://payoutfirst.pages.dev",
+  "note": "see docs/policy-account.md for the signer, the spend limit and the period; read it with scripts/policy_read.py"
+ },
+ "transactions": [
+  {
+   "what": "payment 1 lock, bank channel, net 2 PFT against a 1.5 PFT floor",
+   "tx": "2062f2941235d3826df532fc9f3b79f021cf95ba10b225e24988360b34a0a9e5",
+   "ledger": 6464488,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/2062f2941235d3826df532fc9f3b79f021cf95ba10b225e24988360b34a0a9e5",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "lock \u00b7 one leg to the payout destination"
   },
-  "account_contract": {
-    "id": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
-    "wasm_sha256": "7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6",
-    "note": "the recipient account contract that holds a passkey signer; it authorises a claim by policy, not by a secret key in a browser"
+  {
+   "what": "payment 1 claim",
+   "tx": "c5c7d9eae6728b8b8fa6ac4b068f2162ff5c78d6a0a0d1bd8a33d204619a60c5",
+   "ledger": 6464489,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/c5c7d9eae6728b8b8fa6ac4b068f2162ff5c78d6a0a0d1bd8a33d204619a60c5",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "claim_to \u00b7 the net lands at the payout destination"
   },
-  "token_contract": {
-    "id": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
-    "code": "PFT",
-    "issuer": "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
-    "wasm_sha256": "built-in (stellar asset contract)",
-    "note": "self-issued test asset on testnet; there is no issuer-backed asset in this build"
+  {
+   "what": "payment 2 lock, two legs 95/5 with a floor on each",
+   "tx": "07339f5df5b334e8ee2abc27b6978bb26e735fac722fdf64747e509fb1152afd",
+   "ledger": 6464490,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/07339f5df5b334e8ee2abc27b6978bb26e735fac722fdf64747e509fb1152afd",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "lock \u00b7 1900000000 and 100000000 min_net"
   },
-  "treasury": {
-    "address": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR",
-    "note": "receives the channel fee at settlement, read from the contract with treasury()"
+  {
+   "what": "payment 2 claim, pays both legs",
+   "tx": "d0535da4d1ae291da2acd49679866d1a2c6bebb9973a7259c3b84da76fcfd73c",
+   "ledger": 6464491,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/d0535da4d1ae291da2acd49679866d1a2c6bebb9973a7259c3b84da76fcfd73c",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "claim_to \u00b7 both legs paid, both floors met"
   },
-  "policy_account": {
-    "address": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
-    "origin": "https://payoutfirst.pages.dev",
-    "note": "see docs/policy-account.md for the signer, the spend limit and the period; read it with scripts/policy_read.py"
+  {
+   "what": "payment 3 lock, cash pickup channel",
+   "tx": "7bbd2239f74ae2da3c6ed6a0060e782701a5bb94c16cf2db26c36c316401cb96",
+   "ledger": 6464492,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/7bbd2239f74ae2da3c6ed6a0060e782701a5bb94c16cf2db26c36c316401cb96",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "lock \u00b7 net 0.5 PFT against a 0.4 PFT floor"
   },
-  "transactions": [
-    {
-      "what": "a claim to a destination the lock does not name",
-      "tx": "608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b",
-      "ledger": 6438567,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b",
-      "detail": "claim_to \u00b7 Error(Contract, #13) DestinationMismatch"
-    },
-    {
-      "what": "the same claim, to the destination the lock names",
-      "tx": "0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08",
-      "ledger": 6438568,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08",
-      "detail": "claim_to \u00b7 allowed"
-    },
-    {
-      "what": "a second claim on an escrow that is already settled",
-      "tx": "a03cde9a3fd6d2ca9d6fcd84f8b8f1b31bcd4e333b4edfb4f652856b5868ebd2",
-      "ledger": 6438569,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/a03cde9a3fd6d2ca9d6fcd84f8b8f1b31bcd4e333b4edfb4f652856b5868ebd2",
-      "detail": "claim_to \u00b7 Error(Contract, #6) AlreadySettled"
-    },
-    {
-      "what": "the reclaim, after the deadline",
-      "tx": "99621951b2973cc21673a1dc6ccb5ed0bb1ad09ce34931a706ea9c4129fb9593",
-      "ledger": 6438620,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/99621951b2973cc21673a1dc6ccb5ed0bb1ad09ce34931a706ea9c4129fb9593",
-      "detail": "reclaim \u00b7 allowed"
-    },
-    {
-      "what": "a reclaim before the deadline",
-      "tx": "ba5375fe6f0a09bcad468c60fe6a7061985af9b36b654949a33f37278e204682",
-      "ledger": 6438621,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/ba5375fe6f0a09bcad468c60fe6a7061985af9b36b654949a33f37278e204682",
-      "detail": "reclaim \u00b7 Error(Contract, #8) DeadlineNotReached"
-    },
-    {
-      "what": "payment 60 lock",
-      "tx": "76ffbf19fdf4b152b36c1970208de2c9399ab281c2047034d7feb270b04af236",
-      "ledger": 6437846,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/76ffbf19fdf4b152b36c1970208de2c9399ab281c2047034d7feb270b04af236",
-      "detail": "lock"
-    },
-    {
-      "what": "payment 60 reclaim",
-      "tx": "239995ba596dd02e5a275b10de7f1a476479bf6785fb0b87ae76b902a7e25522",
-      "ledger": 6437870,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/239995ba596dd02e5a275b10de7f1a476479bf6785fb0b87ae76b902a7e25522",
-      "detail": "reclaim"
-    },
-    {
-      "what": "payment 8 settlement",
-      "tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
-      "ledger": 6431727,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
-      "detail": "claim on the account contract"
-    },
-    {
-      "what": "payment 94 lock (two-address split)",
-      "tx": "9081756216fdebaa3f1ef1542ea28ad94a39d1fd98d84ef95074f2cfdf9092c7",
-      "ledger": 6438760,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/9081756216fdebaa3f1ef1542ea28ad94a39d1fd98d84ef95074f2cfdf9092c7",
-      "detail": "lock, 60% and 40% to two different addresses"
-    },
-    {
-      "what": "payment 94 claim (two-address split)",
-      "tx": "81d11d377963ebeac7c87debba89ebeb78b0510e9d5f2c72ad08ac1a131374d1",
-      "ledger": 6438764,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/81d11d377963ebeac7c87debba89ebeb78b0510e9d5f2c72ad08ac1a131374d1",
-      "detail": "claim, pays both legs"
-    },
-    {
-      "what": "judge run payment 61",
-      "tx": "d83502229d074ef1aa61bbef4f496554be65189c37dd2f6a00ca98b205b17a15",
-      "ledger": 6438100,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/d83502229d074ef1aa61bbef4f496554be65189c37dd2f6a00ca98b205b17a15",
-      "detail": "judge path step"
-    },
-    {
-      "what": "judge run payment 61",
-      "tx": "3b2497f409c1c5afec3a281777fc7bae981475be43107b2d7d623652e90c3d52",
-      "ledger": 6438130,
-      "explorer": "https://stellar.expert/explorer/testnet/tx/3b2497f409c1c5afec3a281777fc7bae981475be43107b2d7d623652e90c3d52",
-      "detail": "judge path step"
-    }
-  ],
-  "how_to_check": "Every hash here is on Stellar testnet: open the explorer link, or read it from Horizon at https://horizon-testnet.stellar.org/transactions/<hash>. The wasm sha256 is the hash the network itself records for the deployed contract instance, read with getLedgerEntries, so it is the deployed code and not a local build.",
-  "judge_payment": {
-    "payment_id": 9,
-    "lock_tx": "028a5eb23d9b486db780edc667e2aea3f32f6d06c9dc4574196aedaa07150d95",
-    "lock_ledger": 6464667,
-    "claim_tx": "22dd90aad04e8e03cc6df418cd9aeb2670d8da27ac3a596a7c4918b6e5bb24bf",
-    "claim_ledger": 6464673,
-    "note": "The payment /judge walks, locked and claimed through the page on this build. scripts/check_deployment.py checks these two transactions against Horizon."
+  {
+   "what": "payment 3 claim",
+   "tx": "ba7d3d97d9277f3768fa18c783f3236cd08e16c5471c380770d9a69af73ed4ac",
+   "ledger": 6464493,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/ba7d3d97d9277f3768fa18c783f3236cd08e16c5471c380770d9a69af73ed4ac",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "claim_to \u00b7 the cash leg paid"
+  },
+  {
+   "what": "payment 4 lock, keep as PFT",
+   "tx": "c9c3242af9e84aa5796c9c63d0047364f1c660f2a4feadf85034a706440a76aa",
+   "ledger": 6464494,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/c9c3242af9e84aa5796c9c63d0047364f1c660f2a4feadf85034a706440a76aa",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "lock \u00b7 net 2.5 PFT against a 2 PFT floor"
+  },
+  {
+   "what": "payment 4 claim",
+   "tx": "cfe93fb29316c9d9959fc3583de226ff646f908dafbf22723370ef6468be1da4",
+   "ledger": 6464495,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/cfe93fb29316c9d9959fc3583de226ff646f908dafbf22723370ef6468be1da4",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "claim_to \u00b7 the recipient keeps the token"
+  },
+  {
+   "what": "payment 5 lock, left to the deadline",
+   "tx": "fb1aef5dcec4500c6d50fc03f3541fd23ae1abe513a1ef25413976d9b43f6ff5",
+   "ledger": 6464496,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/fb1aef5dcec4500c6d50fc03f3541fd23ae1abe513a1ef25413976d9b43f6ff5",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "lock \u00b7 nothing claims it"
+  },
+  {
+   "what": "payment 5 reclaim after the deadline",
+   "tx": "cfd4191092f08bad5efaa03fbfa29a0576ae6b1673f2341c0adf669dfa49a8d4",
+   "ledger": 6464954,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/cfd4191092f08bad5efaa03fbfa29a0576ae6b1673f2341c0adf669dfa49a8d4",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "reclaim \u00b7 allowed, the sender gets the lock back"
+  },
+  {
+   "what": "payment 6 lock, the claim after it needs the recipient's signature",
+   "tx": "1b9eeeb8761db381306c83081fd87ea761bfd8b0b6c3496780119ee00a40c22f",
+   "ledger": 6464500,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/1b9eeeb8761db381306c83081fd87ea761bfd8b0b6c3496780119ee00a40c22f",
+   "contract": "escrow_contract",
+   "expect": "success",
+   "detail": "lock \u00b7 net 3 PFT"
+  },
+  {
+   "what": "payment 6 claim sent with no signature from the recipient",
+   "tx": "faa70a28103e7dfdfefba8537cd3cd58e98d4facf8b1c5e67857641b846045c2",
+   "ledger": 6464501,
+   "explorer": "https://stellar.expert/explorer/testnet/tx/faa70a28103e7dfdfefba8537cd3cd58e98d4facf8b1c5e67857641b846045c2",
+   "contract": "escrow_contract",
+   "expect": "failed",
+   "detail": "claim_to \u00b7 refused, the operation traps and the transaction fails"
   }
+ ],
+ "how_to_check": "Every hash here is on Stellar testnet: open the explorer link, or read it from Horizon at https://horizon-testnet.stellar.org/transactions/<hash>. Each entry also names the contract it should have invoked, and scripts/check_deployment.py reads that contract back from the transaction's own operation and compares it with the id recorded above, so a hash from another deployment cannot pass as evidence for this one. The wasm sha256 is the hash the network itself records for the deployed contract instance, read with getLedgerEntries, so it is the deployed code and not a local build.",
+ "judge_payment": {
+  "payment_id": 9,
+  "lock_tx": "028a5eb23d9b486db780edc667e2aea3f32f6d06c9dc4574196aedaa07150d95",
+  "lock_ledger": 6464667,
+  "claim_tx": "22dd90aad04e8e03cc6df418cd9aeb2670d8da27ac3a596a7c4918b6e5bb24bf",
+  "claim_ledger": 6464673,
+  "note": "The payment /judge walks, locked and claimed through the page on this build. scripts/check_deployment.py checks these two transactions against Horizon."
+ }
 }

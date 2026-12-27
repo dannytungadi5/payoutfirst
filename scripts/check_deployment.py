@@ -4,8 +4,9 @@
 It does three things, and the output says which is which.
 
 1. It reads evidence/testnet-state-manifest.json and asks Stellar testnet about every transaction the
-   submission names: does it exist, did it succeed, and does a transaction the refusal evidence calls
-   a refusal actually fail.
+   submission names: does it exist, did it succeed, does a transaction the refusal evidence calls a
+   refusal actually fail, and did it invoke the contract this manifest records (read back from the
+   transaction's own operation, not taken from the manifest).
 2. It compares the deployment with this clone: the build stamp, the judge page, every file in
    staging/ (including _headers and _redirects) and every route under functions/api/, each one hashed
    and fetched at the URL it is served at.
@@ -17,10 +18,11 @@ setup.
 
     python3 scripts/check_deployment.py
 
-Exit code 0 means every transaction was found and behaved as the evidence says. Exit code 1 means at
-least one did not, and the table says which.
+Exit code 0 means every transaction was found, behaved as the evidence says, and invoked the contract the
+manifest records. Exit code 1 means at least one did not, and the table says which.
 """
 
+import base64
 import hashlib
 import json
 import os
@@ -62,6 +64,64 @@ JUDGE_PAYMENT = {
     "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
     "wasm_sha256": "423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc",
 }
+
+
+BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+
+
+def _base32(raw):
+    bits = 0
+    value = 0
+    out = []
+    for byte in raw:
+        value = (value << 8) | byte
+        bits += 8
+        while bits >= 5:
+            out.append(BASE32[(value >> (bits - 5)) & 31])
+            bits -= 5
+    if bits:
+        out.append(BASE32[(value << (5 - bits)) & 31])
+    return "".join(out)
+
+
+def _crc16(raw):
+    crc = 0
+    for byte in raw:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return crc
+
+
+def contract_strkey(contract_hash):
+    """The C… address for a 32-byte contract hash, the same encoding Horizon uses."""
+    payload = bytes([0x10]) + contract_hash
+    return _base32(payload + _crc16(payload).to_bytes(2, "little"))
+
+
+def invoked_contract(tx):
+    """The contract a transaction invoked, decoded from its own operation.
+
+    Horizon does not put the contract id on the transaction, so this reads the operation's first
+    parameter: a ScVal address of type contract, which carries the 32-byte hash. Returns None when
+    the transaction invoked no contract this script can decode.
+    """
+    operations = get(HORIZON + "/transactions/" + tx + "/operations")
+    for record in operations.get("_embedded", {}).get("records", []):
+        if record.get("type") != "invoke_host_function":
+            continue
+        for parameter in record.get("parameters") or []:
+            if parameter.get("type") != "Address":
+                continue
+            raw = base64.b64decode(parameter.get("value") or "")
+            if len(raw) != 40:
+                continue
+            if int.from_bytes(raw[0:4], "big") != 18:  # ScVal address
+                continue
+            if int.from_bytes(raw[4:8], "big") != 1:  # contract, not an account
+                continue
+            return contract_strkey(raw[8:40])
+    return None
 
 
 def check_judge_payment():
@@ -324,7 +384,7 @@ def main():
     failures = 0
     items = manifest.get("transactions", [])
     width = max([len("what")] + [len(item["what"]) for item in items]) + 2
-    print("what".ljust(width), "ledger".ljust(9), "result")
+    print("what".ljust(width), "ledger".ljust(9), "result".ljust(34), "contract")
     for item in items:
         tx = item["tx"]
         try:
@@ -339,24 +399,75 @@ def main():
             continue
         succeeded = bool(record.get("successful"))
         ledger = record.get("ledger")
-        if tx in expected_fail:
+        expects = str(item.get("expect") or "").lower()
+        if expects == "failed" or (not expects and tx in expected_fail):
             ok = not succeeded
             verdict = "FAILED as the evidence says" if ok else "SUCCEEDED but the evidence calls it a refusal"
+        elif expects == "success":
+            ok = succeeded
+            verdict = "SUCCESS" if ok else "FAILED but the evidence calls it a success"
         else:
             ok = succeeded
             verdict = "SUCCESS" if ok else "FAILED but the evidence does not expect that"
         if item.get("ledger") and ledger and int(item["ledger"]) != int(ledger):
             ok = False
             verdict += " · ledger is %s, the manifest says %s" % (ledger, item["ledger"])
+        # The contract the transaction actually invoked has to be the one this manifest records.
+        # Without this, a hash from another deployment of the same code reads as evidence for this one.
+        key = item.get("contract") or "escrow_contract"
+        expected_contract = (manifest.get(key) or {}).get("id")
+        try:
+            invoked = invoked_contract(tx)
+        except Exception as error:
+            invoked = None
+            contract_verdict = "could not be read: %s" % error
+        else:
+            if invoked is None:
+                contract_verdict = "NO CONTRACT IN THE OPERATION"
+            elif expected_contract and invoked == expected_contract:
+                contract_verdict = "ok · %s…" % invoked[:8]
+            else:
+                contract_verdict = "MISMATCH · invoked %s, %s is %s" % (
+                    (invoked[:8] + "…") if invoked else "nothing", key, (str(expected_contract)[:8] + "…"))
+        if invoked is None or (expected_contract and invoked != expected_contract):
+            ok = False
         if not ok:
             failures += 1
-        print(item["what"].ljust(width), str(ledger).ljust(9), verdict)
+        print(item["what"].ljust(width), str(ledger).ljust(9), verdict.ljust(34), contract_verdict)
+
+    # The refusal cases are the other place a hash from another deployment can hide: the file names
+    # an escrow at the top, so every case with a hash has to have invoked that contract.
+    if os.path.exists(REFUSALS):
+        with open(REFUSALS) as handle:
+            refusal_doc = json.load(handle)
+        named = refusal_doc.get("escrow")
+        print()
+        print("refusal cases in evidence/refusals.json")
+        for case in refusal_doc.get("cases", []):
+            if not case.get("hash"):
+                continue
+            try:
+                invoked = invoked_contract(case["hash"])
+            except Exception as error:
+                invoked = None
+                note = "could not be read: %s" % error
+            else:
+                note = "ok · %s…" % invoked[:8] if invoked == named else "MISMATCH · invoked %s, the file names %s" % (
+                    (invoked[:8] + "…") if invoked else "nothing", str(named)[:8] + "…")
+            good = invoked is not None and invoked == named
+            if not good:
+                failures += 1
+            print("  %-46s %s" % (case.get("case", "")[:46], note))
+        if named and named != (manifest.get("escrow_contract") or {}).get("id"):
+            print("  the refusal file names %s, the manifest names %s" % (named, (manifest.get("escrow_contract") or {}).get("id")))
+            failures += 1
 
     print()
     if failures:
         print("%d of %d transactions did not behave as the evidence says." % (failures, len(items)))
         return 1
-    print("All %d transactions were found on testnet and behaved as the evidence says." % len(items))
+    print("All %d transactions were found on testnet, behaved as the evidence says, and invoked the contract" % len(items))
+    print("this manifest records.")
     print()
     judge_failures = check_judge_payment()
     if judge_failures:

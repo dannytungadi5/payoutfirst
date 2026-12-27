@@ -1,82 +1,88 @@
 {
-  "kind": "payoutfirst.refusals.v1",
-  "network": "testnet",
-  "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
-  "generated_at": "2026-12-25T16:34:46.338Z",
-  "how_to_read": "Each case names the contract function, the error code the contract's own simulation returns for exactly these arguments, and the transaction that was submitted with those arguments. A case is only listed when the same call to what the lock names landed SUCCESS, so a FAILED hash cannot be a harness mistake: the only thing that differs is the argument the contract refuses. A failed Soroban transaction keeps its diagnostic events, but whether they name the contract's error code depends on how the contract failed. A contract that fails by panicking (every escrow refusal here) leaves only the host's own error, so for those the code comes from a simulation of the identical call. A contract that fails by returning an error from __check_auth (every account policy refusal) leaves Error(Contract, #N) in the failed transaction's own diagnostic events, so for those the code is read from the ledger itself. The policy-account-v2 evidence set reads every policy code from the failed transaction.",
-  "cases": [
-    {
-      "case": "a claim to a destination the lock does not name",
-      "function": "claim_to",
-      "payment": 85,
-      "expected_error": "Error(Contract, #13) DestinationMismatch",
-      "observed_simulation": "HostError: Error(Contract, #13)",
-      "hash": "608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b",
-      "status": "FAILED",
-      "ledger": 6438567
-    },
-    {
-      "case": "the same claim, to the destination the lock names",
-      "function": "claim_to",
-      "payment": 85,
-      "expected_error": null,
-      "observed_simulation": null,
-      "hash": "0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08",
-      "status": "SUCCESS",
-      "ledger": 6438568
-    },
-    {
-      "case": "a second claim on an escrow that is already settled",
-      "function": "claim_to",
-      "payment": 85,
-      "expected_error": "Error(Contract, #6) AlreadySettled",
-      "observed_simulation": "HostError: Error(Contract, #6)",
-      "hash": "a03cde9a3fd6d2ca9d6fcd84f8b8f1b31bcd4e333b4edfb4f652856b5868ebd2",
-      "status": "FAILED",
-      "ledger": 6438569
-    },
-    {
-      "case": "the reclaim, after the deadline",
-      "function": "reclaim",
-      "payment": 93,
-      "expected_error": null,
-      "observed_simulation": null,
-      "hash": "99621951b2973cc21673a1dc6ccb5ed0bb1ad09ce34931a706ea9c4129fb9593",
-      "status": "SUCCESS",
-      "ledger": 6438620
-    },
-    {
-      "case": "a reclaim before the deadline",
-      "function": "reclaim",
-      "payment": 92,
-      "expected_error": "Error(Contract, #8) DeadlineNotReached",
-      "observed_simulation": "HostError: Error(Contract, #8)",
-      "hash": "ba5375fe6f0a09bcad468c60fe6a7061985af9b36b654949a33f37278e204682",
-      "status": "FAILED",
-      "ledger": 6438621
-    }
-  ],
-  "control": {
-    "case": "a submission that failed before the contract's own check (control)",
-    "function": "claim_to",
-    "hash": "ee6a64a8a0fec795fcd401399dc7e65d012044b695f0976d493c8f322a5cc653",
-    "status": "FAILED",
-    "ledger": 6438466,
-    "why_it_is_here": "This is the first attempt at the ledger, kept on purpose. The authorization entry was attached to the transaction object after it was built, so it never reached the signed envelope, and the call failed on auth before the contract looked at anything. It shows that a FAILED hash from this harness is a real failed transaction, not something the harness only ever produces as a success; it is not used to prove any refusal."
+ "kind": "payoutfirst.refusals.v1",
+ "network": "testnet",
+ "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
+ "generated_at": "2026-12-27T05:56:11.000Z",
+ "how_to_read": "Every case here was produced against this escrow by scripts/refusals.mjs, run twice (node scripts/refusals.mjs claims, then node scripts/refusals.mjs reclaims). Each case names the function, the error code the contract's own simulation returns for exactly those arguments, and the transaction submitted with those arguments. A refusal is only listed next to the same call that landed SUCCESS, so a FAILED hash cannot be a harness mistake: the only thing that differs is the argument the contract refuses. Failed Soroban transactions carry no diagnostic events, so the error code comes from the simulation of the same call, not from the ledger. Every hash below invoked the contract named in this file; scripts/check_deployment.py reads that back from each transaction.",
+ "cases": [
+  {
+   "case": "a claim to a destination the lock does not name",
+   "function": "claim_to",
+   "payment": 20,
+   "expected_error": "Error(Contract, #13) DestinationMismatch",
+   "observed_simulation": "HostError: Error(Contract, #13)",
+   "hash": "9da22a38b0d13c67f9410fb174988d2de133e4edaa4322b668e1eccec022cc06",
+   "status": "FAILED",
+   "ledger": 6465446,
+   "contract": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP"
   },
-  "not_submitted": [
-    {
-      "case": "set_channel_bps without the treasury's authorization",
-      "function": "set_channel_bps",
-      "expected_error": "an auth failure: the treasury address did not sign",
-      "observed_simulation": "no error: simulation does not check signatures, so the call simulates clean and cannot be used to show the refusal",
-      "submitted": false,
-      "submission_attempt": {
-        "hash": "d4f69bf9bbd4601128c3df66545e013c06f664c1007d007228738bc5b88ad7d8",
-        "result": "the RPC returned status ERROR at submission: it will not accept the transaction, so it never reached a ledger and there is no failed ledger entry to cite"
-      },
-      "state_after": "channel_bps(bank) still returns 125: the table was not changed",
-      "why_it_is_here": "It is the one refusal in the brief that this harness cannot turn into a failed ledger transaction: the missing signature is caught before the transaction is accepted, and a footprint that would let it through can only be had by simulating a call the treasury would authorize. It is recorded as what it is, not as a hash that proves something else."
-    }
-  ]
+  {
+   "case": "the same claim, to the destination the lock names",
+   "function": "claim_to",
+   "payment": 20,
+   "expected_error": null,
+   "observed_simulation": null,
+   "hash": "3de2d69ab05ffb55ac41acff2b6ad56dbcaaf1b48f66e9ea5a0bd615f60d0783",
+   "status": "SUCCESS",
+   "ledger": 6465447,
+   "contract": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP"
+  },
+  {
+   "case": "a second claim on an escrow that is already settled",
+   "function": "claim_to",
+   "payment": 20,
+   "expected_error": "Error(Contract, #6) AlreadySettled",
+   "observed_simulation": "HostError: Error(Contract, #6)",
+   "hash": "0dd55406fa158937f9d01fed3385a8c9c3d0a017582a34fa27b15c215dd97433",
+   "status": "FAILED",
+   "ledger": 6465448,
+   "contract": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP"
+  },
+  {
+   "case": "the reclaim, after the deadline",
+   "function": "reclaim",
+   "payment": 22,
+   "expected_error": null,
+   "observed_simulation": null,
+   "hash": "4910d29c4da684800ec1fa2909da7d248015cee4c49d2a066b8726bc5277c4ab",
+   "status": "SUCCESS",
+   "ledger": 6465459,
+   "contract": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP"
+  },
+  {
+   "case": "a reclaim before the deadline",
+   "function": "reclaim",
+   "payment": 21,
+   "expected_error": "Error(Contract, #8) DeadlineNotReached",
+   "observed_simulation": "HostError: Error(Contract, #8)",
+   "hash": "d48a146ea105082136e2dc8e021c9f1afb6bc3496ecbfeca3ef1f07f9e67558e",
+   "status": "FAILED",
+   "ledger": 6465460,
+   "contract": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP"
+  }
+ ],
+ "not_submitted": [
+  {
+   "case": "a lock whose net is below the floor the recipient set",
+   "function": "lock",
+   "expected_error": "Error(Contract, #18) BelowFloor",
+   "observed_simulation": "HostError: Error(Contract, #18)",
+   "submitted": false,
+   "why_it_is_here": "The refusal happens in the lock itself: the recipient's signature is over a net below their floor, so the simulation refuses and no transaction is submitted. The page shows the same refusal to a person: the receive screen warns before signing, and if they sign anyway the contract refuses and the page prints error 18. evidence/b-net-floor.json records the simulation, and the refusal is on screen in the build's own UI."
+  },
+  {
+   "case": "set_channel_bps without the treasury's authorization",
+   "function": "set_channel_bps",
+   "expected_error": "an auth failure: the treasury address did not sign",
+   "observed_simulation": "no error: simulation does not check signatures, so the call simulates clean and cannot be used to show the refusal",
+   "submitted": false,
+   "deployment": "the earlier deployment of this code, not this escrow",
+   "submission_attempt": {
+    "hash": "d4f69bf9bbd4601128c3df66545e013c06f664c1007d007228738bc5b88ad7d8",
+    "result": "the RPC returned status ERROR at submission: it will not accept the transaction, so it never reached a ledger and there is no failed ledger entry to cite"
+   },
+   "state_after": "channel_bps(bank) still returns 125: the table was not changed",
+   "why_it_is_here": "It is the one refusal in the brief that this harness cannot turn into a failed ledger transaction: the missing signature is caught before the transaction is accepted. The attempt was made against the earlier deployment of this code and is kept for that reason; it is not evidence about this escrow."
+  }
+ ]
 }
