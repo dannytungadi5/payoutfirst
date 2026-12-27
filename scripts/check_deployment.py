@@ -309,6 +309,153 @@ def amount_note(item):
     return note
 
 
+def served_path(rel):
+    """The path a file in staging/ is served at: index.html is /, and the rest drop the .html."""
+    if rel == "index.html":
+        return "/"
+    return "/" + rel[: -len(".html")]
+
+
+def check_page_csp():
+    """Every page the site serves answers with a Content-Security-Policy, and no page needs inline script.
+
+    /account was served with no CSP at all while every page that signs had one, and three other pages
+    carried inline module scripts, so the comment in _headers saying no page allows inline script was
+    not true. The routes are checked here, the pages are checked for an inline <script> that the policy
+    would block, and the live response is checked for the header itself. The not-found page is the one
+    exception: Pages serves 404.html for whatever path was asked for, and a _headers rule matches a
+    path, so only the /* headers reach it.
+    """
+    print("Content-Security-Policy on every page")
+    failures = 0
+    staging = os.path.join(ROOT, "staging")
+    routes = {}
+    current = None
+    try:
+        with open(os.path.join(staging, "_headers"), encoding="utf8") as handle:
+            header_text = handle.read()
+    except Exception as error:
+        print("  staging/_headers could not be read: %s" % error)
+        return 1
+    for line in header_text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not line.startswith(" ") and not line.startswith("\t"):
+            current = stripped
+            routes[current] = {}
+            continue
+        if current and ":" in stripped:
+            name, value = stripped.split(":", 1)
+            routes[current][name.strip().lower()] = value.strip()
+
+    # 404.html is left out for a stated reason, and the reason is printed below rather than kept in
+    # a silent list: Pages serves that file for whatever path was asked for, and a _headers rule
+    # matches a request path, so no rule can be written for it and only the /* headers above reach
+    # it. Every other .html in staging/ is a page a reader can be sent to, so every other one is
+    # checked.
+    pages = []
+    excluded = []
+    for base, _dirs, names in os.walk(staging):
+        for name in sorted(names):
+            if not name.endswith(".html"):
+                continue
+            full = os.path.join(base, name)
+            rel = os.path.relpath(full, staging).replace(os.sep, "/")
+            if rel == "404.html":
+                excluded.append(rel)
+                continue
+            pages.append((rel, served_path(rel), full))
+    for rel in excluded:
+        print("  %-26s is not counted: Pages serves it for any path, and a _headers rule matches a "
+              "path, so only the /* headers reach it" % rel)
+    for rel, path, full in sorted(pages, key=lambda item: item[1]):
+        policy = routes.get(path, {}).get("content-security-policy")
+        if not policy:
+            print("  %-26s is served at %s and no route in _headers gives it a Content-Security-Policy" % (rel, path))
+            failures += 1
+            continue
+        script_src = ""
+        for directive in policy.split(";"):
+            if directive.strip().startswith("script-src"):
+                script_src = directive.strip()
+        if "'self'" not in script_src:
+            print("  %-26s script-src is not 'self': %s" % (rel, script_src or "(no script-src)"))
+            failures += 1
+        if "'unsafe-inline'" in script_src or "'unsafe-eval'" in script_src:
+            print("  %-26s script-src allows inline script or eval: %s" % (rel, script_src))
+            failures += 1
+        try:
+            with open(full, encoding="utf8", errors="replace") as handle:
+                page = handle.read()
+        except Exception as error:
+            print("  %-26s could not be read: %s" % (rel, error))
+            failures += 1
+            continue
+        for tag in re.findall(r"<script\b[^>]*>", page):
+            if "src=" not in tag:
+                print("  %-26s carries an inline <script> (%s), which this policy blocks: serve it as a file" % (rel, tag[:60]))
+                failures += 1
+                break
+    if failures:
+        return failures
+
+    if PRE_DEPLOY:
+        PRE_DEPLOY_SKIPPED.append("the CSP header on each served page: the site is still the previous "
+                                  "build, so no response header was compared with _headers (--pre-deploy)")
+        print("  %d page(s) declare a CSP route with script-src 'self' and no inline script; the live header is not checked before a deploy" % len(pages))
+        return 0
+    for rel, path, _full in sorted(pages, key=lambda item: item[1]):
+        try:
+            request = urllib.request.Request(SITE + path, headers={"User-Agent": "payoutfirst-check/1.0"})
+            with urllib.request.urlopen(request, timeout=30) as handle:
+                live = handle.headers.get("content-security-policy")
+        except Exception as error:
+            print("  %-26s could not be read at %s: %s" % (rel, path, error))
+            failures += 1
+            continue
+        if not live:
+            print("  %-26s answers at %s with no Content-Security-Policy" % (rel, path))
+            failures += 1
+    if failures:
+        return failures
+    print("  %d page(s) answer with a Content-Security-Policy, and none of them needs inline script" % len(pages))
+    return 0
+
+
+def check_promised_blocks():
+    """A page does not describe a block it does not have.
+
+    The policy page's lede promised a second account with three transactions showing one call accepted
+    and two refused, while the block had been removed and the page carried only this account's three
+    settlements. A reader goes looking for what the page says is below it, so the sentence and the page
+    have to agree.
+    """
+    print("Blocks a page promises")
+    failures = 0
+    staging = os.path.join(ROOT, "staging")
+    for base, _dirs, names in os.walk(staging):
+        for name in sorted(names):
+            if not name.endswith(".html"):
+                continue
+            full = os.path.join(base, name)
+            rel = os.path.relpath(full, staging).replace(os.sep, "/")
+            try:
+                with open(full, encoding="utf8", errors="replace") as handle:
+                    text = handle.read().lower()
+            except Exception as error:
+                print("  %-26s could not be read: %s" % (rel, error))
+                failures += 1
+                continue
+            if "second account" in text:
+                print("  %-26s names a second account, and this build has one policy account" % rel)
+                failures += 1
+    if failures:
+        return failures
+    print("  no page names a second account")
+    return 0
+
+
 def check_policy_values():
     """The policy file holds addresses, and no page prints the SDK's debug form of one.
 
@@ -1129,6 +1276,16 @@ def main():
     figure_failures = check_pft_figures()
     if figure_failures:
         print("%d PFT figure(s) on the site are not the amount they describe." % figure_failures)
+        return 1
+
+    promised_failures = check_promised_blocks()
+    if promised_failures:
+        print("%d page(s) describe a block this build does not have." % promised_failures)
+        return 1
+
+    csp_failures = check_page_csp()
+    if csp_failures:
+        print("%d page(s) are not covered by a Content-Security-Policy." % csp_failures)
         return 1
 
     policy_failures = check_policy_values()

@@ -10,10 +10,21 @@
 # friendbot. X-Content-Type-Options and Referrer-Policy are set once for /* above and are not
 # repeated here.
 #
-# script-src is 'self' on all four: the boot scripts that used to sit inline in /send and /receive
-# are served as send.js and receive.js, and /reconcile's page script is reconcile.js. No page allows
-# inline script, eval, or a third-party script. style-src keeps 'unsafe-inline' because these pages
-# carry their own <style> blocks.
+# script-src is 'self' on every page below, with no 'unsafe-inline' and no 'unsafe-eval': the boot
+# scripts that used to sit inline in /send and /receive are served as send.js and receive.js,
+# /reconcile's is reconcile.js, /policy's is policy.js, and /pilot's two are pilot-fees.js and
+# pilot-live.js, and /pilot/differentiation's is pilot/roi.js. style-src keeps 'unsafe-inline'
+# because these pages carry their own <style> blocks.
+#
+# /account is here for the same reason as the pages that sign: it makes a passkey, deploys an
+# account, and writes what the deployment returned into the page. It reads the account from Horizon,
+# simulates against the testnet RPC, and funds its wallet from the friendbot, so those three are the
+# only hosts it may reach.
+#
+# Every page that carries a CSP is listed, and check_deployment.py fails when a page in staging/ has
+# no route here, or when a page carries an inline <script> that this policy would block. The
+# not-found page is the one exception: Pages serves 404.html for whatever path was asked for, and a
+# _headers rule matches a path, so only the /* headers above reach it.
 # the front page keeps a wallet in this browser's localStorage and reads the escrow, so it gets the
 # same policy as the pages that sign: no inline script, and only this origin plus the testnet RPC,
 # Horizon and the friendbot
@@ -41,3 +52,24 @@
 
 /judge
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
+# the account page: passkey, wallet, deploy, lock and settlement, all from this origin's files
+/account
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
+# /policy reads one file from this origin and nothing else
+/policy
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
+# /pilot reads cost-model.json here and reads channel_bps from the escrow over the testnet RPC
+/pilot
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://soroban-testnet.stellar.org; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
+# /pilot/differentiation computes its table from the same file and calls nothing
+/pilot/differentiation
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
+# the stub at /differentiation redirects a reader to /pilot/differentiation; it is still a served
+# page, so it gets a policy too, and it calls nothing
+/differentiation
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'

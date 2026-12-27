@@ -82,3 +82,25 @@ That is a strong correlation and not a proof, and this page does not present it 
 What this fix round can do, and did: make the gap measurable, record what the artifact says about
 itself, and write the rebuild down so it is one round of work rather than a research project. What it
 cannot do is close the gap without a build and a deploy.
+
+## The account artifact
+
+The account contract at `CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M` runs a wasm of
+15,159 bytes, sha256 `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6`, read from
+testnet with `stellar contract fetch --id CDIOWU4… --network testnet` on 2026-12-28. The same hash is
+what `evidence/testnet-state-manifest.json` records for `account_contract.wasm_sha256`.
+
+No rebuild from this tree has been compared with those bytes, and nothing in this repository claims
+one matches. It does not, for the reason the escrow's artifact does not: the doc comment on
+`last_auth_error` at `contracts/account/src/lib.rs:207-210` was written after the artifact was built.
+The deployed bytes carry the symbol `last_auth_error` (twice) and the account's other doc strings, and
+they carry none of that comment's sentences: searching the 15,159 bytes for "The code the last auth
+check wrote", "a refusal does not survive to be read here" or "diagnostic events" finds nothing. A
+rebuild from this source would therefore produce a spec sentence the deployed artifact does not have,
+so byte-identity is not something this tree can show.
+
+What that means for a reader: the artifact on chain is the code that enforces the policy, and it is
+what `/policy` reads when the page loads. The source in this tree is the source the policy is
+described from, and where the two differ in a comment, the artifact is the thing running. The
+constructor arguments are in the deploy transaction, the policy is readable from the contract with
+`scripts/policy_read.py`, and both are facts about the deployed artifact rather than about this source.

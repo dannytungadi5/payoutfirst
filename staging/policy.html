@@ -55,7 +55,7 @@
 <main class="doc">
   <p class="eyebrow">Account contract · read-only</p>
   <h1>The policy one account enforces on a claim</h1>
-  <p class="lede">This page shows one account's policy, as that account enforces it: which destinations it will accept, and how much it will receive per period. The account checks the policy inside <code>__check_auth</code>, at the moment it checks the passkey signature, so a quote that would send the money anywhere else is refused before the escrow moves anything. Below it, a second account carries the same policy with a key we hold, and its three transactions show the policy accepting one call and refusing two.</p>
+  <p class="lede">This page shows one account's policy, as that account enforces it: which destinations it will accept, and how much it will receive per period. The account checks the policy inside <code>__check_auth</code>, at the moment it checks the passkey signature, so a quote that would send the money anywhere else is refused before the escrow moves anything. Below it, the three settlements this account authorised, each with the lock and the claim that made it and the receipt that closes it. What the policy refuses is shown as a failed lock in the <a href="./judge.html">judge walkthrough</a>, not as a claim that could not happen.</p>
   <p class="lede">This page has two kinds of content, and each says which it is where you meet it. The allowance figures are a snapshot: nine read-only simulations of the account contract, taken at the ledger printed directly above them, so a spent figure shows what it was at that ledger and not what it is now. The settlement record below them is a fixed past claim. Nothing here needs a wallet, a key or an authorisation, and nothing here is read live as you look at it.</p>
 
   <h2>The passkey account</h2>
@@ -115,64 +115,7 @@
   <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>. This build has one policy account, the one named above: its last settlement is payment 113, locked with the account as the recipient and claimed with the account's passkey, and the receipt for it is <a href="./receipt-113-v2.json">receipt-113-v2.json</a>, which <code>scripts/verify_receipt.py</code> reads as VALID. Payments 110 and 112, the two settlements before it, have their own receipts in the same form (<a href="./receipt-110-v2.json">receipt-110-v2.json</a> and <a href="./receipt-112-v2.json">receipt-112-v2.json</a>), and <code>scripts/verify_receipt.py</code> reads all three as VALID. Payment 12, which earlier versions of this page showed, belongs to the account this build replaced (<code>CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU</code>), settled in ledger <span class="nw">6464971</span>; it is not a settlement of the account above and <code>policy.json</code> does not record it.</p>
 </main>
 
-<script type="module">
-const UNITS = 1e7;
-const money = (v) => (Number(v) / UNITS).toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
-const short = (a) => (a ? a.slice(0, 6) + "..." + a.slice(-4) : "-");
-const rows = document.getElementById("policy-rows");
-const note = document.getElementById("policy-note");
-
-function add(label, value, mono) {
-  const tr = document.createElement("tr");
-  const th = document.createElement("th");
-  th.textContent = label;
-  const td = document.createElement("td");
-  td.textContent = value;
-  if (mono) td.className = "mono";
-  tr.appendChild(th);
-  tr.appendChild(td);
-  rows.appendChild(tr);
-}
-
-try {
-  const response = await fetch("./policy.json", { cache: "no-store" });
-  if (!response.ok) throw new Error("policy.json answered " + response.status);
-  const p = await response.json();
-  rows.textContent = "";
-  add("account", p.account, true);
-  add("escrow it may call", p.escrow, true);
-  add("passkey signer", p.signer, true);
-  add("relying party hash", p.rp_id_hash, true);
-  add("origin", p.origin, true);
-  add("origin, explained", "the WebAuthn origin this account's passkey was registered for, and the value the account contract requires in clientDataJSON. It is the demo account's configuration, not the address of this page. The registration is bound to that origin: the account checks the hash of it, so a passkey created on a preview host cannot satisfy this account.", true);
-  add("allowlist", p.allowlist.length ? p.allowlist.join(", ") : "(empty, so nothing is allowed)", true);
-  add("limit per period", money(p.limit) + " PFT");
-  add("period length", p.period_len + " seconds");
-  add("spent this period", money(p.period.spent) + " PFT");
-  const started = new Date(p.period.started_at * 1000).toISOString().replace(".000Z", "Z");
-  add("period started", started);
-  if (p.last_receipt) {
-    const r = p.last_receipt;
-    add("last settlement it authorised", "payment " + r.payment_id + ", " + money(r.net) + " PFT to " + short(r.destination) + ", fee " + (r.fee === undefined || r.fee === null ? "not recorded" : money(r.fee) + " PFT"));
-  } else {
-    add("last settlement it authorised", "none yet");
-  }
-  note.textContent = "Snapshot, not live. Read from the account contract at ledger " + p.read_at_ledger + " (" + p.read_at_utc + "). These rows are rendered from policy.json, a snapshot of nine read-only simulations of the account contract; no value here is typed by hand. Read them again yourself: " + p.how_to_recompute + ". The spent figure only moves when a claim settles, and the limit is fixed at deploy time.";
-} catch (e) {
-  rows.textContent = "";
-  const tr = document.createElement("tr");
-  const td = document.createElement("td");
-  td.colSpan = 2;
-  td.textContent = "The policy file could not be read just now (" + e.message + "), so no value is shown. A stale number is not the policy: reload, or read the contract yourself with python3 scripts/policy_read.py CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M.";
-  tr.appendChild(td);
-  rows.appendChild(tr);
-  note.textContent = "";
-}
-
-// ---------------------------------------------------------------- second account
-
-/* The second account block was removed: this build has one policy account, the one above. */
-</script>
+<script type="module" src="./policy.js"></script>
 <script src="./stamp.js" defer></script>
 </body>
 </html>
