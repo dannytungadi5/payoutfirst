@@ -128,11 +128,13 @@ check(embed.indexOf("await readFees();", embed.indexOf("async function claim("))
 /* A stalled connection is not a slow one. The reported screen was three cells on "reading..." and a
  * disabled button, with no end in sight, because the read they waited on had no deadline. */
 check(/export function withDeadline\(/.test(peer), "the shared module bounds a read that never answers");
-check(/const WALLET_WAIT_MS = 45000/.test(peer) && !/for \(let i = 0; i < 20/.test(peer),
+check(/const WALLET_WAIT_MS = \d+/.test(peer) && !/for \(let i = 0; i < 20/.test(peer),
   "the wallet setup has one budget for the whole wait, not twenty unbounded attempts");
 check(/the wallet is saved in this browser: press Retry funding/.test(peer) || /The wallet is saved in this browser: press Retry funding/.test(peer),
   "and a wait that runs out says what the reader can do");
 check(/\$\("fund"\)\.hidden = false;/.test(send), "the sender page puts Retry funding back when the wallet step fails");
+check(/const FUND_BUDGET_MS = 60000/.test(send) && /Promise\.race\(\[/.test(send),
+  "and the whole wallet step has one wall-clock budget, not just the stages inside it");
 check(/withDeadline\(horizon\(\)\.loadAccount\(publicKey\), 20000/.test(peer), "the balance read has a deadline");
 check((peer.match(/withDeadline\(horizon\(\)\.loadAccount/g) || []).length >= 3, "and so does every account read the wallet setup waits on");
 

@@ -128,6 +128,8 @@ async function showWallet() {
   }
 }
 
+const FUND_BUDGET_MS = 60000;
+
 async function createWallet() {
   if (state.busy) return;
   state.busy = true;
@@ -139,10 +141,17 @@ async function createWallet() {
     state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
     await showWallet();
     say($("wallet-log"), "asking the friendbot for XLM, opening a PFT trustline, then the demo faucet...");
-    const b = await PF.ensureFunded(state.keypair, {
-      withPft: true,
-      say: (line) => say($("wallet-log"), line),
-    });
+    // One wall-clock budget for the whole step, on top of the deadlines inside it: the stages each
+    // have their own limit, and a reader must not sit through the sum of them with the button dead.
+    const b = await Promise.race([
+      PF.ensureFunded(state.keypair, {
+        withPft: true,
+        say: (line) => say($("wallet-log"), line),
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error(
+        "the ledger did not answer within " + Math.round(FUND_BUDGET_MS / 1000) + " seconds while this page set the wallet up, so this is a reading problem and not a missing wallet. The wallet is saved in this browser: press Retry funding in a moment."
+      )), FUND_BUDGET_MS)),
+    ]);
     await showWallet();
     if (b.pft > 0) {
       try { localStorage.setItem(LS_DRIPPED + state.wallet.publicKey, "1"); } catch (e) { /* the page still works */ }
