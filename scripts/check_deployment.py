@@ -424,12 +424,16 @@ def main():
         else:
             if invoked is None:
                 contract_verdict = "NO CONTRACT IN THE OPERATION"
+            elif not expected_contract:
+                contract_verdict = "MISMATCH · invoked %s…, the manifest has no entry named %s" % (invoked[:8], key)
             elif expected_contract and invoked == expected_contract:
                 contract_verdict = "ok · %s…" % invoked[:8]
             else:
                 contract_verdict = "MISMATCH · invoked %s, %s is %s" % (
                     (invoked[:8] + "…") if invoked else "nothing", key, (str(expected_contract)[:8] + "…"))
-        if invoked is None or (expected_contract and invoked != expected_contract):
+        # A key the manifest does not have is a failure, not a skipped check: without this, a row
+        # that names a contract entry nobody wrote reads as "MISMATCH" in the table and still exits 0.
+        if invoked is None or (expected_contract and invoked != expected_contract) or (item.get("contract") and not expected_contract):
             ok = False
         if not ok:
             failures += 1
