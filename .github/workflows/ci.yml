@@ -131,6 +131,12 @@ jobs:
       - name: Byte-compile every Python file
         run: python -m compileall -q scripts functions
 
+      # A hash in evidence/manifest.json that does not match the file beside it is the evidence
+      # folder failing the one mechanical test a judge will run on it, and a hand-written PFT figure
+      # can be wrong by a factor of ten and still look right. Neither check needs the network.
+      - name: Evidence hashes and the site's PFT figures
+        run: python scripts/check_evidence.py
+
       - name: Evidence files must be valid JSON
         run: |
           python - <<'PY'

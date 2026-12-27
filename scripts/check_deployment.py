@@ -281,6 +281,169 @@ def check_build_stamp():
 SKIP_SERVED = {"_redirects", "_headers"}
 
 
+def money_units(units):
+    """A token amount as the site renders it: units / 1e7, seven decimals, trailing zeros dropped.
+
+    staging/policy.html's own money() is `(v / 1e7).toFixed(7)` with the zeros trimmed, so this is the
+    same number written the same way. Integer arithmetic, because a float would round a large amount.
+    """
+    whole, fraction = divmod(int(units), 10000000)
+    fraction_text = ("%07d" % fraction).rstrip("0")
+    return "%d.%s" % (whole, fraction_text) if fraction_text else "%d" % whole
+
+
+def check_pft_figures():
+    """Every PFT figure the site prints beside a settlement is the amount that settlement carries.
+
+    PFT has seven decimals, so a hand-written figure can be wrong by a factor of ten and still look
+    right: the policy page once said the account spent 22 PFT while the block above it, rendered from
+    policy.json through money(), said 2.2. Two numbers for the same thing, ten times apart, on one
+    page a judge reads. The figures are therefore checked against the amounts the receipts carry and
+    the period spend policy.json records, rendered through money(), and the front page's payment 1
+    card against the amount evidence/b-net-floor.json records for that payment.
+    """
+    print("PFT figures the site prints")
+    failures = 0
+    staging = os.path.join(ROOT, "staging")
+    receipts = {}
+    for payment_id in (110, 112, 113):
+        path = os.path.join(staging, "receipt-%d-v2.json" % payment_id)
+        try:
+            with open(path, encoding="utf8") as handle:
+                receipts[payment_id] = int(json.load(handle)["payload"]["net"])
+        except Exception as error:
+            print("  %-34s could not be read: %s" % ("receipt-%d-v2.json" % payment_id, error))
+            return failures + 1
+    try:
+        with open(os.path.join(staging, "policy.json"), encoding="utf8") as handle:
+            policy = json.load(handle)
+        spent = int(policy["period"]["spent"])
+        limit = int(policy["limit"])
+    except Exception as error:
+        print("  staging/policy.json could not be read: %s" % error)
+        return failures + 1
+    total = sum(receipts.values())
+    if total != spent:
+        print("  the three receipts add up to %s PFT, and policy.json says the period spent %s PFT"
+              % (money_units(total), money_units(spent)))
+        failures += 1
+    else:
+        print("  receipts 110, 112 and 113 add up to %s PFT, which is the period spend policy.json records (limit %s PFT)"
+              % (money_units(spent), money_units(limit)))
+
+    try:
+        with open(os.path.join(staging, "policy.html"), encoding="utf8") as handle:
+            page = handle.read()
+    except Exception as error:
+        print("  staging/policy.html could not be read: %s" % error)
+        return failures + 1
+    start = page.find("The settlements this account authorised")
+    end = page.find("</table>", start)
+    if start < 0 or end < 0:
+        print("  staging/policy.html has no settlement table for this check to read")
+        return failures + 1
+    table = page[start:end]
+    allowed = {money_units(value) for value in list(receipts.values()) + [spent]}
+    for figure in sorted(set(re.findall(r"(\d[\d,]*(?:\.\d+)?) PFT", table))):
+        if figure in allowed:
+            continue
+        print("  policy.html prints %s PFT in the settlement table, and no settlement or period spend has that amount (%s)"
+              % (figure, ", ".join(sorted(allowed))))
+        failures += 1
+    for payment_id in (110, 112, 113):
+        row = re.search(r"<tr><th>payment %d</th><td>([^<]*)" % payment_id, table)
+        if row is None:
+            print("  policy.html has no row for payment %d" % payment_id)
+            failures += 1
+            continue
+        want = money_units(receipts[payment_id])
+        if not row.group(1).startswith(want + " PFT"):
+            print("  policy.html's payment %d row says %s; the receipt carries %s PFT"
+                  % (payment_id, row.group(1).strip()[:60], want))
+            failures += 1
+
+    try:
+        with open(os.path.join(staging, "index.html"), encoding="utf8") as handle:
+            front = handle.read()
+        with open(os.path.join(ROOT, "evidence", "b-net-floor.json"), encoding="utf8") as handle:
+            paid_out = int(json.load(handle)["flows"]["bank"]["net"])
+    except Exception as error:
+        print("  the front page's payment 1 amount could not be read: %s" % error)
+        return failures + 1
+    card = re.search(r'<p class="mval">Payment 1</p>\s*<p class="mline">(.*?)</p>', front, re.S)
+    if card is None:
+        print("  index.html has no payment 1 card for this check to read")
+        failures += 1
+    else:
+        for figure in sorted(set(re.findall(r"(\d[\d,]*(?:\.\d+)?) PFT", card.group(1)))):
+            if figure != money_units(paid_out):
+                print("  index.html's payment 1 card prints %s PFT; payment 1 paid out %s PFT"
+                      % (figure, money_units(paid_out)))
+                failures += 1
+    if failures:
+        return failures
+    print("  every figure is the amount it describes, rendered the way the page renders it")
+    return 0
+
+
+def check_evidence_manifest():
+    """evidence/manifest.json is the claim that every file in evidence/ was read and hashed.
+
+    A hash in that file that does not match the file beside it is worse than no manifest: it is the
+    evidence folder failing the one mechanical test a judge will run on it. One entry had been stale
+    since v1.0.65 while the manifest kept saying it had read the file, so every entry is recomputed
+    here from the bytes in this tree, and a file in the folder that the manifest does not list is a
+    failure too, because the manifest says it lists them all.
+    """
+    print("Evidence manifest")
+    failures = 0
+    folder = os.path.join(ROOT, "evidence")
+    try:
+        with open(os.path.join(folder, "manifest.json"), encoding="utf8") as handle:
+            document = json.load(handle)
+    except Exception as error:
+        print("  evidence/manifest.json could not be read: %s" % error)
+        return 1
+    escrow = document.get("canonical_escrow")
+    listed = set()
+    entries = [(kind, entry) for kind in ("canonical", "historical") for entry in document.get(kind, [])]
+    for kind, entry in entries:
+        name = entry.get("file") or ""
+        listed.add(name)
+        path = os.path.join(folder, name)
+        if not name or not os.path.exists(path):
+            print("  %-34s listed as %s, and there is no such file in evidence/" % (name, kind))
+            failures += 1
+            continue
+        with open(path, "rb") as handle:
+            data = handle.read()
+        digest = hashlib.sha256(data).hexdigest()
+        if entry.get("bytes") != len(data) or entry.get("sha256") != digest:
+            print("  %-34s the manifest says %s bytes / %s…, the file is %s bytes / %s…"
+                  % (name, entry.get("bytes"), str(entry.get("sha256"))[:12], len(data), digest[:12]))
+            failures += 1
+            continue
+        if escrow and "names_canonical_escrow" in entry:
+            names = escrow.encode() in data
+            if names != bool(entry["names_canonical_escrow"]):
+                print("  %-34s the manifest says names_canonical_escrow is %s, and the bytes say %s"
+                      % (name, bool(entry["names_canonical_escrow"]), names))
+                failures += 1
+                continue
+        print("  %-34s %s bytes, sha256 %s… ok" % (name, len(data), digest[:12]))
+    for name in sorted(os.listdir(folder)):
+        if name in listed or name in ("README.md", "manifest.json"):
+            continue
+        if not os.path.isfile(os.path.join(folder, name)):
+            continue
+        print("  %-34s is in evidence/ and the manifest does not list it" % name)
+        failures += 1
+    if failures:
+        return failures
+    print("  %d file(s), every byte count, hash and escrow claim as the manifest records" % len(entries))
+    return 0
+
+
 def check_transaction_links():
     """Every transaction the site names must have invoked this build's escrow, and every ledger the
     site prints beside one must be the ledger that transaction landed in.
@@ -760,6 +923,16 @@ def main():
     link_failures = check_repository_links()
     if link_failures:
         print("%d repository link(s) point at a ref this build is not." % link_failures)
+        return 1
+
+    figure_failures = check_pft_figures()
+    if figure_failures:
+        print("%d PFT figure(s) on the site are not the amount they describe." % figure_failures)
+        return 1
+
+    manifest_failures = check_evidence_manifest()
+    if manifest_failures:
+        print("%d evidence manifest entr(ies) do not match the files in this tree." % manifest_failures)
         return 1
 
     # The header and file checks compare what the site serves with what this tree declares. Before a

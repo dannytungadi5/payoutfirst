@@ -77,8 +77,8 @@
     },
     {
       "file": "testnet-state-manifest.json",
-      "bytes": 7505,
-      "sha256": "dadd52d59be40a879c77d8f1dada9a22e547701165511aedab4fb6c8d14c4de9",
+      "bytes": 7617,
+      "sha256": "ef9d0d512864d9eb67313d48e29bcbd59bcf8df13dc6fb62cfa9827c260b3dee",
       "names_canonical_escrow": true,
       "canonical": true,
       "why": "the deployment itself: contract ids, wasm hashes, and the twelve transactions this build relies on"
