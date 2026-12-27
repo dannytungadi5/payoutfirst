@@ -461,12 +461,13 @@ async function run() {
       return;
     }
   } catch (e) {
-    // a receipt is only worth something if the key that signed it is the key the account records.
-    // If that cannot be read, the answer is INVALID, never a quiet pass.
+    // a receipt is only worth something if the key that signed it is the key the account records,
+    // but a read that did not answer is not a wrong receipt: this is the same no-verdict path the
+    // escrow and transaction reads take, and it says what could not be established instead.
     const detail = String((e && (e.message || e.error || e.name)) || e || "the RPC call returned nothing").slice(0, 200);
     line("fail", "Account signer could not be read", detail || "the RPC call returned nothing");
-    verdict(false, "INVALID",
-      "The signature is genuine, but the signer recorded by the account contract could not be read, so nothing ties this receipt to the account it names. Treat it as unproven.");
+    verdict(false, "COULD NOT FINISH",
+      "The signature is genuine, but the signer recorded by the account contract could not be read, so nothing ties this receipt to the account it names. Treat it as unproven. Nothing here says the receipt is wrong - it says the check could not finish; try again in a moment.", "unknown");
     $("verify").disabled = false;
     return;
   }
@@ -695,8 +696,8 @@ async function run() {
       verdict(false, "COULD NOT FINISH",
         "The escrow contract could not be read from this browser, so none of the receipt's values could be compared with the chain. Nothing here says the receipt is wrong - it says the check could not finish. Try again in a moment.", "unknown");
     } else {
-      verdict(false, "INVALID",
-        "The signature is genuine, but the escrow contract could not be read from this browser, so the receipt cannot be confirmed. Nothing here says the receipt is wrong - it says the check could not finish.");
+      verdict(false, "COULD NOT FINISH",
+        "The signature is genuine, but the escrow contract could not be read from this browser, so the receipt cannot be confirmed. Nothing here says the receipt is wrong - it says the check could not finish. Try again in a moment.", "unknown");
     }
     $("verify").disabled = false;
     return;

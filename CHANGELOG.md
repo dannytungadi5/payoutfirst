@@ -2,6 +2,12 @@
 
 # Changelog
 
+## v1.0.34 - 2026-12-27
+
+- The receipt page's last read path follows the same rule as the rest of it. When the account contract's signer could not be read, the page said INVALID while every other unreadable source said "COULD NOT FINISH"; the escrow-read branch on a signed receipt had the same split. Both now end with no verdict and keep their wording, so a busy endpoint cannot tell the holder of a valid receipt that their receipt is wrong (`staging/receipt.js`).
+- Swept every INVALID verdict in that file: the rest are data or input problems, not read failures - an empty box, unparseable JSON, a missing payload or signature, a v1 receipt, a signature that does not verify, a signer that is not the account's key, a receipt naming another escrow or network, values that disagree with the chain, and a link that carries no receipt. Those stay INVALID on purpose.
+- The README and the build stamp move together in this tag, and `check_deployment.py` fails when they do not.
+
 ## v1.0.33 - 2026-12-27
 
 - The README names the tag this branch is built on again. It said v1.0.30 while the build stamped v1.0.32, because only `staging/build.json` moved when the tag moved: the file a reader is told to check out is now checked against the stamp, so it cannot fall a release behind in silence (`scripts/check_deployment.py`, `check_build_stamp`).
