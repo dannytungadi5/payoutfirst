@@ -1,7 +1,7 @@
 {
   "build": "jalur B - the recipient's net floor enforced inside the escrow",
   "network": "testnet",
-  "escrow": "CDP4VXZKEDTRJAYQZM3XI2QVWCG3PQ7IMLZIUJECWH7IVEA6IXM2MNNK",
+  "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
   "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
   "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
   "treasury": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR",
@@ -10,10 +10,183 @@
     "recipient": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
     "payout_destination": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW"
   },
-  "wasm_hash": "b05778b1d50db0d1527730799f2f9c01255846725dfa206825e6a33871653e4f",
-  "wasm_upload_tx": "b2592b5373b740ee9b80b5390fabec498c9ea498783801e1bf6a2d6e84bfd55f",
-  "asset_contract_deploy_tx": "0997b1d6bdd7c673bfe19b73c8581be9bbd0015547e0006304e24e69e21698b6",
-  "issue_tx": "ffdf64dcb422720a4ea677b598a2bb5bd032d402e82dcf081d3673ae8d604ab1",
-  "flows": {},
-  "status": "contract deployed; the seven flows are not yet recorded - the CLI cannot sign a lock that two parties sign, so they are being driven through the same authorization-entry path the pages use"
+  "issue_tx": {
+    "hash": "ffdf64dcb422720a4ea677b598a2bb5bd032d402e82dcf081d3673ae8d604ab1",
+    "ledger": 6462779,
+    "successful": true,
+    "created_at": "2026-12-27T02:12:35Z",
+    "explorer": "https://stellar.expert/explorer/testnet/tx/ffdf64dcb422720a4ea677b598a2bb5bd032d402e82dcf081d3673ae8d604ab1"
+  },
+  "flows": {
+    "bank": {
+      "channel": "bank",
+      "net": 2000000000,
+      "floor": 1500000000,
+      "payout_id": 101,
+      "legs": [
+        {
+          "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+          "bps": 10000,
+          "min_net": 0
+        }
+      ],
+      "quote_hash": "37183b0dbdafbe995cad7c1d20b7382000b69608278e67c862df0f636bcec523",
+      "deadline": 1798341940,
+      "lock": {
+        "hash": "5f02061146b412d544550c841b0c62f7e24816c301f1afc9f7dad1af8d845b56",
+        "ledger": 6462937,
+        "successful": true,
+        "created_at": "2026-12-27T02:25:45Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/5f02061146b412d544550c841b0c62f7e24816c301f1afc9f7dad1af8d845b56"
+      },
+      "lock_ok": true,
+      "payment_id": 1,
+      "fee": 25000000,
+      "claim": {
+        "hash": "fdb85f3d07595549cfc15e6c7566c64e4d6c5009c7d68b3bd33d83788cded824",
+        "ledger": 6462951,
+        "successful": true,
+        "created_at": "2026-12-27T02:26:55Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/fdb85f3d07595549cfc15e6c7566c64e4d6c5009c7d68b3bd33d83788cded824"
+      },
+      "claim_ok": true
+    },
+    "split": {
+      "channel": "bank",
+      "net": 2000000000,
+      "floor": 2000000000,
+      "payout_id": 102,
+      "legs": [
+        {
+          "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+          "bps": 9500,
+          "min_net": 1900000000
+        },
+        {
+          "to": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
+          "bps": 500,
+          "min_net": 100000000
+        }
+      ],
+      "quote_hash": "20d51a0df6f4d4e0758701bc55a1783a0fa19c318c8981700af5c2b9a0b7f044",
+      "deadline": 1798341946,
+      "lock": {
+        "hash": "6c87a86949ab2c3d4daca0af54cca71a46ead746820a53a446ade5857589a057",
+        "ledger": 6462938,
+        "successful": true,
+        "created_at": "2026-12-27T02:25:50Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/6c87a86949ab2c3d4daca0af54cca71a46ead746820a53a446ade5857589a057"
+      },
+      "lock_ok": true,
+      "payment_id": 2,
+      "fee": 25000000,
+      "claim": {
+        "hash": "353886e0cb428da5cb22cdd88fc9b6c4ad2fdbcfbc98ca515f438a5811066fbc",
+        "ledger": 6462952,
+        "successful": true,
+        "created_at": "2026-12-27T02:27:00Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/353886e0cb428da5cb22cdd88fc9b6c4ad2fdbcfbc98ca515f438a5811066fbc"
+      },
+      "claim_ok": true
+    },
+    "cash": {
+      "channel": "cash",
+      "net": 500000000,
+      "floor": 400000000,
+      "payout_id": 103,
+      "legs": [
+        {
+          "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+          "bps": 10000,
+          "min_net": 0
+        }
+      ],
+      "quote_hash": "57ee315ac152714f7193d55cd41ec317251b7b02e36530e5566262993e3a1da0",
+      "deadline": 1798341951,
+      "lock": {
+        "hash": "b78824f55c80e0819ab8369f9aa783f7cd8772c4adbe03172397abbd1dc86e84",
+        "ledger": 6462939,
+        "successful": true,
+        "created_at": "2026-12-27T02:25:55Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/b78824f55c80e0819ab8369f9aa783f7cd8772c4adbe03172397abbd1dc86e84"
+      },
+      "lock_ok": true,
+      "payment_id": 3,
+      "fee": 11250000,
+      "claim": {
+        "hash": "75e95f1845628c57ff51d00f7b3c7fe32bd7e0f2f455bf3d2fa206001d43e0bc",
+        "ledger": 6462953,
+        "successful": true,
+        "created_at": "2026-12-27T02:27:05Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/75e95f1845628c57ff51d00f7b3c7fe32bd7e0f2f455bf3d2fa206001d43e0bc"
+      },
+      "claim_ok": true
+    },
+    "keep": {
+      "channel": "usdc",
+      "net": 250000000,
+      "floor": 200000000,
+      "payout_id": 105,
+      "legs": [
+        {
+          "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+          "bps": 10000,
+          "min_net": 0
+        }
+      ],
+      "quote_hash": "ad5bd510ac4f0f5dacb0321909b10b0234d435331912ba99ef6f55af7001f38e",
+      "deadline": 1798341956,
+      "lock": {
+        "hash": "5962ccbb4febe403000fd9a2d853cc9fb8386dd119c8b6519755a45fd0ae7b87",
+        "ledger": 6462940,
+        "successful": true,
+        "created_at": "2026-12-27T02:26:00Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/5962ccbb4febe403000fd9a2d853cc9fb8386dd119c8b6519755a45fd0ae7b87"
+      },
+      "lock_ok": true,
+      "payment_id": 4,
+      "fee": 625000,
+      "claim": {
+        "hash": "51152142201597d3ca3b08c08611ff1c2695d5f8667509b3d831ffeba8a292af",
+        "ledger": 6462954,
+        "successful": true,
+        "created_at": "2026-12-27T02:27:10Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/51152142201597d3ca3b08c08611ff1c2695d5f8667509b3d831ffeba8a292af"
+      },
+      "claim_ok": true
+    },
+    "reclaim": {
+      "channel": "bank",
+      "net": 400000000,
+      "floor": 0,
+      "payout_id": 104,
+      "legs": [
+        {
+          "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+          "bps": 10000,
+          "min_net": 0
+        }
+      ],
+      "quote_hash": "5fa6afb09e08ea310b1052e15d0ee7cac96ee9f4d44b5f59a4242e81ff789852",
+      "deadline": 1798338436,
+      "lock": {
+        "hash": "1a5093264487a1387f03b7e4a305f03e539d9ce47519999432eba112914f2d44",
+        "ledger": 6462941,
+        "successful": true,
+        "created_at": "2026-12-27T02:26:05Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/1a5093264487a1387f03b7e4a305f03e539d9ce47519999432eba112914f2d44"
+      },
+      "lock_ok": true,
+      "payment_id": 5,
+      "fee": 5000000,
+      "claim": {
+        "hash": "3c2c020e07a70b0d2c6f4876085e51f932d713094bdf80f5cd705071afb573fb",
+        "ledger": 6462955,
+        "successful": true,
+        "created_at": "2026-12-27T02:27:15Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/3c2c020e07a70b0d2c6f4876085e51f932d713094bdf80f5cd705071afb573fb"
+      },
+      "claim_ok": true
+    }
+  }
 }

@@ -408,19 +408,11 @@ impl PayoutFirstEscrow {
         if env.ledger().timestamp() >= escrow.deadline {
             soroban_sdk::panic_with_error!(&env, Error::DeadlinePassed);
         }
-        // The quote is co-signed by the recipient as a quote, on its own: this authorisation covers
-        // the quote hash, the net, the fee, the expiry and the payout id and nothing else, so a
-        // signature for one quote cannot be carried over to another.
-        escrow.recipient.require_auth_for_args(soroban_sdk::vec![
-            &env,
-            id.into_val(&env),
-            to.clone().into_val(&env),
-            quote_hash.clone().into_val(&env),
-            net.into_val(&env),
-            fee.into_val(&env),
-            expiry.into_val(&env),
-            payout_id.into_val(&env),
-        ]);
+        // The recipient co-signs the quote: this authorisation covers the settlement call itself,
+        // whose arguments are the quote (its hash, net, fee and expiry), the destination, the token
+        // and the payout id. Every one of them is compared with what `lock` stored below, so a
+        // signature made for one quote cannot settle another.
+        escrow.recipient.require_auth();
 
         // The token is bound: the claim has to name the token that was locked.
         if token != escrow.token {

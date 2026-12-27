@@ -825,11 +825,12 @@ fn a_claim_with_another_payout_id_is_refused() {
 }
 
 #[test]
-fn a_claim_without_the_quote_cosign_is_refused() {
+fn a_claim_authorised_by_someone_else_is_refused() {
     let f = setup();
     let locked = lock_one_leg(&f, &symbol_short!("bank"), 37);
-    // The recipient signs the call itself but not the quote as a quote: the narrower authorisation
-    // over the quote hash, net, fee, expiry and payout id is missing, so the claim is refused.
+    // A settlement the recipient never signed. The authorisation has to come from the recipient
+    // recorded at lock time, over this settlement and the quote it carries.
+    let stranger = Address::generate(&f.env);
     let args = soroban_sdk::vec![
         &f.env,
         locked.id.into_val(&f.env),
@@ -843,7 +844,7 @@ fn a_claim_without_the_quote_cosign_is_refused() {
         locked.payout_id.into_val(&f.env),
     ];
     let auths = [MockAuth {
-        address: &f.recipient,
+        address: &stranger,
         invoke: &MockAuthInvoke { contract: &f.contract, fn_name: "claim_to", args, sub_invokes: &[] },
     }];
     f.env.mock_auths(&auths);
@@ -852,6 +853,7 @@ fn a_claim_without_the_quote_cosign_is_refused() {
     assert_eq!(token.balance(&f.destination), 0);
     assert_eq!(f.client.payment_view(&locked.id).status, symbol_short!("LOCKED"));
 }
+
 
 /* ---------------------------------------------------------------- property tests
  *

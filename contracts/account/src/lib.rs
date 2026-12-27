@@ -398,12 +398,10 @@ fn apply_policy(
                     }
                     authorized += 1;
                 } else if call.fn_name == claim_to {
-                    // The settlement co-sign: claim_to is authorised over the payment id, the
-                    // destination, the quote hash, the net, the fee, the expiry and the payout id.
-                    // The legs and the token are not in this signature; the escrow pays only the
-                    // legs it locked, and this account allowed every one of them at lock time.
-                    // claim_to(id, to, quote_hash, net, fee, expiry, payout_id)
-                    if call.args.len() < 7 {
+                    // claim_to(id, to, quote_hash, net, fee, expiry, legs, token, payout_id). The
+                    // account holds the destination and every leg to its own allowlist before it
+                    // authorises the settlement.
+                    if call.args.len() < 9 {
                         return Err(Error::BadClaimArgs);
                     }
                     let id = u64::try_from_val(env, &call.args.get(0).unwrap())
@@ -418,7 +416,9 @@ fn apply_policy(
                         .map_err(|_| Error::BadClaimArgs)?;
                     let expiry = u64::try_from_val(env, &call.args.get(5).unwrap())
                         .map_err(|_| Error::BadClaimArgs)?;
-                    let payout_id = u64::try_from_val(env, &call.args.get(6).unwrap())
+                    let legs = Vec::<Leg>::try_from_val(env, &call.args.get(6).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    let payout_id = u64::try_from_val(env, &call.args.get(8).unwrap())
                         .map_err(|_| Error::BadClaimArgs)?;
                     if net <= 0 || fee < 0 || payout_id == 0 {
                         return Err(Error::BadClaimArgs);
@@ -429,6 +429,7 @@ fn apply_policy(
                     if !allowed(&destination, allowlist) {
                         return Err(Error::DestinationNotAllowed);
                     }
+                    check_legs(&legs, allowlist)?;
                     outgoing = match outgoing.checked_add(net) {
                         Some(total) => total,
                         None => return Err(Error::BadClaimArgs),

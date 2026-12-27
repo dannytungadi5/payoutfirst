@@ -113,6 +113,8 @@ fn claim_context(
                 net.into_val(env),
                 fee.into_val(env),
                 expiry.into_val(env),
+                legs.clone().into_val(env),
+                Address::generate(env).into_val(env),
                 payout_id.into_val(env),
             ],
         ),
