@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.0.70 - 2026-12-28
+
+- The countdown beside a deadline was measured on the escrow's clock, but when that clock could not be
+  read the skew was zero and the arithmetic quietly became the reader's own clock, printed as if it were
+  certain. `staging/send.js:116` and `staging/receive.js:59` now return "time not verified" and print no
+  remaining number in that case.
+- The account's receipt is a persistent entry of its own, so extending the account's instance left it to
+  archive after about seven days while the account stayed live. `scripts/bump_instance_ttl.sh` now
+  extends that entry too, by its own key (`DataKey::Receipt`), and `/policy` states what that means. On
+  testnet the entry was extended from ledger 6595695 to 9581956
+  (`87a4b908e65910d105280fc14167322cea17976529951ed2db82592c1e8dc6bf` and the script run after it).
+- `/account` and `scripts/account_e2e.py` now say plainly that the script does not use the passkey from
+  step 01: a browser passkey cannot be exported, so the script takes its own passkey key file and stops
+  if that passkey is not the account's signer.
+- `/policy`, `docs/policy-account.md` and the README state the account's flag policy: the auth check reads
+  the relying-party hash, the origin, the challenge and the signature, and does not read the
+  user-presence or user-verification bits, because the signature covers the whole of `authenticatorData`
+  and presence and verification are the authenticator's client-side decision.
+- The `last_auth_error` comment now matches the documentation: a refused auth check is rolled back with
+  its transaction, so the reason is read from the simulation's diagnostic events.
+
 ## v1.0.69 - 2026-12-28
 
 - `scripts/check_deployment.py` defaulted to the staging host, so a clean clone of a release reported
