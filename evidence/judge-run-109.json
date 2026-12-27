@@ -2,7 +2,7 @@
   "what": "The payment the judge page walks: 109, made in two browser profiles with a wallet created in each during the run, after every fix in the merged round was live.",
   "build": "https://payoutfirst-staging.pages.dev/",
   "network": "testnet",
-  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   "payment_id": 109,
   "sender": "GCSNSAPZJODHPE6ETYPV2BCBKMAK3WHBU3LFDJXYCRVKHJXS4VS322E2",
   "recipient": "GCAFCMIEMY6RG7FYYZLCFNPJCVYPH5NJBCQIOBDMFX7UB5JSYDOG3V32",

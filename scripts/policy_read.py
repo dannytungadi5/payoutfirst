@@ -5,7 +5,7 @@ This is the integration example that goes with docs/policy-account.md: before yo
 an account, this shows exactly what that account will and will not authorise. It is read-only: every
 call is a simulation, nothing is signed and nothing is submitted.
 
-    python scripts/policy_read.py CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN
+    python scripts/policy_read.py CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU
 """
 
 import sys

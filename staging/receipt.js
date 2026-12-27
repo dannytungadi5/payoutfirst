@@ -37,7 +37,7 @@ const V1_RECEIPT = {
     "kind": "payoutfirst.receipt.v1",
     "network": "testnet",
     "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
-    "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "account": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
     "payment_id": 8,
     "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
     "net": "30000000",
@@ -102,7 +102,7 @@ const VALID_RECEIPT = {
     "kind": "payoutfirst.receipt.v2",
     "network": "testnet",
     "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
-    "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "account": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
     "payment_id": 8,
     "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
     "net": "30000000",
@@ -134,7 +134,7 @@ const TAMPERED_RECEIPT = {
     "kind": "payoutfirst.receipt.v1",
     "network": "testnet",
     "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
-    "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+    "account": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
     "payment_id": 8,
     "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
     "net": "30000001",
@@ -248,7 +248,7 @@ async function readPayment(escrow, id) {
   const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, nativeToScVal, scValToNative, rpc } = S;
   const server = new rpc.Server(RPC);
   const c = new Contract(escrow);
-  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+  const tx = new TransactionBuilder(new Account("GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(c.call("payment_view", nativeToScVal(BigInt(id), { type: "u64" }))).setTimeout(30).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
@@ -262,7 +262,7 @@ async function readEscrowRecord(escrow, id) {
   const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, nativeToScVal, scValToNative, rpc } = S;
   const server = new rpc.Server(RPC);
   const c = new Contract(escrow);
-  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+  const tx = new TransactionBuilder(new Account("GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(c.call("read_payment", nativeToScVal(BigInt(id), { type: "u64" }))).setTimeout(30).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
@@ -276,7 +276,7 @@ async function readTokenName(token) {
   const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, scValToNative, rpc } = S;
   const server = new rpc.Server(RPC);
   const c = new Contract(token);
-  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+  const tx = new TransactionBuilder(new Account("GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(c.call("name")).setTimeout(30).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
@@ -290,7 +290,7 @@ async function readSigner(account) {
   const { Contract, TransactionBuilder, Account, Networks, BASE_FEE, rpc } = S;
   const server = new rpc.Server(RPC);
   const c = new Contract(account);
-  const tx = new TransactionBuilder(new Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+  const tx = new TransactionBuilder(new Account("GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN", "1"), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(c.call("signer")).setTimeout(30).build();
   const sim = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(sim)) throw new Error(sim.error);
@@ -678,7 +678,7 @@ async function run() {
   if (chain) {
     if (matches && txOk && bindOk && lockOk) {
       // The page opens on its own sample receipt, so the verdict has to say so: a reader who
-      // arrived with no link must not take payment 109 for the receipt they came to check, and
+      // arrived with no link must not take payment 8 for the receipt they came to check, and
       // must be told how to check their own.
       const sample = fromSample
         ? `This is the page's own sample receipt, payment ${p.payment_id}, checked to show what a verdict looks like. It is not a receipt you opened. To check your own, open the receipt link you were sent, or paste its JSON into the box above and press Verify. `
@@ -722,7 +722,7 @@ $("verify").addEventListener("click", () => { fromSample = false; run(); });
 // this page has no state in which a receipt is shown without a verdict.
 // A receipt in the link is the thing to check. Running the sample first and the link's receipt
 // second left two checks in flight, and the sample's answer could land last under the linked
-// receipt: the page then showed "CHAIN-VERIFIED ... payment 109" beside payment 137's JSON.
+// receipt: the page then showed "CHAIN-VERIFIED ... payment 8" beside payment 137's JSON.
 if (fromHash() === "none") run();
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); fromSample = true; run(); });
 $("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); fromSample = true; run(); });

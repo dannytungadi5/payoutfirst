@@ -84,7 +84,7 @@ it, so an integrator can confirm what an account will and will not authorise bef
 anything at it. Run it with an account address:
 
 ```bash
-python scripts/policy_read.py CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN
+python scripts/policy_read.py CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU
 ```
 
 ## Status

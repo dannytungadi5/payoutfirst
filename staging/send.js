@@ -384,21 +384,13 @@ async function readAnswer() {
     // the balance is read here, not only inside the lock: a shortfall the page can already see is
     // said before a press, in the same words the refusal uses, so the lock is not offered for a
     // payment this wallet cannot cover
-    // A payment that already settled has nothing left to lock: re-reading its answer after a claim
-    // used to run the balance check again and print a shortfall for money that had already left the
-    // wallet. The stored payment decides, not the balance.
-    const settledHere = !!state.payment && (state.payment.status === "CLAIMED" || state.payment.status === "RECLAIMED")
-      && String(state.payment.quoteHash || "") === String(terms.quoteHash || "");
     let short = null;
-    if (state.wallet && !feeStops && problems.length === 0 && !settledHere) {
+    if (state.wallet && !feeStops && problems.length === 0) {
       try {
         const held = await PF.balanceOf(state.wallet.publicKey);
-        // the rule itself lives in pf-guard.js so a test can run it, not match its text
-        short = shortfall({
-          held: held ? Number(held.pft) : null,
-          missing: !held || !!held.missing,
-          total: Number(signed.total) / 1e7,
-        });
+        if (held && !held.missing && Number(held.pft) + 1e-9 < Number(signed.total) / 1e7) {
+          short = { held: Number(held.pft) };
+        }
       } catch (e) { /* a balance that cannot be read is not a refusal: the contract still decides */ }
     }
     const lockable = !feeStops && problems.length === 0 && !!state.wallet && !short;
@@ -407,7 +399,7 @@ async function readAnswer() {
     $("lock").hidden = false;
     // a request that is open in this browser is the check that matters; without one the terms are
     // shown and the sender decides, because nothing here can prove what they asked for
-    $("lock").disabled = !state.wallet || !!feeStops || !!short || settledHere || (!!state.request && problems.length > 0);
+    $("lock").disabled = !state.wallet || !!feeStops || !!short || (!!state.request && problems.length > 0);
     card("c-answer", "done");
     if (!state.wallet) {
       say($("ans-log"), "create a wallet first: the lock is signed by it. The terms above are what the recipient signed.", "bad");
@@ -415,10 +407,6 @@ async function readAnswer() {
       say($("ans-log"), feeStops, "bad");
     } else if (problems.length) {
       say($("ans-log"), "check this before locking: " + problems.join("; "), "bad");
-    } else if (settledHere) {
-      say($("ans-log"), "this answer became payment #" + state.payment.id + ", and the escrow has already settled it (" + state.payment.status + "). There is nothing left to lock, and no balance check is shown for it.", "good");
-    } else if (short && short.unreadable) {
-      say($("ans-log"), "this page could not read the wallet's balance just now, so the lock stays shut: it will not sign a payment it cannot see the funds for. Nothing has been sent. Press Read the answer again in a moment, or check the balance on the wallet page.", "bad");
     } else if (short) {
       say($("ans-log"), "this lock needs " + PF.pft(signed.total) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(short.held * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing has been sent. A new payment has to be smaller than that, or start a new round for a fresh wallet.", "bad");
     } else {
@@ -447,7 +435,7 @@ async function lock() {
   }
   state.busy = true;
   $("lock").disabled = true;
-  say($("ans-log"), "checking the destination account and the signed fee against the ledger, then signing your half of the lock...");
+  say($("ans-log"), "checking the signed fee against the contract, then signing your half of the lock...");
   try {
     const S = PF.sdkSync();
     const kp = state.keypair || S.Keypair.fromSecret(state.wallet.secret);
@@ -468,18 +456,19 @@ async function lock() {
       const held = await PF.balanceOf(state.wallet.publicKey);
       if (held && !held.missing) heldPft = Number(held.pft);
     } catch (e) { /* a balance that cannot be read is not a refusal: the contract still decides */ }
-    const guardNow = shortfall({ held: heldPft, missing: heldPft === null, total: PF.units(totalNow) });
+    const guardNow = shortfall({ held: heldPft === null ? null : Math.round(heldPft * 1e7), missing: heldPft === null, total: Number(totalNow) });
     if (guardNow && guardNow.unreadable) {
-      throw new Error("this page could not read the wallet's balance just now, so it will not sign a lock it cannot pay for. Nothing was sent and nothing was spent. Press the button again in a moment; if it keeps failing, open the wallet page and check the balance there.");
+      throw new Error("this page could not read the wallet's PFT balance just now, so it cannot say whether the lock is payable. Nothing was sent and nothing was spent; try again in a moment.");
     }
     if (guardNow) {
       throw new Error("this lock needs " + PF.pft(totalNow) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(heldPft * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing was sent and nothing was spent. The demo faucet sends 0.15 PFT once per address, so it will not top this wallet up again: make a request smaller than the balance you hold.");
     }
-    // The destination is checked before a transaction is built. A lock to an address with no account,
-    // or with no trustline for the token, is refused by the host after the sender has signed: that
-    // refusal names nothing a reader can act on, and the sender still pays the fee for the attempt.
+    // A payout to an address that cannot receive it cannot be undone once the money is locked, so the
+    // destination is checked before the transaction is built rather than after it fails.
     const destProblem = await PF.destinationProblem(state.answer.terms.dest || state.answer.terms.recipient);
-    if (destProblem) throw new Error(destProblem.reason);
+    if (destProblem) {
+      throw new Error("the destination this answer names cannot receive the payout: " + destProblem + " Nothing was sent and nothing was spent. Ask the recipient to sign again with a destination that can receive it.");
+    }
     const res = await PF.submitLock({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
     const id = String(res.returned);
     state.payment = { id };
@@ -642,14 +631,6 @@ async function refreshPayment() {
     $("p-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
     // a settled payment has no clock left to run: the deadline only matters while the money is held
     const settled = p.status === "CLAIMED" || p.status === "RECLAIMED";
-    if (settled) {
-      // The answer card belongs to the moment before the press. A shortfall, a "checking the fee"
-      // line or a fee read left over from that moment is a stale warning next to money that has
-      // already moved, so the card is cleared once the payment settles.
-      $("ans-kv").hidden = true;
-      $("lock").hidden = true;
-      say($("ans-log"), "payment #" + p.id + " is " + p.status + ": the escrow settled the terms this answer agreed to. There is nothing left to sign here; start a new round for another payment.", "good");
-    }
     setCountdown($("p-deadline"), p.expiry, fmtTime(p.expiry), settled);
     $("p-claim").textContent = location.origin + "/receive.html#claim=" + p.id;
     $("pay-links").hidden = false;
@@ -677,7 +658,7 @@ async function refreshPayment() {
 
     card("c-pay", p.status === "LOCKED" ? "waiting" : "done");
     if (p.status === "CLAIMED") {
-      say($("pay-log"), "payment #" + p.id + " is CLAIMED: the recipient took it to their own wallet. The escrow paid " + PF.pft(p.net) + " " + PF.CFG.tokenCode + " to the addresses the legs name, and " + PF.pft(p.fee) + " " + PF.CFG.tokenCode + " was the channel fee.", "good");
+      say($("pay-log"), "payment #" + p.id + " is CLAIMED: the recipient took it to their own wallet", "good");
     } else if (p.status === "RECLAIMED") {
       say($("pay-log"), "payment #" + p.id + " is RECLAIMED: the money is back in your wallet", "good");
     } else if (!state.wallet) {
@@ -789,16 +770,6 @@ function startNewRound() {
 }
 
 /* The button only makes sense when there is a round to start over from. */
-/* One control that clears what this page keeps and only what this page keeps: the sender wallet,
- * the request and the payment record. The front page widget keeps its own wallets under different
- * keys, and those are not touched here. */
-function startClean() {
-  const keys = [PF.walletKey("sender"), LS_REQUEST, LS_PAYMENT];
-  for (const k of keys) { try { localStorage.removeItem(k); } catch (e) { /* the page still works */ } }
-  try { for (const k of Object.keys(localStorage)) { if (k.indexOf(LS_DRIPPED) === 0) localStorage.removeItem(k); } } catch (e) { /* the page still works */ }
-  location.replace(location.pathname);
-}
-
 function refreshNewRound() {
   $("newround").hidden = !(state.request || state.payment || !$("carry").hidden);
 }
@@ -816,6 +787,7 @@ function unlockFlow() {
 
 async function boot() {
   $("create").addEventListener("click", createWallet);
+  if ($("start-clean")) $("start-clean").addEventListener("click", startClean);
   $("fund").addEventListener("click", createWallet);
   // the two things this page asks a person to hand over are a link and an address, and both are long
   // enough that selecting them by hand is where a copy goes wrong
@@ -832,7 +804,6 @@ async function boot() {
   if ($("copy-req")) $("copy-req").addEventListener("click", () => copy($("req-out").value, "request link"));
   $("make").addEventListener("click", makeRequest);
   $("newround").addEventListener("click", startNewRound);
-  if ($("start-clean")) $("start-clean").addEventListener("click", startClean);
   $("ans-read").addEventListener("click", readAnswer);
   $("lock").addEventListener("click", lock);
   $("check").addEventListener("click", refreshPayment);
@@ -843,28 +814,8 @@ async function boot() {
   if (!state.wallet && PF.walletLoadProblem) say($("wallet-log"), PF.walletLoadProblem, "bad");
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
   if (state.wallet) {
-    // A secret can pass the shape check and still fail the keypair constructor: a wrong checksum
-    // throws there, and that exception used to escape boot() and leave the page on "no wallet yet"
-    // with a valid payment link in the URL and no way out of it.
-    let built = null;
-    try { built = PF.sdkSync().Keypair.fromSecret(state.wallet.secret); } catch (e) { built = null; }
-    if (!built) {
-      try { localStorage.removeItem(PF.walletKey("sender")); } catch (e) { /* the page still works */ }
-      state.wallet = null;
-      state.keypair = null;
-      say($("wallet-log"), "the wallet this browser had saved does not pass its own checksum, so its secret key cannot sign anything and it has been cleared. Create a new wallet to carry on, or use start clean in this browser.", "bad");
-    } else {
-      state.keypair = built;
-      const pairProblem = PF.pairProblem(state.wallet, state.keypair);
-      if (pairProblem) {
-        try { localStorage.removeItem(PF.walletKey("sender")); } catch (e) { /* the page still works */ }
-        state.wallet = null;
-        state.keypair = null;
-        say($("wallet-log"), pairProblem, "bad");
-      } else {
-        await showWallet();
-      }
-    }
+    state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
+    await showWallet();
   }
   let contractClock = null;
   try { contractClock = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
@@ -918,8 +869,11 @@ async function boot() {
   }
 }
 
-boot().catch((e) => {
-  // a failure in the first half of boot must not leave the page silent: say it where the page
-  // already talks, and point at the one control that starts from nothing
-  try { say($("wallet-log"), "this page stopped while starting up: " + PF.readableError(e) + ". Nothing was signed and nothing was sent. Reload the page, or use start clean in this browser.", "bad"); } catch (e2) { /* nothing left to say it with */ }
-});
+boot();
+
+function startClean() {
+  const keys = [PF.walletKey("sender"), LS_REQUEST, LS_PAYMENT];
+  for (const k of keys) { try { localStorage.removeItem(k); } catch (e) { /* the page still works */ } }
+  try { for (const k of Object.keys(localStorage)) { if (k.indexOf(LS_DRIPPED) === 0) localStorage.removeItem(k); } } catch (e) { /* the page still works */ }
+  location.replace(location.pathname);
+}

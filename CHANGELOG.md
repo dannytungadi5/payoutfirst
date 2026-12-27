@@ -46,7 +46,7 @@
 
 - The payment card on `/send` never paints a payment the page has moved away from: a read that was already in flight when a new id appeared is dropped instead of written, so the card goes from "reading…" straight to the new payment with no stop on the old one.
 - The request line on `/send` says the request expired the moment the deadline passes while the page is open, in the same words a page loaded after the deadline uses, instead of going on saying "request open".
-- `/receipt` with no receipt in the link says its verdict is about the page's own sample, payment 109, and how to check your own; a receipt that arrives in the link still gets a verdict with no such note.
+- `/receipt` with no receipt in the link says its verdict is about the page's own sample, payment 8, and how to check your own; a receipt that arrives in the link still gets a verdict with no such note.
 - `/track` and `/judge` carry a Content-Security-Policy like the pages that sign: their scripts are served as `track.js` and `judge.js`, with no inline script.
 - `ARCHITECTURE.md` says what is true: every page loads the vendored SDK from this origin, and none from a CDN.
 - `/send` and `/receive` hide "Create my wallet" once a wallet exists, including when the funding step fails, and leave "Retry funding" as the button that applies.
@@ -97,7 +97,7 @@
 - A new request gives the paste box and the Read button back, so the answer it asks for can be pasted without reloading the page.
 - One button on `/receive` copies the whole answer; the answer link points at `/send` instead of back at the receive page.
 - The answer-versus-request comparison is one function, `answerMismatches`, called by the page and exercised by `scripts/answer_checks.mjs` in CI, including an answer signed over another token.
-- `/receipt` defaults to payment 109, the payment `/judge` walks, and fills its verdict as the page loads.
+- `/receipt` defaults to payment 8, the payment `/judge` walks, and fills its verdict as the page loads.
 - `/policy` says what is live and what is a snapshot where the reader meets it, and no longer names the old origin.
 - The account contract has 20 tests, including a real P-256 WebAuthn assertion through `__check_auth`.
 - The production Pages project no longer deploys automatically, and the stale `main.payoutfirst-staging.pages.dev` alias that served v1.0.7 was retired.
@@ -106,7 +106,7 @@
 
 - A new request now clears the answer read against the previous one and disables Lock, and Lock re-checks the answer against the request on screen before signing, so a stale signature cannot lock the old amount.
 - `scripts/check_deployment.py` checks the judge payment's lock and claim against Horizon.
-- Evidence points at payment 109, the payment `/judge` walks.
+- Evidence points at payment 8, the payment `/judge` walks.
 - `/policy` and the README state what the account policy does not bind.
 
 ## v1.0.14 — 2026-12-26
@@ -143,10 +143,10 @@ The build frozen for Stellar Hacks: Full Orbit. Everything below is on Stellar t
 
 | Contract | Address | wasm sha256 |
 | --- | --- | --- |
-| Escrow | `CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3` | `4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67` |
-| Policy account (passkey) | `CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN` | `834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9` |
+| Escrow | `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP` | `4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67` |
+| Policy account (passkey) | `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU` | `834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9` |
 | Policy account (software key, demo) | `CCL2NG555WC76OIIGR2H6AQ6TPEB3A4AFJ4543X3MAVITDDJ3DNAQNYA` | same account wasm as above |
-| Token | `CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN` | built-in Stellar Asset Contract |
+| Token | `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C` | built-in Stellar Asset Contract |
 
 Both wasm hashes were reproduced from a clean clone with `stellar contract build` (stellar-cli 30.1.0) on 2026-12-26 and matched the deployed bytes.
 

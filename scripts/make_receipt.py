@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric import utils as ecutils
 from stellar_sdk import Address, Keypair, StrKey
 
-ESCROW = os.environ.get("PF_ESCROW", "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3")
+ESCROW = os.environ.get("PF_ESCROW", "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP")
 
 # No default payment and no default transaction: a receipt built from a remembered payment is how
 # the old escrow and payment 9 ended up baked into this script. Ask for both.

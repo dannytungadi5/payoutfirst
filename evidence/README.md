@@ -56,7 +56,7 @@ These record earlier runs and cannot be tied to the canonical contract from thei
 | `testnet-evidence.json` | Steps, transactions, balances and expected failures from an earlier run. | none |
 | `testnet-evidence.md` | The same run written out. | none |
 | `payments.json` | The two payments the one-browser demo uses; ids are pseudonyms of the balance id. | none |
-| `escrow-canonical-regression.json` | Mixed, and the name is misleading: it names the canonical escrow **and** an earlier one, and its own note says the earlier deployment is what most of the file records. Read the note before quoting it. | `CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667`, `CBQDFRLHL65CD3NVO3HE7SJEXNGEKMJC7Q2ZCVFOFFS2EWJ64W7DMWXL`, `CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN`, `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C`, `CDPSMISAGEFFY5JGIQER3LFAMLNCE5YB5BGC2UUXTMFI5QVZO7SYTJ6T`, `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`, `CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA` |
+| `escrow-canonical-regression.json` | Mixed, and the name is misleading: it names the canonical escrow **and** an earlier one, and its own note says the earlier deployment is what most of the file records. Read the note before quoting it. | `CARRH7OCHBWIIUPGPHMV462ZM4SCCGLMQGJBGIWPSQDF6RWQ7DI37667`, `CBQDFRLHL65CD3NVO3HE7SJEXNGEKMJC7Q2ZCVFOFFS2EWJ64W7DMWXL`, `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU`, `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C`, `CDPSMISAGEFFY5JGIQER3LFAMLNCE5YB5BGC2UUXTMFI5QVZO7SYTJ6T`, `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`, `CDXKQBSUSJERRAGKD4234O34GEANAFML7JKGUNBBNUB4LIMDVPM746SA` |
 
 ## What is not here
 

@@ -44,7 +44,7 @@ Added to the list above, because the migration would otherwise drop them:
 | 5 One-line USP | moved |
 | 6 Six-step flow | moved |
 | 7 Live demo | was already on the page |
-| 8 Proof and tests | moved: contract id, payment 196 lock and claim, payment 109, policy claim, the verifier |
+| 8 Proof and tests | moved: contract id, payment 196 lock and claim, payment 8, policy claim, the verifier |
 | 9 Honest FAQ | moved: six questions |
 | 10 What is not built | moved: four named gaps |
 | 11 Build stamp | present, still names v1.0.24 until a v1.0.25 release exists |

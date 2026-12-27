@@ -46,7 +46,7 @@ const legsOf = (v) => (Array.isArray(v) ? v : []).map((l) => ({ to: String(l.to)
 
 // read-only contract call, used for the treasury address the fee is paid to
 async function readTreasury(escrow) {
-  const tx = new S.TransactionBuilder(new S.Account("GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK", "1"),
+  const tx = new S.TransactionBuilder(new S.Account("GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN", "1"),
     { fee: S.BASE_FEE, networkPassphrase: S.Networks.TESTNET })
     .addOperation(new S.Contract(escrow).call("treasury")).setTimeout(30).build();
   const sim = await new S.rpc.Server(RPC).simulateTransaction(tx);

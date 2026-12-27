@@ -503,7 +503,7 @@ function renderPayment(p) {
   $("claim-links").hidden = false;
   $("l-track").href = "./track.html?id=" + p.id;
   // "Check the receipt" used to open the empty checker, which fills its box with the sample receipt
-  // for payment 109: the visitor asked about this payment and got a verdict about another one. The
+  // for payment 8: the visitor asked about this payment and got a verdict about another one. The
   // link is built from this payment's own lock and settlement transactions, once per payment.
   if (settled && state.receiptFor !== p.id) {
     state.receiptFor = p.id;

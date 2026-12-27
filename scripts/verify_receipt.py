@@ -31,7 +31,7 @@ import sys
 # The escrow this build deploys and names in the README. A receipt can be internally consistent
 # against some other escrow, so this is checked and reported separately from the receipt's own
 # arithmetic: a consistent receipt from a clone is still not a receipt from this deployment.
-CANONICAL_ESCROW = "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3"
+CANONICAL_ESCROW = "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP"
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes

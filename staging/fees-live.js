@@ -2,11 +2,11 @@
  * They are not typed into the markup: a number typed into a page keeps being shown after the
  * contract's rate has changed, and nothing on the page fails to say so. If the contract does not
  * answer, the row says it did not answer. There is no fallback number anywhere in this file. */
-const ESCROW = "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3";
+const ESCROW = "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP";
 const RPC = "https://soroban-testnet.stellar.org";
 const SDK_URL = "./sdk-17.5.0.min.js";
 const PASS = "Test SDF Network ; September 2015";
-const READ_SOURCE = "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK";
+const READ_SOURCE = "GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN";
 const ROUTES = ["bank", "ewallet", "cash", "usdc"];
 
 function feeCell(route) {

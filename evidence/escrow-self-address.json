@@ -1,7 +1,7 @@
 {
   "claim_tested": "A Soroban contract can authorise its own address, so the escrow could satisfy lock's sender or recipient authorisation itself.",
   "network": "stellar:testnet",
-  "escrow": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
+  "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   "method": "Real submission from a funded testnet sender wallet through Soroban RPC sendTransaction, then getTransaction read back for the final status. Not a simulation: simulation returns success for these calls and does not settle the question.",
   "cases": [
     {

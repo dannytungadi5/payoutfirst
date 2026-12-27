@@ -28,7 +28,7 @@ export const CFG = {
   passphrase: "Test SDF Network ; September 2015",
   // a funded account this demo only ever reads from: a simulation needs a source account, and it
   // must not be one of the two parties, so that a read can never be mistaken for their action
-  readSource: "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK",
+  readSource: "GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN",
   routes: ["bank", "ewallet", "cash", "usdc"],
   routeNames: { bank: "Bank transfer", ewallet: "E-wallet", cash: "Cash pickup", usdc: "Keep as PFT" },
   // how long a request stays open, in seconds, and how long a signature stays valid
@@ -1027,4 +1027,158 @@ export function codeFromPasted(text, param) {
     if (!frag.includes("=")) return frag;
   }
   return raw;
+}
+
+/* A read that never comes back is not a slow read. A connection that stalls instead of failing used
+ * to leave the balance cells on "reading..." and the button that made the wallet disabled, with no
+ * end in sight and nothing to press. Every read that a reader is waiting on goes through here, so a
+ * stall ends in a sentence instead of a screen that never changes. */
+export function withDeadline(promise, ms, what) {
+  let timer = null;
+  const guard = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(what + " did not answer within " + Math.round(ms / 1000) + " seconds, so this is a reading problem and not an empty wallet")), ms);
+  });
+  return Promise.race([promise, guard]).finally(() => { if (timer) clearTimeout(timer); });
+}
+
+async function failedTxCause(prepared) {
+  const S = sdkSync();
+  const found = [];
+  try {
+    const op = prepared.operations[0];
+    const fn = op && op.func && typeof op.func.value === "function" ? op.func.value() : null;
+    const hf = fn && fn.invokeHostFunctionOp ? fn.invokeHostFunctionOp.hostFunction : null;
+    const call = hf && typeof hf.value === "function" ? hf.value().invokeContract : null;
+    const args = (call && typeof call.args === "function" ? call.args() : []) || [];
+    for (const a of args) {
+      let v = null;
+      try { v = S.scValToNative(a); } catch (e) { v = null; }
+      if (typeof v === "string" && /^G[A-Z2-7]{55}$/.test(v) && !found.includes(v)) found.push(v);
+    }
+  } catch (e) { /* arguments that cannot be read give no sentence from here */ }
+  for (const addr of found) {
+    try {
+      const res = await fetch(CFG.horizon + "/accounts/" + addr, { cache: "no-store" });
+      if (res.status === 404) {
+        return "the address " + shortAddr(addr) + " has no account on testnet yet, so there is nothing for the escrow to pay into. Create and fund that wallet first (the demo faucet gives it testnet XLM and the token trustline), then lock again";
+      }
+      if (res.ok) {
+        const acct = await res.json();
+        const code = CFG.tokenCode;
+        const holds = (acct.balances || []).some((b) => (b.asset_code || "XLM") === code);
+        if (!holds) return "the address " + shortAddr(addr) + " exists but holds no " + code + " trustline, so the escrow cannot pay it in " + code + ". Add the trustline in that wallet, then lock again";
+      }
+    } catch (e) { /* horizon did not answer: no sentence from here */ }
+  }
+  // the fee is paid in XLM by the source account: a balance under the reserve cannot carry a lock
+  try {
+    const res = await fetch(CFG.horizon + "/accounts/" + prepared.source, { cache: "no-store" });
+    if (res.ok) {
+      const acct = await res.json();
+      const native = (acct.balances || []).find((b) => b.asset_type === "native");
+      if (native && Number(native.balance) < 1.5) {
+        return "this wallet holds " + native.balance + " XLM, and a lock needs more than the network fee plus the minimum reserve. Add testnet XLM to " + shortAddr(prepared.source) + ", then lock again";
+      }
+    }
+  } catch (e) { /* no sentence from here */ }
+  return null;
+}
+
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function crc16xmodem(bytes) {
+  let crc = 0x0000;
+  for (const b of bytes) {
+    crc ^= b << 8;
+    for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}
+
+function base32Body(s) {
+  const bytes = [];
+  let bits = 0;
+  let value = 0;
+  for (const ch of s) {
+    const idx = B32.indexOf(ch);
+    if (idx < 0) return null;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  return bytes.length === 35 ? bytes : null;             // 1 version byte, 32 key bytes, 2 checksum
+}
+
+function strkeyChecksumOk(s, versionByte) {
+  if (!s || s.length !== 56) return false;
+  const bytes = base32Body(s);
+  if (!bytes || bytes[0] !== versionByte) return false;
+  const sum = bytes[33] | (bytes[34] << 8);
+  return crc16xmodem(bytes.slice(0, 33)) === sum;
+}
+
+export function secretChecksumOk(secret) {
+  const s = String(secret || "").toUpperCase();
+  if (!/^S[A-Z2-7]{55}$/.test(s)) return false;
+  return strkeyChecksumOk(s, 144);                       // 18 << 3: ed25519 seed
+}
+
+export function addressChecksumOk(address) {
+  const a = String(address || "").toUpperCase();
+  if (!/^G[A-Z2-7]{55}$/.test(a)) return false;
+  return strkeyChecksumOk(a, 48);                        // 6 << 3: ed25519 public key
+}
+
+/* An address has to be a Stellar account address before anything is looked up with it: the shape,
+ * and the CRC16 checksum inside it. A mistyped address that passes the shape check costs a network
+ * round trip and comes back as "no account", which reads like an empty wallet rather than a typo.
+ * One function decides this so every page says the same thing about the same input. */
+export function addressProblem(value, what) {
+  const label = what || "address";
+  const a = String(value == null ? "" : value).trim();
+  if (!a) return "no " + label + " was given";
+  if (!/^G[A-Z2-7]{55}$/.test(a.toUpperCase())) {
+    return "the " + label + " is not a Stellar account address: it has to start with G and be 56 characters of the base32 alphabet";
+  }
+  if (!addressChecksumOk(a)) {
+    return "the " + label + " is not a Stellar account address: its checksum does not match the rest of it, which is what a mistyped character looks like";
+  }
+  return null;
+}
+
+/* The lock itself, sent by the sender: the recipient's signed entry arrives from the other
+ * browser, the sender signs its own, and only then does any money move. */
+/* A lock is refused by the host when the address it pays has no account, or has no trustline for the
+ * token. That refusal arrives after the sender has signed and after a transaction has been submitted,
+ * and it names nothing a reader can act on. Both conditions are readable from Horizon before anything
+ * is built, so they are read there, and an answer this page could not read is a stop rather than a
+ * pass: a transaction that will certainly fail still costs the sender a fee. */
+export async function destinationProblem(dest) {
+  const code = CFG.tokenCode;
+  const cannot = "the lock was not sent and nothing was spent.";
+  const cannotCap = "The lock was not sent and nothing was spent.";
+  if (!dest) return null;
+  const bad = addressProblem(dest, "destination address");
+  if (bad) return { reason: bad + ", so " + cannot };
+  let res;
+  try {
+    res = await fetch(CFG.horizon + "/accounts/" + dest, { cache: "no-store" });
+  } catch (e) {
+    return { unreadable: true, reason: "this page could not reach the ledger to check that the destination account exists, so " + cannot + " Try again in a moment." };
+  }
+  if (res.status === 404) {
+    return { reason: "the destination address " + short(dest) + " has no account on testnet yet, so there is nothing to pay into. " + cannotCap + " Create that wallet first, which gives it an address and the " + code + " trustline, then lock again." };
+  }
+  if (!res.ok) {
+    return { unreadable: true, reason: "the ledger answered " + res.status + " when this page asked whether the destination account exists, so " + cannot + " Try again in a moment." };
+  }
+  let acct = null;
+  try { acct = await res.json(); } catch (e) {
+    return { unreadable: true, reason: "the ledger's answer about the destination account could not be read, so " + cannot + " Try again in a moment." };
+  }
+  const holds = (acct.balances || []).some((b) => (b.asset_code || "XLM") === code);
+  if (!holds) {
+    return { reason: "the destination address " + short(dest) + " exists but holds no " + code + " trustline, so it cannot receive " + code + ". " + cannotCap + " Add the " + code + " trustline in that wallet, then lock again." };
+  }
+  return null;
 }

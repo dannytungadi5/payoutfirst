@@ -20,10 +20,10 @@ import { createView, claimSentence } from "./pf-view.js";
 const CFG = {
   escrow: "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   token: "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
-  account: "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
+  account: "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
   treasury: "GCTVOHYHKIMZPFFS3R7MGWB5ZEBXSJTV7RFQUOLB3INPA347TMIKLX77",
   tokenCode: "PFT",
-  tokenIssuer: "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
+  tokenIssuer: "GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
   horizon: "https://horizon-testnet.stellar.org",
   rpc: "https://soroban-testnet.stellar.org",
   friendbot: "https://friendbot.stellar.org",
@@ -40,7 +40,7 @@ const CFG = {
   minDeadlineSeconds: 30,
   maxDeadlineSeconds: 3600,
   defaultDeadline: 180,
-  readSource: "GDZKRZQ72EB4R4TYXYTFHNKG56O7JCEQ54UTUYO75BB4STNIX6BWB7YK",
+  readSource: "GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN",
   routes: ["bank", "ewallet", "cash", "usdc"],
 };
 
@@ -72,16 +72,7 @@ const ESCROW_ERRORS = {
   15: "an amount calculation overflowed",
   16: "that payout channel is not one the contract knows, so it has no agreed fee",
   17: "the legs carried by the settlement are not the legs agreed at lock time",
-  18: "the net would be below the floor the recipient set, so the contract refused the lock",
-  19: "one leg would receive less than the floor that leg was given, so the contract refused the lock",
-  20: "the token in the lock is not the token this contract pays in",
-  21: "the payout id in the claim is not the one recorded at lock time",
-  22: "that payout id was already used by an earlier payment",
-  23: "the floor cannot be negative",
-  24: "the payout id is not a valid id",
-  25: "the deadline is further out than the contract allows",
 };
-
 const ACCOUNT_ERRORS = {
   3: "the destination is not one this account allows",
   4: "the account's limit for this period would be exceeded",
@@ -307,9 +298,8 @@ const addr = (a) => state.S.nativeToScVal(a, { type: "address" });
 
 function legsScVal(legs) {
   const S = state.S;
-  return S.xdr.ScVal.scvVec(legs.map(([to, bps, minNet]) => S.xdr.ScVal.scvMap([
+  return S.xdr.ScVal.scvVec(legs.map(([to, bps]) => S.xdr.ScVal.scvMap([
     new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("bps"), val: S.nativeToScVal(bps, { type: "u32" }) }),
-    new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("min_net"), val: i128(minNet || 0) }),
     new S.xdr.ScMapEntry({ key: S.xdr.ScVal.scvSymbol("to"), val: S.nativeToScVal(to, { type: "address" }) }),
   ])));
 }
@@ -567,9 +557,7 @@ async function readPayment(id) {
     expiry: Number(p.expiry),
     route: String(p.route || ""),
     dest: String(p.dest || ""),
-    floor: Number(p.floor || 0),
-    payoutId: String(p.payout_id),
-    legs: (p.legs || []).map((l) => ({ to: l.to, bps: Number(l.bps), min_net: Number(l.min_net || 0) })),
+    legs: (p.legs || []).map((l) => ({ to: l.to, bps: Number(l.bps) })),
     quoteHash: Array.from(p.quote_hash || []).map((b) => Number(b).toString(16).padStart(2, "0")).join(""),
   };
 }
@@ -822,8 +810,6 @@ async function lock() {
       u64(deadline),
       legsScVal(legs),
       addr(dest),
-      i128(0),
-      u64(Math.floor(Math.random() * 9007199254740991) + 1),
     ], [S.Keypair.fromSecret(state.wallet.sender.secret), S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     state.payment = { id: String(res.returned) };
     localStorage.setItem(LS.payment, JSON.stringify({ id: String(res.returned) }));
@@ -856,8 +842,6 @@ async function claim() {
       i128(p.fee),
       u64(p.expiry),
       legsScVal(legs),
-      addr(cfg.token),
-      u64(p.payoutId),
     ], [S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     addTx("claim", res.hash);
     state.log = "the recipient claimed payment #" + p.id + " - tx " + res.hash.slice(0, 10) + "...";
