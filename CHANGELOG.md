@@ -3,6 +3,7 @@
 ## v1.0.28 — 2026-12-27
 
 - Track says what it is asking from the first moment it opens: "asking the escrow contract for payment #N (payment_view, then read_payment)…", then each step of the event scan, and a step that has been waiting more than two seconds counts its own seconds instead of sitting still. The verdict at the end is unchanged (`staging/track.js`).
+- The judge page's build stamp says the same thing the stamp file does: the release page names the commit the tag points at, and the repository's own tests can be run again from that tag, with no claim of a CI run on a tag (`staging/judge.js`).
 - The build stamp says what it can stand behind: it names the tag and the commit behind it, and says the repository's own tests are the ones in the tree at that tag and can be run again from it, instead of claiming a CI run on the release page that a tag is not guaranteed to have (`staging/build.json`).
 - The front page's hero is tighter vertically and its first paragraph runs the width of its column: the demo's first input is on the first screen at 1440x900 instead of 122px below it, with the same headline, the same type and the same blocks (`staging/app.css`).
 - The plain-word controls on the front page reach a 44px target at a phone width, so "Start a new round" is 44px tall instead of 16px, while a desktop keeps the same line of text it always had (`staging/app.css`, `.linkish` at 560px and below).
