@@ -37,7 +37,11 @@ function readAll() {
 }
 
 function writeAll(list) {
-  try { localStorage.setItem(KEY, JSON.stringify(list.slice(-KEEP))); } catch (e) { /* the page still works */ }
+  // An attempt that is still open is never trimmed: it is the only record that a send may be in
+  // flight, and dropping it would quietly release the control it holds.
+  const open = list.filter((a) => a.state === "pending");
+  const closed = list.filter((a) => a.state !== "pending").slice(-Math.max(0, KEEP - open.length));
+  try { localStorage.setItem(KEY, JSON.stringify(open.concat(closed))); } catch (e) { /* the page still works */ }
 }
 
 function update(id, patch) {
@@ -208,7 +212,10 @@ export function attemptSentence(attempt) {
   const what = attempt.side === "lock" ? "lock" : attempt.side === "claim" ? "claim" : attempt.side === "reclaim" ? "reclaim" : "transaction";
   const link = h ? " Transaction: " + h + "." : "";
   if (!attempt.maxTime) {
-    return "A " + what + " was signed here and its answer never came, and that transaction carries no time limit this page can read. Nothing can prove it will never land, so the button stays off and the decision is yours: open the payment's status, and if it shows the " + what + " did not happen, this page can be told to try again from the wallet that signed it." + link;
+    // There is no control here that releases this by hand, and a sentence that offered one would be
+    // describing a button that does not exist. What exists is the payment's status, which is
+    // read-only, and a different wallet if the reader needs to send again.
+    return "A " + what + " was signed here and its answer never came, and that transaction carries no time limit this page can read. Nothing can prove it will never land, so this page will not decide it, and there is no button here that releases it by hand. Read the payment's status on the track page, which only reads: if the " + what + " is not there, the honest way forward is a fresh wallet rather than a second press from this one." + link;
   }
   return "A " + what + " was signed here and its answer never came. It stays written down across reloads, and the button stays off until the ledger answers: either the transaction is found (it landed), or its own time limit has passed on confirmed ledgers and the history searched covers the whole time it could have landed in and does not contain it. Until one of those is true, this is unknown, not safe." + link;
 }

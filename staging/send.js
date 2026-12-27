@@ -31,6 +31,8 @@ const state = {
   saidAttempt: null,
   // the page's own reasons for keeping the lock button off, kept here so one painter owns the button
   lockBlocked: true,
+  // the interval that watches an unanswered attempt, started when one appears rather than at load
+  attemptPoll: null,
   poll: null,
 };
 
@@ -635,6 +637,14 @@ function paintLockControls() {
 /* The attempt written down before the signature is what decides, not a flag: it is read from
  * storage on every load, so a reload cannot turn "a lock may be in flight" into "press again". The
  * ledger's answer is asked for on load and while an attempt is open, and nothing else clears it. */
+/* A poll that starts only on the load that happened to find an attempt leaves a send that goes
+ * unanswered later in the session with nothing watching it. This starts it when the attempt appears. */
+function ensureAttemptPoll() {
+  if (state.attemptPoll) return;
+  if (!(state.openLock || state.openReclaim)) return;
+  state.attemptPoll = setInterval(() => { refreshAttempts().catch(() => {}); }, 10000);
+}
+
 async function refreshAttempts() {
   const where = { contract: PF.CFG.escrow, network: PF.CFG.passphrase };
   try { await AT.resolveAttempts(Object.assign({ horizon: PF.CFG.horizon }, where)); }
@@ -648,6 +658,7 @@ async function refreshAttempts() {
     $("reclaim").textContent = "A reclaim of yours has no answer yet";
   }
   paintLockControls();
+  ensureAttemptPoll();
   if (state.openLock) {
     say($("ans-log"), AT.attemptSentence(state.openLock), "bad");
     return state.openLock;
@@ -670,7 +681,7 @@ function lockFailure(e) {
   // is unknown and sends the reader to the payment's status before anything else.
   if (e && e.unknown) {
     return "the network did not answer this lock, so this page cannot tell whether it was sent: it may already be on its way to the escrow. Read the payment's status below before pressing anything. If a new payment appears, the lock landed and there is nothing to send; if no new payment appears, it did not land and the attempt is yours to repeat. "
-      + (e.message || "The send's answer never came.");
+      + "Nothing here can tell whether it left this browser, and the network's own error text does not say either.";
   }
   if (e && e.footprintRace) {
     return "another payment landed first, so the escrow's payment number moved after this lock was simulated, and the host refused the write. Nothing was locked, and this page did not send a second transaction on its own: the failed attempt spent its network fee and nothing else. Press Simulate and sign again to simulate this lock once more and sign it once. Transaction: "
@@ -697,7 +708,7 @@ function lockFailure(e) {
 function reclaimFailure(e) {
   if (e && e.unknown) {
     return "the network did not answer this reclaim, so this page cannot tell whether it was sent. Read the payment's status below before pressing again: if it shows the money back with you, the reclaim already happened and there is nothing to repeat; if it still shows the money held, the reclaim did not land and the press is yours to make. "
-      + (e.message || "The send's answer never came.");
+      + "Nothing here can tell whether it left this browser, and the network's own error text does not say either.";
   }
   if (e && e.landed) {
     return "the reclaim transaction landed on chain and failed, so the money is still held by the escrow: " + (e.detail || "the ledger's own reason for it could not be read") + ". The network fee for that attempt was spent. Next step: press Reclaim again once the deadline has passed on the ledger. Transaction: " + PF.txLink(e.hash);
@@ -1034,7 +1045,7 @@ async function boot() {
   // Before anything on this page offers a lock: the attempt a previous visit wrote down is read from
   // storage and asked about, so a reload lands on the same "unknown" the last visit ended on.
   await refreshAttempts();
-  if (state.openLock || state.openReclaim) setInterval(() => { refreshAttempts().catch(() => {}); }, 10000);
+  ensureAttemptPoll();
   $("create").addEventListener("click", createWallet);
   // the second attempt is a press of its own: nothing is simulated, signed or sent before it
   if ($("lock-again")) $("lock-again").addEventListener("click", () => {

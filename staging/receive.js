@@ -37,6 +37,7 @@ const state = {
   // a claim this browser signed and could not confirm, read from storage so a reload keeps it
   openClaim: null,
   saidAttempt: null,
+  attemptPoll: null,
 };
 
 function card(id, st) {
@@ -630,12 +631,19 @@ async function readClaimById(id) {
 
 /* A claim whose answer never came is written down before the signature, so the button stays off
  * after a reload too. The ledger's answer is the only thing that opens it again. */
+function ensureAttemptPoll() {
+  if (state.attemptPoll) return;
+  if (!state.openClaim) return;
+  state.attemptPoll = setInterval(() => { refreshAttempts().catch(() => {}); }, 10000);
+}
+
 async function refreshAttempts() {
   const where = { contract: PF.CFG.escrow, network: PF.CFG.passphrase };
   try { await AT.resolveAttempts(Object.assign({ horizon: PF.CFG.horizon }, where)); }
   catch (e) { /* an unreadable history leaves the attempt pending */ }
   const open = AT.openAttempts(Object.assign({ side: "claim" }, where));
   state.openClaim = open.length ? open[0] : null;
+  ensureAttemptPoll();
   if ($("claim-do")) {
     if (state.openClaim) { $("claim-do").disabled = true; $("claim-do").textContent = "A claim of yours has no answer yet"; }
     else if ($("claim-do").textContent === "A claim of yours has no answer yet") $("claim-do").textContent = "Claim to my wallet";
@@ -807,7 +815,7 @@ function unlockFlow() {
 async function boot() {
   // the attempt a previous visit wrote down is read before this page offers a claim
   await refreshAttempts();
-  if (state.openClaim) setInterval(() => { refreshAttempts().catch(() => {}); }, 10000);
+  ensureAttemptPoll();
   card("c-wallet", "waiting");
   card("c-request", "off");
   card("c-choose", "off");

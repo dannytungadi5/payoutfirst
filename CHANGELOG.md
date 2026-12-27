@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.0.55 - 2026-12-27
+
+- The watch on an unanswered attempt started only on a load that already found one, so a send that
+  went unanswered later in the same session had nothing reading it back until the reader reloaded.
+  Every page that can send starts that watch when the attempt appears (`staging/send.js`,
+  `staging/receive.js`, `staging/payoutfirst-embed.js`).
+- The sentence for an attempt whose transaction carries no readable time limit offered a control this
+  page does not have. It now names only what exists: the read-only track page, and a fresh wallet if
+  the reader needs to send again. An attempt that is still open is never trimmed out of storage
+  (`staging/pf-attempts.js`).
+- The two unknown-send sentences no longer end with the network's own error text, which says nothing
+  a reader can act on; they say that nothing here can tell whether it left the browser
+  (`staging/send.js`).
+- `check_deployment.py` returns a failing exit code for a header mismatch and for a function route
+  that did not answer, instead of printing the failure and reporting success.
+- `scripts/error_checks.mjs` checks the watch, the untrimmed record and both fail-closed returns.
+
 ## v1.0.54 - 2026-12-27
 
 - The rule that decides "it did not land" could reach that conclusion without proof of coverage: a

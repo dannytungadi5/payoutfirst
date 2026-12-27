@@ -164,6 +164,7 @@ const state = {
   openAttempt: null,
   openClaim: null,
   openReclaim: null,
+  attemptPoll: null,
   // no channel is picked here: the reader picks one, and until then the page shows no fee for a
   // choice that has not been made
   route: null,
@@ -621,6 +622,12 @@ async function paintReceiptLink(p) {
 
 /* The attempt this browser wrote down before signing is the gate: a reload reads it back and the
  * lock stays off until the ledger answers it. */
+function ensureAttemptPoll() {
+  if (state.attemptPoll) return;
+  if (!(state.openAttempt || state.openClaim || state.openReclaim)) return;
+  state.attemptPoll = setInterval(() => { refreshAttempts().catch(() => {}); }, 10000);
+}
+
 async function refreshAttempts() {
   const where = { contract: PF.CFG.escrow, network: PF.CFG.passphrase };
   try { await AT.resolveAttempts(Object.assign({ horizon: PF.CFG.horizon }, where)); }
@@ -631,6 +638,7 @@ async function refreshAttempts() {
   const orc = AT.openAttempts(Object.assign({ side: "reclaim" }, where));
   state.openClaim = oc.length ? oc[0] : null;
   state.openReclaim = orc.length ? orc[0] : null;
+  ensureAttemptPoll();
   if (state.openClaim || state.openReclaim) {
     const a = state.openClaim || state.openReclaim;
     state.claimLog = AT.attemptSentence(a);
@@ -1049,7 +1057,7 @@ function forget() {
 async function boot() {
   // the attempt a previous visit wrote down is read before this widget offers a lock
   await refreshAttempts();
-  if (state.openAttempt) setInterval(() => { refreshAttempts().catch(() => {}); }, 10000);
+  ensureAttemptPoll();
   view = createView(document);
   view.onAmount((raw) => {
     state.amountText = raw;

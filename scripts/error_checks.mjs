@@ -177,7 +177,7 @@ check("send.js: a successful status read does not clear the gate",
 check("send.js: an unknown send reads the attempt back instead of trusting a flag",
   /if \(state\.lockUnknown\) await refreshAttempts\(\);/.test(sendSrc));
 check("send.js: the attempt is read before the page offers a lock",
-  /await refreshAttempts\(\);\n  if \(state\.openLock \|\| state\.openReclaim\)/.test(sendSrc));
+  /await refreshAttempts\(\);\n  ensureAttemptPoll\(\);/.test(sendSrc));
 
 check("embed: the lock button is off while an attempt is open",
   /const canLock = walletsReady\(\)[\s\S]{0,240}&& !state\.openAttempt/.test(embedSrc));
@@ -195,6 +195,16 @@ check("receive.js: an unknown claim reads the attempt back",
   /if \(e && e\.unknown\) await refreshAttempts\(\);/.test(receiveSrc));
 check("receive.js: the claim button says what it is waiting for",
   /A claim of yours has no answer yet/.test(receiveSrc));
+check("the poll starts when an attempt appears, not only at load",
+  /function ensureAttemptPoll\(\)/.test(sendSrc) && /ensureAttemptPoll\(\);/.test(sendSrc)
+  && /function ensureAttemptPoll\(\)/.test(receiveSrc) && /ensureAttemptPoll\(\);/.test(receiveSrc)
+  && /function ensureAttemptPoll\(\)/.test(embedSrc) && /ensureAttemptPoll\(\);/.test(embedSrc));
+check("an attempt that is still open is never trimmed out of storage",
+  /const open = list\.filter\(\(a\) => a\.state === "pending"\);/.test(readFileSync(new URL("../staging/pf-attempts.js", import.meta.url), "utf8")));
+check("check_deployment is fail-closed on a header failure",
+  /header_failures = check_headers_effect\(\)[\s\S]{0,300}return 1/.test(readFileSync(new URL("./check_deployment.py", import.meta.url), "utf8")));
+check("check_deployment is fail-closed on a function route failure",
+  /function_failures = check_functions\(\)[\s\S]{0,300}return 1/.test(readFileSync(new URL("./check_deployment.py", import.meta.url), "utf8")));
 check("every surface records the attempt through the same module",
   /import \* as AT from "\.\/pf-attempts\.js"/.test(sendSrc)
   && /import \* as AT from "\.\/pf-attempts\.js"/.test(receiveSrc)

@@ -764,6 +764,7 @@ def main():
         header_failures = check_headers_effect()
         if header_failures:
             print("%d header check(s) failed: the headers _headers declares are not the ones served." % header_failures)
+            return 1
 
         file_failures = check_every_file()
         if file_failures:
@@ -773,6 +774,7 @@ def main():
     function_failures = check_functions()
     if function_failures:
         print("%d function route(s) did not answer." % function_failures)
+        return 1
     print()
     wasm_failures = check_wasm()
     if wasm_failures:
