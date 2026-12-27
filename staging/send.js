@@ -139,26 +139,31 @@ function walletBudget() {
   )), FUND_BUDGET_MS));
 }
 
-async function createWalletWork() {
+// A run that has already timed out must not speak again: the work behind it keeps going, and it used
+// to overwrite the timeout sentence with its own progress line a few seconds later.
+let walletRuns = 0;
+
+async function createWalletWork(note, live) {
   await PF.sdk();
+  if (!live()) return;
   state.wallet = PF.loadWallet("sender") || await PF.createWallet("sender");
   state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
   await showWallet();
-  say($("wallet-log"), "asking the friendbot for XLM, opening a PFT trustline, then the demo faucet...");
-  const b = await PF.ensureFunded(state.keypair, {
-    withPft: true,
-    say: (line) => say($("wallet-log"), line),
-  });
+  if (!live()) return;
+  note("asking the friendbot for XLM, opening a PFT trustline, then the demo faucet...");
+  const b = await PF.ensureFunded(state.keypair, { withPft: true, say: note });
+  if (!live()) return;
   await showWallet();
+  if (!live()) return;
   if (b.pft > 0) {
     try { localStorage.setItem(LS_DRIPPED + state.wallet.publicKey, "1"); } catch (e) { /* the page still works */ }
-    say($("wallet-log"), "ready: " + b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "") + " PFT to lock with", "good");
+    note("ready: " + b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "") + " PFT to lock with", "good");
   } else if (b.faucet && !b.faucet.ok) {
     // the faucet said why, so the page repeats it rather than guessing: a reader who is told the
     // faucet is empty knows the wallet is fine and there is nothing to fix here
-    say($("wallet-log"), "the faucet could not send PFT: it answered " + b.faucet.status + (b.faucet.error ? " " + b.faucet.error : "") + (b.faucet.detail ? " - " + b.faucet.detail : "") + " Nothing is wrong with this wallet; press Retry funding later.", "bad");
+    note("the faucet could not send PFT: it answered " + b.faucet.status + (b.faucet.error ? " " + b.faucet.error : "") + (b.faucet.detail ? " - " + b.faucet.detail : "") + " Nothing is wrong with this wallet; press Retry funding later.", "bad");
   } else {
-    say($("wallet-log"), "the wallet exists but the faucet has not sent PFT yet. It sends 0.15 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
+    note("the wallet exists but the faucet has not sent PFT yet. It sends 0.15 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
   }
   card("c-wallet", "done");
   // the wallet exists now, so the button that makes one has done its job: leaving it on screen
@@ -171,11 +176,15 @@ async function createWalletWork() {
 async function createWallet() {
   if (state.busy) return;
   state.busy = true;
+  const run = ++walletRuns;
+  const live = () => run === walletRuns;
+  const note = (line, kind) => { if (live()) say($("wallet-log"), line, kind); };
   $("create").disabled = true;
-  say($("wallet-log"), "creating a wallet in this browser...");
+  note("creating a wallet in this browser...");
   try {
-    await Promise.race([createWalletWork(), walletBudget()]);
+    await Promise.race([createWalletWork(note, live), walletBudget()]);
   } catch (e) {
+    if (!live()) return;
     say($("wallet-log"), PF.readableError(e), "bad");
     // the key was made before the funding step could fail, so the wallet exists either way: the
     // button that makes one has done its job, and Retry funding is the one that applies now.
@@ -188,7 +197,7 @@ async function createWallet() {
     }
     $("create").disabled = false;
   }
-  state.busy = false;
+  if (live()) state.busy = false;
 }
 
 /* ----------------------------------------------------------------- request */
