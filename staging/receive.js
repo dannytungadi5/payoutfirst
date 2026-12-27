@@ -1,6 +1,7 @@
 import * as PF from "./pf-peer.js";
 import { stroopsFromDecimal } from "./pf-units.js";
 import { statusLabel } from "./pf-view.js";
+import * as AT from "./pf-attempts.js";
 
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
@@ -33,6 +34,9 @@ const state = {
   poll: null,
   lastCount: 0,
   busy: false,
+  // a claim this browser signed and could not confirm, read from storage so a reload keeps it
+  openClaim: null,
+  saidAttempt: null,
 };
 
 function card(id, st) {
@@ -515,7 +519,8 @@ function renderPayment(p) {
   }
   const claimable = p.status === "LOCKED" && p.recipient === (state.wallet && state.wallet.publicKey) && p.expiry > Date.now() / 1000;
   $("claim-do").hidden = false;
-  $("claim-do").disabled = !claimable;
+  $("claim-do").disabled = !claimable || !!state.openClaim;
+  $("claim-do").textContent = state.openClaim ? "A claim of yours has no answer yet" : "Claim to my wallet";
   card("c-claim", p.status === "LOCKED" ? "waiting" : "done");
   if (p.recipient !== (state.wallet && state.wallet.publicKey)) {
     say($("claim-log"), "payment #" + p.id + " was locked to " + PF.short(p.recipient) + ", which is not this browser's wallet, so this page cannot claim it", "bad");
@@ -623,6 +628,30 @@ async function readClaimById(id) {
   }
 }
 
+/* A claim whose answer never came is written down before the signature, so the button stays off
+ * after a reload too. The ledger's answer is the only thing that opens it again. */
+async function refreshAttempts() {
+  const where = { contract: PF.CFG.escrow, network: PF.CFG.passphrase };
+  try { await AT.resolveAttempts(Object.assign({ horizon: PF.CFG.horizon }, where)); }
+  catch (e) { /* an unreadable history leaves the attempt pending */ }
+  const open = AT.openAttempts(Object.assign({ side: "claim" }, where));
+  state.openClaim = open.length ? open[0] : null;
+  if ($("claim-do")) {
+    if (state.openClaim) { $("claim-do").disabled = true; $("claim-do").textContent = "A claim of yours has no answer yet"; }
+    else if ($("claim-do").textContent === "A claim of yours has no answer yet") $("claim-do").textContent = "Claim to my wallet";
+  }
+  if (state.openClaim) {
+    say($("claim-log"), AT.attemptSentence(state.openClaim), "bad");
+  } else {
+    const last = AT.attemptsFor(Object.assign({ side: "claim" }, where)).slice(-1)[0];
+    if (last && last.state !== "pending" && last.state !== "refused" && state.saidAttempt !== last.id) {
+      state.saidAttempt = last.id;
+      say($("claim-log"), AT.resolutionSentence(last), "good");
+    }
+  }
+  return state.openClaim;
+}
+
 async function claim() {
   if (state.busy || !state.payment) return;
   state.busy = true;
@@ -699,7 +728,8 @@ async function claim() {
     // button is left off for that case: a lit button beside that sentence is an invitation to
     // claim twice. A send whose answer never came is the only case that keeps it off; every other
     // refusal is one the reader can act on.
-    if (!(e && e.unknown && !handled)) $("claim-do").disabled = false;
+    if (e && e.unknown) await refreshAttempts();
+    if (!(e && e.unknown && !handled) && !state.openClaim) $("claim-do").disabled = false;
   }
   state.busy = false;
 }
@@ -775,6 +805,9 @@ function unlockFlow() {
 }
 
 async function boot() {
+  // the attempt a previous visit wrote down is read before this page offers a claim
+  await refreshAttempts();
+  if (state.openClaim) setInterval(() => { refreshAttempts().catch(() => {}); }, 10000);
   card("c-wallet", "waiting");
   card("c-request", "off");
   card("c-choose", "off");

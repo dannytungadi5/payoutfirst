@@ -16,6 +16,7 @@
  */
 import { stroopsFromAmount } from "./pf-units.js";
 import * as PF from "./pf-peer.js";
+import * as AT from "./pf-attempts.js";
 
 import { createView, claimSentence, statusLabel, statusLine } from "./pf-view.js";
 
@@ -158,6 +159,9 @@ const state = {
   // a lock whose send never answered: the payment's status decides whether it landed, so the lock
   // button stays off until a read of that status comes back
   lockUnknown: false,
+  // the written-down lock attempt this browser cannot answer yet, or null: it is what holds the
+  // button off, and it survives a reload where a flag in memory does not
+  openAttempt: null,
   // no channel is picked here: the reader picks one, and until then the page shows no fee for a
   // choice that has not been made
   route: null,
@@ -249,6 +253,7 @@ function paint() {
   const canLock = walletsReady()
     && !state.busy
     && !state.lockUnknown
+    && !state.openAttempt
     && !state.payment
     && quoteFresh
     && !quote.blocked
@@ -270,7 +275,7 @@ function paint() {
     busy: !!state.busy,
     settled: settled(),
     lockAgain: !!state.lockAgain,
-    lockUnknown: !!state.lockUnknown,
+    lockUnknown: !!state.lockUnknown || !!state.openAttempt,
     canLock,
     canClaim,
     payment: state.payment,
@@ -646,15 +651,27 @@ async function paintReceiptLink(p) {
   }
 }
 
+/* The attempt this browser wrote down before signing is the gate: a reload reads it back and the
+ * lock stays off until the ledger answers it. */
+async function refreshAttempts() {
+  const where = { contract: PF.CFG.escrow, network: PF.CFG.passphrase };
+  try { await AT.resolveAttempts(Object.assign({ horizon: PF.CFG.horizon }, where)); }
+  catch (e) { /* an unreadable history leaves the attempt pending */ }
+  const open = AT.openAttempts(Object.assign({ side: "lock" }, where));
+  state.openAttempt = open.length ? open[0] : null;
+  if (state.openAttempt) state.log = AT.attemptSentence(state.openAttempt);
+  paint();
+  return state.openAttempt;
+}
+
 async function refreshPayment() {
   if (!state.payment || !state.payment.id || !walletsReady()) return;
   const p = await readPayment(state.payment.id);
   const was = state.payment.status;
   state.payment = p;
-  // the read that answers an unknown send also reopens the lock: if a payment appeared, the card
-  // says so and there is nothing to send; if none appeared, the reader may lock again. A read that
-  // fails leaves the flag set and the button off, and the page's own poll tries again.
-  if (state.lockUnknown) state.lockUnknown = false;
+  // A successful read of the payment is not proof about the send: the attempt written down before
+  // the signature is what answers that, and only the ledger can answer it.
+  if (state.lockUnknown || state.openAttempt) await refreshAttempts();
   // the payment's terms are the ledger's, not this browser's: show them, do not show the defaults
   state.amount = units(p.net);
   state.amountText = String(Number(state.amount.toFixed(7)));
@@ -869,7 +886,8 @@ async function lock() {
     // a second place to keep right
     const recipientEntry = (await PF.signLockEntry({ keypair: recipientKp, args: lockArgs })).entry;
     const sendLock = state.lockAgain ? PF.signLockAgain : PF.submitLock;
-    const res = await sendLock({ args: lockArgs, recipientEntry, senderKeypair: senderKp });
+    const res = await sendLock({ args: lockArgs, recipientEntry, senderKeypair: senderKp,
+      meta: { quoteHash: quoteHex, amount: units(state.amount) } });
     state.lockAgain = false;
     state.payment = { id: String(res.returned) };
     localStorage.setItem(LS.payment, JSON.stringify({ id: String(res.returned) }));
@@ -889,9 +907,11 @@ async function lock() {
       state.log = "the lock transaction landed on chain and failed, so nothing was locked: " + (e.detail || "the ledger's own reason could not be read") + ". The network fee for that attempt was spent. " + txLink(e.hash);
     } else if (e && e.unknown) {
       state.lockUnknown = true;
-      // the one case where a refusal is not a refusal: the send may be on its way, so this page does
-      // not tell the reader to press again before the payment's status has been read
-      state.log = "the network did not answer this lock, so this page cannot tell whether it was sent: it may already be on its way to the escrow. Read the payment's status below before pressing again. If a new payment appears, the lock landed and there is nothing to send; if none appears, it did not land and the attempt is yours to repeat.";
+      // the one case where a refusal is not a refusal: the attempt was written down before the
+      // signature, so it is read from storage here and the sentence says what would settle it
+      await refreshAttempts();
+      state.log = state.openAttempt ? AT.attemptSentence(state.openAttempt)
+        : "the network did not answer this lock, so this page cannot tell whether it was sent: it may already be on its way to the escrow. Read the payment's status below before pressing again.";
     } else {
       state.log = "lock refused: " + readableError(e);
     }
@@ -1053,6 +1073,9 @@ function forget() {
 /* --------------------------------------------------------------------- boot */
 
 async function boot() {
+  // the attempt a previous visit wrote down is read before this widget offers a lock
+  await refreshAttempts();
+  if (state.openAttempt) setInterval(() => { refreshAttempts().catch(() => {}); }, 10000);
   view = createView(document);
   view.onAmount((raw) => {
     state.amountText = raw;

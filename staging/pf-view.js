@@ -223,7 +223,7 @@ const set = (sel, text) => { const el = $(sel); if (el && el.textContent !== tex
     // again, so it says that instead of the amount: one control, and it never hides its action. A
     // send whose answer never came disables it outright, and the label says what it is waiting for.
     lockBtn.textContent = state.lockUnknown
-      ? "Waiting for the payment's status"
+      ? "A lock of yours has no answer yet"
       : state.lockAgain
       ? "Simulate and sign again"
       : "Lock " + fmt(net) + " PFT" + (state.quote ? " + " + fmt(fee) + " fee" : "");

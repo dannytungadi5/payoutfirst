@@ -1,0 +1,199 @@
+/* A transaction this page signed and could not confirm.
+ *
+ * A send whose answer never came leaves the page unable to say whether anything reached the network,
+ * and a second press in that state can make a second payment. A flag in memory cannot answer the
+ * question and does not survive a reload, so the attempt itself is written down here, before the
+ * signature, and stays written until the ledger can answer it.
+ *
+ * What is written:
+ *   hash       the transaction's own hash. A Stellar transaction hash covers the transaction body,
+ *              not its signatures, so the value computed before signing is the hash the network
+ *              answers with. Every hash this attempt could have been sent as is kept, and none of
+ *              them is decided until all of them are.
+ *   maxTime    the transaction's own time limit (timebounds maxTime), the one the network enforces.
+ *              Not the payment's deadline, not the browser clock: those answer other questions.
+ *   network, contract, side, paymentId, quoteHash, amount   what the attempt was for, so a record
+ *              left behind by another build or another contract is not mistaken for this one.
+ *
+ * What may be concluded, and only this (decideAttempt):
+ *   found in the ledger's history  -> it landed. SUCCESS means it landed and worked; FAILED means it
+ *                                     landed and failed, which is not "it did not land".
+ *   not found, and only then       -> it did not land, and only when BOTH hold: a confirmed ledger has
+ *                                     closed after the transaction's own maxTime, and the history
+ *                                     that was searched reaches back past the attempt and is current.
+ *   anything else                  -> unknown, and unknown keeps the controls off. A timeout, one
+ *                                     NOT FOUND, a successful read of something else, a changed
+ *                                     sequence or a few more ledgers never decide it.
+ */
+
+const KEY = "pf.attempts.v1";
+const KEEP = 40;
+
+function readAll() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((a) => a && Array.isArray(a.hashes)) : [];
+  } catch (e) { return []; }
+}
+
+function writeAll(list) {
+  try { localStorage.setItem(KEY, JSON.stringify(list.slice(-KEEP))); } catch (e) { /* the page still works */ }
+}
+
+function update(id, patch) {
+  const list = readAll();
+  const i = list.findIndex((a) => a.id === id);
+  if (i < 0) return null;
+  list[i] = Object.assign({}, list[i], patch, { updatedAt: Date.now() });
+  writeAll(list);
+  return list[i];
+}
+
+/* Written before the signature. If nothing can be computed the attempt is still written, with no
+ * hash, because "there is an attempt and this page cannot name it" also blocks the controls: the
+ * alternative is a page that forgets it pressed something. */
+export function recordAttempt({ side, contract, network, paymentId, quoteHash, amount, prepared }) {
+  let hash = null;
+  try { hash = prepared.hash().toString("hex"); } catch (e) { hash = null; }
+  const tb = prepared && prepared.timeBounds ? prepared.timeBounds : null;
+  const maxTime = tb && tb.maxTime !== undefined && tb.maxTime !== null ? Number(tb.maxTime) : null;
+  const attempt = {
+    id: (hash || "unhashed") + ":" + Date.now() + ":" + Math.floor(Math.random() * 1e6),
+    side: String(side || "unknown"),
+    contract: String(contract || ""),
+    network: String(network || ""),
+    paymentId: paymentId === undefined || paymentId === null ? null : String(paymentId),
+    quoteHash: quoteHash || null,
+    amount: amount === undefined ? null : amount,
+    hashes: hash ? [hash] : [],
+    maxTime: Number.isFinite(maxTime) && maxTime > 0 ? maxTime : null,
+    createdAt: Date.now(),
+    state: "pending",
+    why: "nothing has been read back yet",
+  };
+  const list = readAll(); list.push(attempt); writeAll(list);
+  return attempt;
+}
+
+export function attemptsFor({ contract, network, side }) {
+  return readAll().filter((a) =>
+    (!contract || a.contract === contract) && (!network || a.network === network) && (!side || a.side === side));
+}
+
+export function openAttempts(filter) {
+  return attemptsFor(filter || {}).filter((a) => a.state === "pending");
+}
+
+export function settle(id, state, extra) {
+  return update(id, Object.assign({ state }, extra || {}));
+}
+
+/* The rule, alone and pure, so a check can drive every branch without a network. */
+export function decideAttempt(attempt, seen) {
+  const txs = (seen && seen.txs) || {};
+  const history = (seen && seen.history) || null;
+  const hashes = (attempt && attempt.hashes) || [];
+  if (!hashes.length) return { state: "unknown", why: "this attempt was written down without a transaction hash, so nothing can be matched to it" };
+  const missing = hashes.filter((h) => !txs[h]);
+  if (missing.length) return { state: "unknown", why: "the history could not be asked about this attempt's hash" };
+  const found = hashes.filter((h) => txs[h] && txs[h].found);
+  if (found.length) {
+    const tx = txs[found[0]];
+    return { state: "landed", hash: found[0], successful: !!tx.successful, ledger: tx.ledger || null,
+      why: tx.successful
+        ? "the transaction is in the ledger and it succeeded"
+        : "the transaction is in the ledger and it failed: it landed, and failing is not the same as not landing" };
+  }
+  const maxTime = Number(attempt.maxTime);
+  if (!Number.isFinite(maxTime) || maxTime <= 0) {
+    return { state: "unknown", why: "the transaction carries no time limit this page can check, so nothing can prove it will never land" };
+  }
+  if (!history) return { state: "unknown", why: "the ledger's own history could not be read" };
+  if (!(Number(history.latestCloseTime) > maxTime)) {
+    return { state: "unknown", why: "no confirmed ledger has closed after this transaction's own time limit yet" };
+  }
+  if (history.earliestLedger && Number(history.earliestLedgerCloseTime) && Number(history.earliestLedgerCloseTime) > Math.floor(Number(attempt.createdAt) / 1000)) {
+    return { state: "unknown", why: "the history that can be searched no longer reaches back to this attempt" };
+  }
+  if (history.earliestLedger && !Number(history.earliestLedgerCloseTime)) {
+    return { state: "unknown", why: "the history's oldest ledger could not be dated, so it cannot be shown to cover this attempt" };
+  }
+  return { state: "absent", why: "the transaction's own time limit has passed on confirmed ledgers, the history searched covers the whole time it could have landed in, and it is not there" };
+}
+
+/* Read the answer from the ledger's history. Horizon keeps failed transactions too, which is the
+ * whole point: a failed attempt landed, and a source that dropped them would answer "not here" for a
+ * transaction that did land. */
+export async function resolveAttempts({ contract, network, horizon }) {
+  const pending = openAttempts({ contract, network });
+  if (!pending.length) return { open: [], landed: [], absent: [], unknown: [] };
+  const getJson = async (url) => {
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.status === 404) return { status: 404 };
+      if (!res.ok) return { status: res.status };
+      return { status: 200, body: await res.json() };
+    } catch (e) { return { status: 0 }; }
+  };
+  let history = null;
+  const readHistory = async () => {
+    const root = await getJson(horizon + "/");
+    if (root.status !== 200) return null;
+    const latest = Number(root.body.history_latest_ledger || 0);
+    if (!latest) return null;
+    let latestCloseTime = Date.parse(root.body.history_latest_ledger_closed_at || "");
+    if (!Number.isFinite(latestCloseTime)) {
+      const head = await getJson(horizon + "/ledgers/" + latest);
+      if (head.status !== 200) return null;
+      latestCloseTime = Date.parse(head.body.closed_at || "");
+    }
+    if (!Number.isFinite(latestCloseTime)) return null;
+    const earliest = Number(root.body.history_elder_ledger || 0) || null;
+    let earliestCloseTime = null;
+    if (earliest) {
+      const el = await getJson(horizon + "/ledgers/" + earliest);
+      if (el.status === 200) earliestCloseTime = Date.parse(el.body.closed_at || "");
+    }
+    return { latestLedger: latest, latestCloseTime: Math.floor(latestCloseTime / 1000), earliestLedger: earliest, earliestLedgerCloseTime: Number.isFinite(earliestCloseTime) ? Math.floor(earliestCloseTime / 1000) : null };
+  };
+  const out = { open: [], landed: [], absent: [], unknown: [] };
+  for (const a of pending) {
+    const txs = {};
+    for (const h of a.hashes) {
+      const res = await getJson(horizon + "/transactions/" + h);
+      if (res.status === 200) txs[h] = { found: true, successful: !!res.body.successful, ledger: Number(res.body.ledger) || null };
+      else if (res.status === 404) txs[h] = { found: false };
+      // any other answer is not evidence either way: leave this hash unread
+    }
+    if (!a.hashes.some((h) => txs[h] && txs[h].found) && !history) history = await readHistory();
+    const verdict = decideAttempt(a, { txs, history });
+    if (verdict.state === "unknown") { update(a.id, { why: verdict.why }); out.unknown.push(a); }
+    else { settle(a.id, verdict.state, verdict); (verdict.state === "landed" ? out.landed : out.absent).push(a); }
+  }
+  out.open = openAttempts({ contract, network });
+  return out;
+}
+
+/* What the page says while an attempt is unresolved, and what it says once it is answered. The
+ * reader has to be able to see why a button is off and what would turn it back on; a dead control
+ * with no sentence is the thing this round exists to remove. */
+export function attemptSentence(attempt) {
+  const h = attempt.hashes && attempt.hashes[0] ? attempt.hashes[0] : null;
+  const what = attempt.side === "lock" ? "lock" : attempt.side === "claim" ? "claim" : attempt.side === "reclaim" ? "reclaim" : "transaction";
+  const link = h ? " Transaction: " + h + "." : "";
+  if (!attempt.maxTime) {
+    return "A " + what + " was signed here and its answer never came, and that transaction carries no time limit this page can read. Nothing can prove it will never land, so the button stays off and the decision is yours: open the payment's status, and if it shows the " + what + " did not happen, this page can be told to try again from the wallet that signed it." + link;
+  }
+  return "A " + what + " was signed here and its answer never came. It stays written down across reloads, and the button stays off until the ledger answers: either the transaction is found (it landed), or its own time limit has passed on confirmed ledgers and the history searched covers the whole time it could have landed in and does not contain it. Until one of those is true, this is unknown, not safe." + link;
+}
+
+export function resolutionSentence(attempt) {
+  const h = attempt.hashes && attempt.hashes[0] ? attempt.hashes[0] : "";
+  if (attempt.state === "landed") {
+    return "The " + attempt.side + " this page could not confirm is in the ledger" + (attempt.successful === false ? ", and it failed there: it landed, so nothing was left unsent." : " and it succeeded.") + (h ? " Transaction: " + h + "." : "");
+  }
+  if (attempt.state === "absent") {
+    return "The " + attempt.side + " this page could not confirm did not land: its own time limit has passed on confirmed ledgers and the history searched covers the whole time it could have landed in. Nothing was sent by that press, and the button is open again." + (h ? " Transaction: " + h + "." : "");
+  }
+  return "";
+}

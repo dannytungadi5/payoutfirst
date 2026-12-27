@@ -2,6 +2,7 @@ import * as PF from "./pf-peer.js";
 import { shortfall } from "./pf-guard.js";
 import { stroopsFromAmount } from "./pf-units.js";
 import { statusLabel, statusLine } from "./pf-view.js";
+import * as AT from "./pf-attempts.js";
 
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
@@ -18,9 +19,18 @@ const state = {
   answer: null,
   payment: null,
   busy: false,
-  // set when a lock's send never answered: the payment's status decides what happens next, so both
-  // lock controls stay off until a read of that status comes back
+  // set when a lock's send never answered, for this session only. What actually holds the controls
+  // off is the written-down attempt below: a flag in memory does not survive a reload, and a
+  // successful read of something else does not answer whether this lock landed
   lockUnknown: false,
+  // the written-down lock attempt this browser cannot answer yet, or null
+  openLock: null,
+  // the same for a reclaim: a reclaim whose answer never came must not leave its button lit
+  openReclaim: null,
+  // the answer log has already been told how that attempt ended, so a poll does not repeat it
+  saidAttempt: null,
+  // the page's own reasons for keeping the lock button off, kept here so one painter owns the button
+  lockBlocked: true,
   poll: null,
 };
 
@@ -466,12 +476,10 @@ async function readAnswer() {
     const blocked = !state.wallet || !!feeStops || !!short || settledHere || (!!state.request && problems.length > 0);
     // repainting the answer must not bring the general button back while a retry is waiting: that is
     // the one screen where two controls could both start a lock
-    if (state.lockAgain) {
-      paintLockControls();
-    } else {
-      $("lock").hidden = false;
-      $("lock").disabled = blocked;
-    }
+    // one painter owns this button, so the page's own reasons are handed to it rather than written
+    // over whatever the attempt gate had put there
+    state.lockBlocked = blocked;
+    paintLockControls();
     card("c-answer", "done");
     if (!state.wallet) {
       say($("ans-log"), "create a wallet first: the lock is signed by it. The terms above are what the recipient signed.", "bad");
@@ -552,7 +560,8 @@ async function lock() {
     // the press that got here owns the one send; the other control cannot start a second
     if ($("lock")) $("lock").disabled = true;
     if ($("lock-again")) $("lock-again").disabled = true;
-    const res = await send({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
+    const res = await send({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp,
+      meta: { quoteHash: state.answer.terms.quoteHash, amount: state.answer.terms.net } });
     state.lockAgain = false;
     paintLockControls();
     const id = String(res.returned);
@@ -589,6 +598,9 @@ async function lock() {
     // the read that answers it (this page polls every few seconds) is what turns them back on
     state.lockUnknown = !!(e && e.unknown);
     paintLockControls();
+    // the attempt was written down before the signature, so it is read from storage here: a page
+    // that only remembered a flag in this tab would forget the press on reload
+    if (state.lockUnknown) await refreshAttempts();
   }
   state.busy = false;
 }
@@ -599,21 +611,53 @@ async function lock() {
 function paintLockControls() {
   const again = $("lock-again");
   const normal = $("lock");
-  // the status is unknown, so nothing on this card may start a lock: both controls are off, and the
-  // label says why rather than looking like a button that forgot to work
-  if (state.lockUnknown) {
+  // Nothing on this card may start a lock while a lock may be in flight. The attempt is read from
+  // storage, so this holds after a reload; the sentence beside the button says what would open it.
+  const open = state.openLock || null;
+  if (state.lockUnknown || open) {
     if (again) { again.hidden = true; again.disabled = true; }
-    if (normal) { normal.hidden = false; normal.disabled = true; normal.textContent = "Waiting for the payment's status"; }
+    if (normal) {
+      normal.hidden = false; normal.disabled = true;
+      normal.textContent = "A lock of yours has no answer yet";
+    }
     return;
   }
-  if (normal && normal.textContent === "Waiting for the payment's status") normal.textContent = "Lock and pay";
+  if (normal && normal.textContent === "A lock of yours has no answer yet") normal.textContent = "Lock and pay";
   if (state.lockAgain) {
     if (normal) { normal.hidden = true; normal.disabled = true; }
     if (again) { again.hidden = false; again.disabled = false; again.textContent = "Simulate and sign again"; }
     return;
   }
   if (again) { again.hidden = true; again.disabled = true; }
-  if (normal) { normal.hidden = false; normal.disabled = false; }
+  if (normal) { normal.hidden = false; normal.disabled = !!state.lockBlocked; }
+}
+
+/* The attempt written down before the signature is what decides, not a flag: it is read from
+ * storage on every load, so a reload cannot turn "a lock may be in flight" into "press again". The
+ * ledger's answer is asked for on load and while an attempt is open, and nothing else clears it. */
+async function refreshAttempts() {
+  const where = { contract: PF.CFG.escrow, network: PF.CFG.passphrase };
+  try { await AT.resolveAttempts(Object.assign({ horizon: PF.CFG.horizon }, where)); }
+  catch (e) { /* an unreadable history leaves the attempt pending, which is the safe answer */ }
+  const open = AT.openAttempts(Object.assign({ side: "lock" }, where));
+  state.openLock = open.length ? open[0] : null;
+  const openReclaim = AT.openAttempts(Object.assign({ side: "reclaim" }, where));
+  state.openReclaim = openReclaim.length ? openReclaim[0] : null;
+  if (state.openReclaim && $("reclaim")) {
+    $("reclaim").disabled = true;
+    $("reclaim").textContent = "A reclaim of yours has no answer yet";
+  }
+  paintLockControls();
+  if (state.openLock) {
+    say($("ans-log"), AT.attemptSentence(state.openLock), "bad");
+    return state.openLock;
+  }
+  const last = AT.attemptsFor(Object.assign({ side: "lock" }, where)).slice(-1)[0];
+  if (last && last.state !== "pending" && last.state !== "refused" && state.saidAttempt !== last.id) {
+    state.saidAttempt = last.id;
+    say($("ans-log"), AT.resolutionSentence(last), "good");
+  }
+  return null;
 }
 
 /* A lock can fail in three different ways, and a reader who is told only "failed" cannot tell them
@@ -791,7 +835,7 @@ async function refreshPayment() {
     // the status came back, so the question an unknown send left open is answered: if a payment
     // appeared the card now says so and there is nothing to send; if none appeared the reader may
     // lock again. A read that fails leaves the flag set and the controls off, and the poll retries.
-    if (state.lockUnknown) { state.lockUnknown = false; paintLockControls(); }
+    if (state.lockUnknown || state.openLock) await refreshAttempts();
     // the status decides whether another request may be made, and the first paint ran before this
     // read landed: apply the gate again here rather than waiting for a second visit
     paintRequestGate();
@@ -829,8 +873,11 @@ async function refreshPayment() {
     try { ledgerNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
     const held = p.status === "LOCKED" || p.status === "EXPIRED";
     const pastDeadline = p.expiry <= ledgerNow;
-    $("reclaim").hidden = !mine;
-    $("reclaim").disabled = !(mine && held && pastDeadline);
+    // a payment this browser already reclaimed has nothing left to reclaim: a greyed button
+    // that still says "Reclaim after the deadline" reads as an offer that is unavailable
+    $("reclaim").hidden = !(mine && held);
+    $("reclaim").disabled = !(mine && held && pastDeadline) || !!state.openReclaim;
+    $("reclaim").textContent = state.openReclaim ? "A reclaim of yours has no answer yet" : "Reclaim after the deadline";
     $("mkreceipt").hidden = !settled;
     refreshNewRound();
 
@@ -889,7 +936,8 @@ async function reclaim() {
     // a reclaim whose answer never came is the one case where the button stays off: the sentence
     // above says to read the status first, and the page reads it every few seconds, so the read that
     // settles it is what turns the button back on.
-    if (!(e && e.unknown)) $("reclaim").disabled = false;
+    if (e && e.unknown) await refreshAttempts();
+    if (!(e && e.unknown) && !state.openReclaim) $("reclaim").disabled = false;
   }
   state.busy = false;
 }
@@ -983,6 +1031,10 @@ function unlockFlow() {
 }
 
 async function boot() {
+  // Before anything on this page offers a lock: the attempt a previous visit wrote down is read from
+  // storage and asked about, so a reload lands on the same "unknown" the last visit ended on.
+  await refreshAttempts();
+  if (state.openLock || state.openReclaim) setInterval(() => { refreshAttempts().catch(() => {}); }, 10000);
   $("create").addEventListener("click", createWallet);
   // the second attempt is a press of its own: nothing is simulated, signed or sent before it
   if ($("lock-again")) $("lock-again").addEventListener("click", () => {

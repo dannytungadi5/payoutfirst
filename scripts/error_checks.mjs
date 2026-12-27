@@ -107,7 +107,7 @@ check("the unknown branch never says to try again",
 check("a failed re-read points at the track page instead of a second press",
   /open the track page for #/.test(receiveSrc));
 check("the claim button is left off after an unknown send",
-  /if \(!\(e && e\.unknown && !handled\)\) \$\("claim-do"\)\.disabled = false;/.test(receiveSrc));
+  /if \(!\(e && e\.unknown && !handled\) && !state\.openClaim\) \$\("claim-do"\)\.disabled = false;/.test(receiveSrc));
 
 
 /* ------------------------------------------------- the send whose answer never came
@@ -142,7 +142,7 @@ check("the reclaim failure has an unknown branch", reclaimAt >= 0 && /if \(e && 
 check("the unknown reclaim sentence says what a landed reclaim would mean",
   /the reclaim already happened and there is nothing to repeat/.test(reclaimBlock));
 check("the reclaim button is left off after an unknown send",
-  /if \(!\(e && e\.unknown\)\) \$\("reclaim"\)\.disabled = false;/.test(sendSrc));
+  /if \(!\(e && e\.unknown\) && !state\.openReclaim\) \$\("reclaim"\)\.disabled = false;/.test(sendSrc));
 
 const embedCatchAt = embedSrc.indexOf("} catch (e) {\n    if (e && e.footprintRace) {");
 const embedCatch = embedCatchAt >= 0 ? embedSrc.slice(embedCatchAt, embedCatchAt + 2000) : "";
@@ -156,31 +156,52 @@ check("the embed's unknown sentence says the status is unknown",
 /* ------------------------------------------------------------- the controls, not just the words
  * A sentence that says "do not press" beside a button that is still lit is the defect this whole
  * round is about, and a check that only matches sentences cannot see it. These read the source for
- * the consequence: the unknown branch has to take the control away, and the read that answers it has
- * to be what gives it back.
+ * the consequence: what holds the control off, and what is allowed to give it back.
  */
 const paintAt = sendSrc.indexOf("function paintLockControls() {");
-const paintBlock = paintAt >= 0 ? sendSrc.slice(paintAt, paintAt + 1200) : "";
-check("send.js: the unknown branch sets the flag before it repaints",
-  /state\.lockUnknown = !!\(e && e\.unknown\);/.test(sendSrc)
-  && sendSrc.indexOf("state.lockUnknown = !!(e && e.unknown)") < sendSrc.indexOf("paintLockControls();\n  }\n  state.busy = false;"));
-check("send.js: both lock controls are off while the status is unknown",
-  /if \(state\.lockUnknown\) \{/.test(paintBlock)
+const paintBlock = paintAt >= 0 ? sendSrc.slice(paintAt, paintAt + 1600) : "";
+const viewSrc = readFileSync(new URL("../staging/pf-view.js", import.meta.url), "utf8");
+
+check("send.js: both lock controls are off while an attempt is open or a send is unknown",
+  /if \(state\.lockUnknown \|\| open\) \{/.test(paintBlock)
   && /normal\.disabled = true/.test(paintBlock)
   && /again\.disabled = true/.test(paintBlock));
 check("send.js: the button says what it is waiting for",
-  /Waiting for the payment's status/.test(paintBlock));
-check("send.js: the status read is what reopens the lock",
-  /if \(state\.lockUnknown\) \{ state\.lockUnknown = false; paintLockControls\(\); \}/.test(sendSrc));
+  /A lock of yours has no answer yet/.test(paintBlock));
+check("send.js: the gate is the written-down attempt, read from storage",
+  /const open = state\.openLock \|\| null;/.test(paintBlock)
+  && /AT\.openAttempts\(/.test(sendSrc));
+check("send.js: a successful status read does not clear the gate",
+  !/state\.lockUnknown = false/.test(sendSrc)
+  && /if \(state\.lockUnknown \|\| state\.openLock\) await refreshAttempts\(\);/.test(sendSrc));
+check("send.js: an unknown send reads the attempt back instead of trusting a flag",
+  /if \(state\.lockUnknown\) await refreshAttempts\(\);/.test(sendSrc));
+check("send.js: the attempt is read before the page offers a lock",
+  /await refreshAttempts\(\);\n  if \(state\.openLock \|\| state\.openReclaim\)/.test(sendSrc));
 
-check("embed: the lock button is off while the status is unknown",
-  /const canLock = walletsReady\(\)[\s\S]{0,200}&& !state\.lockUnknown/.test(embedSrc));
-check("embed: the unknown branch sets the flag",
-  /\} else if \(e && e\.unknown\) \{\n      state\.lockUnknown = true;/.test(embedSrc));
-check("embed: the status read is what reopens the lock",
-  /if \(state\.lockUnknown\) state\.lockUnknown = false;/.test(embedSrc));
+check("embed: the lock button is off while an attempt is open",
+  /const canLock = walletsReady\(\)[\s\S]{0,240}&& !state\.openAttempt/.test(embedSrc));
+check("embed: the view is told the lock is unknown while an attempt is open",
+  /lockUnknown: !!state\.lockUnknown \|\| !!state\.openAttempt/.test(embedSrc));
+check("embed: a successful status read does not clear the gate",
+  !/if \(state\.lockUnknown\) state\.lockUnknown = false;/.test(embedSrc)
+  && /if \(state\.lockUnknown \|\| state\.openAttempt\) await refreshAttempts\(\);/.test(embedSrc));
 check("embed: the button label says it is waiting",
-  /lockUnknown[\s\S]{0,200}Waiting for the payment's status/.test(readFileSync(new URL("../staging/pf-view.js", import.meta.url), "utf8")));
+  /lockUnknown[\s\S]{0,200}A lock of yours has no answer yet/.test(viewSrc));
+
+check("receive.js: the claim button is off while an attempt is open",
+  /\$\("claim-do"\)\.disabled = !claimable \|\| !!state\.openClaim;/.test(receiveSrc));
+check("receive.js: an unknown claim reads the attempt back",
+  /if \(e && e\.unknown\) await refreshAttempts\(\);/.test(receiveSrc));
+check("receive.js: the claim button says what it is waiting for",
+  /A claim of yours has no answer yet/.test(receiveSrc));
+check("every surface records the attempt through the same module",
+  /import \* as AT from "\.\/pf-attempts\.js"/.test(sendSrc)
+  && /import \* as AT from "\.\/pf-attempts\.js"/.test(receiveSrc)
+  && /import \* as AT from "\.\/pf-attempts\.js"/.test(embedSrc));
+check("the attempt is written before the signature, on both send paths",
+  /const attempt = recordAttempt\([\s\S]{0,400}prepared\.sign\(signers\[0\]\);/.test(peerSrc)
+  && /const attempt = recordAttempt\([\s\S]{0,400}covered\.sign\(senderKeypair\);/.test(peerSrc));
 
 console.log(failed ? failed + " check(s) failed" : "all checks passed");
 process.exit(failed ? 1 : 0);

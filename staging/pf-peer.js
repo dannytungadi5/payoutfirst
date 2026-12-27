@@ -1,4 +1,5 @@
 import { explainContractError } from "./pf-errors.js";
+import { recordAttempt, settle as settleAttempt } from "./pf-attempts.js";
 import { stroopsFromAmount } from "./pf-units.js";
 
 /* PayoutFirst - the machinery behind the two peer pages.
@@ -121,7 +122,7 @@ export async function latestLedger() {
  * Only the source account's signature belongs in the envelope; every other required signer has to
  * be attached to its own authorization entry, or the network rejects the envelope for carrying a
  * signature it was not asked for. */
-export async function submit(method, args, signers, contractId = CFG.escrow) {
+export async function submit(method, args, signers, contractId = CFG.escrow, meta = null) {
   const S = sdkSync();
   const server = rpcServer();
   const source = await server.getAccount(signers[0].publicKey());
@@ -141,8 +142,14 @@ export async function submit(method, args, signers, contractId = CFG.escrow) {
       }
     }
   }
+  // written down before the signature: the hash covers the transaction body, so this is the hash the
+  // network will answer with, and an answer that never comes must not be able to erase the attempt
+  const attempt = recordAttempt({
+    side: (meta && meta.side) || method, contract: contractId, network: CFG.passphrase,
+    paymentId: meta && meta.paymentId, quoteHash: meta && meta.quoteHash, amount: meta && meta.amount, prepared,
+  });
   prepared.sign(signers[0]);
-  return sendSigned(prepared);
+  return sendSigned(prepared, attempt);
 }
 
 /* A transaction this session already submitted. The escrow settles a payment once, but a second
@@ -250,7 +257,7 @@ export function readHostFailure(got) {
   return out;
 }
 
-export async function sendSigned(prepared) {
+export async function sendSigned(prepared, attempt = null) {
   const S = sdkSync();
   const server = rpcServer();
   // The one call whose failure is ambiguous. If the request never reached the network nothing was
@@ -263,6 +270,8 @@ export async function sendSigned(prepared) {
     const err = new Error("this page could not tell whether the transaction reached the network: " + horizonErrorText(e)
       + ". It may have been submitted. Check the payment's status first, and send again only if the ledger does not show it.");
     err.unknown = true;
+    // the attempt stays written down as pending: this is the case the record exists for
+    if (attempt) settleAttempt(attempt.id, "pending", { why: "the network did not answer the send" });
     throw err;
   }
   if (sent.status === "ERROR") {
@@ -270,6 +279,8 @@ export async function sendSigned(prepared) {
     // a duplicate of a transaction this session already sent is not a new send: say so, and let the
     // page name the transaction it already has instead of implying this click produced it
     if (sent.hash && SENT.has(String(sent.hash))) { error.hash = sent.hash; error.alreadySent = true; }
+    // the network answered with a refusal, so this attempt did not land and cannot land later
+    if (attempt) settleAttempt(attempt.id, "refused", { why: "the network refused the transaction before it could land" });
     throw error;
   }
   let got = await server.getTransaction(sent.hash);
@@ -318,11 +329,14 @@ export async function sendSigned(prepared) {
     // the sentence it can offer the reader is the reason, without the transaction link twice
     err.landed = true;
     err.detail = reason || cause || null;
+    // landed and failed: in the ledger, which is not the same as "did not land"
+    if (attempt) settleAttempt(attempt.id, "landed", { successful: false, hash: sent.hash, ledger: got.ledger || null, why: "the transaction is in the ledger and it failed" });
     throw err;
   }
   let returned = null;
   try { if (got.returnValue) returned = S.scValToNative(got.returnValue); } catch (e) { returned = null; }
   SENT.add(String(sent.hash));
+  if (attempt) settleAttempt(attempt.id, "landed", { successful: true, hash: sent.hash, ledger: got.ledger || null, why: "the transaction is in the ledger and it succeeded" });
   return { hash: sent.hash, returned };
 }
 
@@ -1031,7 +1045,7 @@ export async function destinationProblem(dest) {
  * is simulated, and the signature and the send follow straight after. Nothing pads the footprint with
  * the next few payment keys: that would hide the reason instead of removing it, and nothing is resent
  * automatically when the race is lost: the reader is told, and the second attempt is theirs to press. */
-async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress }) {
+async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress, meta }) {
   const S = sdkSync();
   const server = rpcServer();
   const contract = new S.Contract(CFG.escrow);
@@ -1071,14 +1085,18 @@ async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddre
 
   const covered = coverNonce(prepared, recipientAddress, entryNonce(recipientEntry));
   if (!covered) throw new Error("this transaction could not declare the recipient's signature nonce, so the network would refuse it");
+  const attempt = recordAttempt({
+    side: "lock", contract: CFG.escrow, network: CFG.passphrase,
+    paymentId: null, quoteHash: meta && meta.quoteHash, amount: meta && meta.amount, prepared: covered,
+  });
   covered.sign(senderKeypair);
-  return sendSigned(covered);
+  return sendSigned(covered, attempt);
 }
 
-export async function submitLock({ args, recipientEntry, senderKeypair }) {
+export async function submitLock({ args, recipientEntry, senderKeypair, meta }) {
   const recipientAddress = entryAddress(recipientEntry);
   if (!recipientAddress) throw new Error("that code carries no address signature");
-  return lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress });
+  return lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress, meta });
 }
 
 /* The reader's own second attempt.
@@ -1087,10 +1105,10 @@ export async function submitLock({ args, recipientEntry, senderKeypair }) {
  * sent on the reader's behalf, because a signature and a send are theirs to approve. The page says
  * what happened, shows the transaction that failed, and offers this function behind a button. Nothing
  * runs until that button is pressed, and then it runs once. */
-export async function signLockAgain({ args, recipientEntry, senderKeypair }) {
+export async function signLockAgain({ args, recipientEntry, senderKeypair, meta }) {
   const recipientAddress = entryAddress(recipientEntry);
   if (!recipientAddress) throw new Error("that code carries no address signature");
-  return lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress });
+  return lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress, meta });
 }
 
 export async function claimPayment({ id, keypair }) {
@@ -1106,11 +1124,11 @@ export async function claimPayment({ id, keypair }) {
     addr(CFG.token),
     u64(p.payoutId),
   ];
-  return submit("claim_to", args, [keypair]);
+  return submit("claim_to", args, [keypair], CFG.escrow, { side: "claim", paymentId: p.id, quoteHash: p.quoteHash });
 }
 
 export async function reclaimPayment({ id, keypair }) {
-  return submit("reclaim", [u64(Number(id))], [keypair]);
+  return submit("reclaim", [u64(Number(id))], [keypair], CFG.escrow, { side: "reclaim", paymentId: id });
 }
 
 /* -------------------------------------------------------------- the request */

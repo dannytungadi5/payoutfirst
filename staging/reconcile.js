@@ -8,6 +8,7 @@ const RPC = "https://soroban-testnet.stellar.org";
  * never assumes the floor was early enough: coverage is decided by where the scan actually started, and
  * both ledgers are printed with the totals. */
 const SCAN_FLOOR = 6430000;
+const HORIZON = "https://horizon-testnet.stellar.org";
 const DEFAULTS = {
   escrow: "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   token: "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
@@ -236,7 +237,7 @@ function legShares(total, legs) {
   return out;
 }
 
-function render(events, escrow, treasury) {
+function render(events, escrow, treasury, nowSec) {
   const { locks, claims, transfers, reclaims } = readEvents(events);
   const byTx = new Map();
   for (const t of transfers) {
@@ -249,7 +250,7 @@ function render(events, escrow, treasury) {
   // settled net and what the settlements actually paid are the two numbers that must agree.
   // Payments still locked, and payments already reclaimed, are counted on their own line and
   // never folded into a shortfall: nothing is missing while a payment is simply not due yet.
-  let settledNet = 0n, paid = 0n, stillLocked = 0n, reclaimedTotal = 0n, feePaid = 0n;
+  let settledNet = 0n, paid = 0n, stillLocked = 0n, expiredTotal = 0n, reclaimedTotal = 0n, feePaid = 0n;
 
   for (const [payoutId, lock] of locks) {
     const claim = claims.get(payoutId) || null;
@@ -261,8 +262,13 @@ function render(events, escrow, treasury) {
       st = "RECLAIMED";
       if (reclaimed.amount !== null) reclaimedTotal += N(reclaimed.amount);
     } else if (!claim) {
-      st = "LOCKED";
-      if (lock.net !== null) stillLocked += N(lock.net);
+      // A payment with no claim and no reclaim is not automatically "not due yet": the escrow holds
+      // it until its deadline, and after that deadline the contract itself answers EXPIRED and the
+      // sender may reclaim. Reading only the lock and claim events called every one of those LOCKED
+      // and counted them under "not due yet", which is the opposite of what the ledger says.
+      const past = nowSec !== null && lock.deadline !== null && Number(lock.deadline) <= nowSec;
+      st = past ? "EXPIRED" : "LOCKED";
+      if (lock.net !== null) { if (past) expiredTotal += N(lock.net); else stillLocked += N(lock.net); }
     } else {
       shares = legShares(N(claim.amount), legs);
       const inTx = byTx.get(claim.tx) || [];
@@ -305,6 +311,7 @@ function render(events, escrow, treasury) {
     `<span>paid to the legs <b>${XLM(paid)}</b></span>` +
     `<span>difference <b>${XLM(paid - settledNet)}</b></span>` +
     `<span>still locked, not due yet <b>${XLM(stillLocked)}</b></span>` +
+    `<span>expired, not reclaimed yet <b>${XLM(expiredTotal)}</b></span>` +
     `<span>reclaimed <b>${XLM(reclaimedTotal)}</b></span>` +
     (treasury ? `<span>fee to the treasury <b>${XLM(feePaid)}</b></span>` : "") +
     `<span>records <b>${rows.length}</b></span>`;
@@ -314,7 +321,7 @@ function render(events, escrow, treasury) {
   for (const [id, r] of reclaims) lines.push(`reclaim  ledger ${r.ledger}  payout ${id}  returned ${XLM(r.amount)}  tx ${r.tx}`);
   for (const t of transfers) lines.push(`transfer ledger ${t.ledger}  ${t.from} → ${t.to}  ${XLM(t.amount)}  tx ${t.tx}`);
   $("events").textContent = lines.join("\n") || "no events";
-  return { payouts: rows.length, states: rows.map((r) => r.st), settledNet, paid, stillLocked };
+  return { payouts: rows.length, states: rows.map((r) => r.st), settledNet, paid, stillLocked, expiredTotal, nowSec };
 }
 
 async function reconcile() {
@@ -409,7 +416,17 @@ async function reconcile() {
       if (from > latest.sequence) break;
     }
     const usable = events.filter((e) => e.inSuccessfulContractCall !== false);
-    const summary = render(usable, escrow, treasury);
+    // A payment with no claim is only "not due yet" while its deadline is still ahead, and the only
+    // clock that decides that is the ledger's. The contract answers EXPIRED from the same number, so
+    // the page reads the closing time of the newest ledger once per scan and uses it for every row.
+    // Without it (the read failed) the page says so rather than guessing in either direction.
+    let nowSec = null;
+    try {
+      const head = await fetch(HORIZON + "/ledgers/" + latest.sequence).then((r) => r.json());
+      const t = Date.parse(head.closed_at);
+      if (Number.isFinite(t)) nowSec = Math.floor(t / 1000);
+    } catch (e) { nowSec = null; }
+    const summary = render(usable, escrow, treasury, nowSec);
     $("sourceTag").textContent = "LIVE SCAN";
     $("eventsTag").textContent = "LIVE FROM RPC";
     // the round cap is a second way to stop before the end: say so, instead of letting the

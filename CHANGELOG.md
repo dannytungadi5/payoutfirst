@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.0.51 - 2026-12-27
+
+- A lock, claim or reclaim whose send never answered was held off by a flag in memory, and any
+  successful read of something else cleared it. A successful read of the payment does not prove the
+  send did not land, and a reload forgot the press entirely. Every send now writes the attempt down
+  before the signature: the transaction's own hash, the network and contract, the payment or quote it
+  was for, and the transaction's own maxTime from its timebounds. The controls stay off while that
+  record is unanswered, across reloads, and only the ledger settles it: a hash found in the history
+  means it landed (a failed transaction landed and failed, which is not the same as not landing), and
+  "it did not land" needs both a confirmed ledger closed after that maxTime and a history that reaches
+  back past the attempt. Anything else stays unknown, including a transaction with no readable time
+  limit, and the page says so instead of guessing (`staging/pf-attempts.js`, `staging/pf-peer.js`,
+  `staging/send.js`, `staging/receive.js`, `staging/payoutfirst-embed.js`).
+- `/reconcile` read only the lock and claim events, so every payment past its deadline and not yet
+  reclaimed was called LOCKED and counted under "still locked, not due yet": on the page a juror opens
+  to check correctness, seven payments the contract answers EXPIRED were reported as not due. The page
+  now reads the closing time of the newest ledger and separates EXPIRED from LOCKED, with its own
+  total line (`staging/reconcile.js`).
+- The reclaim button stayed on screen, greyed, after a payment had been reclaimed: it was hidden on
+  ownership alone. It is hidden unless the money is still held (`staging/send.js`).
+- `scripts/attempt_checks.mjs` drives the rule branch by branch without a network, and
+  `scripts/error_checks.mjs` checks the controls each surface leaves off, not only the sentences.
+
 ## v1.0.50 - 2026-12-27
 
 - A lock whose send never answered said the status was unknown and then left the lock button lit. The
