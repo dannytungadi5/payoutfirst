@@ -2,6 +2,10 @@
 
 # Changelog
 
+## v1.0.36 - 2026-12-27
+
+- The receipt page compared the receipt's payout id with the destination's muxed id only. This escrow records the payout id as its own field, so payment 12's receipt was failed on that one line while every other value agreed: the "valid v2 receipt" button showed INVALID for a receipt the verifier reads as VALID. The page now reads the field the contract answers and treats zero or absent as "no payout id", so a receipt that names none is not failed by a 0 either (`staging/receipt.js`).
+
 ## v1.0.35 - 2026-12-27
 
 - The receipt page's "valid v2 receipt" button showed INVALID, and had since it was written: its sample was a copy of `evidence/receipt-8-v2.json`, whose escrow field had been rewritten to this build's escrow without re-signing, so the signature covered neither the payload in the file nor the v1 one. The button now loads payment 12's signed receipt, the one the verifier reads as VALID, and its comment says so (`staging/receipt.js`).

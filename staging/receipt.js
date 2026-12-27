@@ -536,7 +536,13 @@ async function run() {
     matches = compare("Channel", p.channel, view.route, routeName) && matches;
     matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
     matches = compare("Payout address (the destination the lock records, and the field the verdict keys on)", p.payout_address, view.dest) && matches;
-    matches = compare("Payout id (muxed id)", p.payout_id === undefined ? null : p.payout_id, view.dest_muxed_id) && matches;
+    // This escrow records the payout id as its own field; an older build folded it into the
+    // destination's muxed id. Read whichever the contract answers, and treat zero or absent as
+    // "this payment carries no payout id", so a receipt that names none is not failed by a 0.
+    const noId = (v) => v === undefined || v === null || String(v) === "0";
+    const chainPayoutId = noId(view.payout_id) ? (noId(view.dest_muxed_id) ? null : view.dest_muxed_id) : view.payout_id;
+    const receiptPayoutId = noId(p.payout_id) ? null : p.payout_id;
+    matches = compare("Payout id (or the muxed id an older build folded into the destination)", receiptPayoutId, chainPayoutId) && matches;
     const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
     matches = compare("Payout legs (the whole split, compared as a list; the destination above is the separate top-level field)", legsKey(p.legs), legsKey(view.legs)) && matches;
     matches = compare("Recipient account", p.account, view.recipient) && matches;
