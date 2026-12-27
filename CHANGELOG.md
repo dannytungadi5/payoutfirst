@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.81 - 2026-12-28
+
+- Wrapping only a ledger's digits left the word itself free to break inside the monospace cell:
+  "ledg / er 6464970" in the pilot's evidence table. The `nowrap` span now carries "ledger" and the
+  number together, on `/policy` and in the pilot's table, so the pair moves to the next line whole; the
+  hash beside it still breaks. `check_deployment.py` still reads the ledger a page prints - with a
+  deliberately wrong number it reports which page and which ledger disagree.
+
 ## v1.0.80 - 2026-12-28
 
 - `scripts/verify_receipt.py` exited 1 for `http.client.IncompleteRead`. It is not an `OSError`, its

@@ -1,6 +1,6 @@
 {
-  "tag": "v1.0.80",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.80",
-  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release makes the verifier say UNRESOLVED instead of INVALID when it cannot reach a verdict, and finishes four page details. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
-  "commit": "e047f8e88b289bbe5919858cb9fd52f9848d5d60"
+  "tag": "v1.0.81",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.81",
+  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release keeps the word 'ledger' with its number on a narrow screen, so a ledger a judge is asked to match reads as one phrase. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
+  "commit": "727538a0ae009a35781e141923aa8f7d113e558e"
 }
