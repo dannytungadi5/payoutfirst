@@ -229,7 +229,7 @@
   "staging": {
     "url": "https://payoutfirst-b-staging.pages.dev",
     "project": "payoutfirst-b-staging",
-    "note": "deployed by direct upload, so the site is the staging/ folder only: the demo faucet under functions/api/ is not part of a direct upload and is missing there until the project is connected to the repository or the functions are deployed with wrangler"
+    "note": "deployed with wrangler so functions/api/ is part of the deployment; the project, its KV namespace and its D1 database belong to this build only"
   },
   "faucet": {
     "account": "GDG6VC3VFKK47JZKEK5RSU5FTIP2VVKJ7XCOQ4QUETAKJCXW56RURHMB",
@@ -242,6 +242,15 @@
     "proof_trustline_tx": "5db94e989b28f894ed77477384f7086d9941941520b4e7465038e9c59b832aa4",
     "proof_payment_tx": "f84ffe4dbca70e8c35a7ea865fe47d24fe602acc70cd12290a617166ffcfb325",
     "proof_payment_ledger": 6463867,
-    "proof_balance": "0.1500000"
+    "proof_balance": "0.1500000",
+    "endpoint": "https://payoutfirst-b-staging.pages.dev/api/faucet",
+    "pages_project": "payoutfirst-b-staging",
+    "kv_namespace_used": "649671657b23459c93ef4b2b7ede8fa5",
+    "d1_database": "b0012317-b136-4412-8333-f423673d8863",
+    "endpoint_proof_wallet": "GASUDC4EQVI4TF3RJGJLVOMHYBIQIQ5V3T2ULOMQ5AO5WWO3AYP7UNER",
+    "endpoint_proof_tx": "efa6f1713561bf4616552e676b95ed4743b6bd7a01fb7c953bd2911049173395",
+    "endpoint_proof_ledger": 6464095,
+    "endpoint_proof_balance": "0.1500000",
+    "pubkey_status": "200 on https://payoutfirst-b-staging.pages.dev/api/pubkey"
   }
 }
