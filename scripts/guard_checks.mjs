@@ -133,8 +133,10 @@ check(/const WALLET_WAIT_MS = \d+/.test(peer) && !/for \(let i = 0; i < 20/.test
 check(/the wallet is saved in this browser: press Retry funding/.test(peer) || /The wallet is saved in this browser: press Retry funding/.test(peer),
   "and a wait that runs out says what the reader can do");
 check(/\$\("fund"\)\.hidden = false;/.test(send), "the sender page puts Retry funding back when the wallet step fails");
-check(/const FUND_BUDGET_MS = 45000/.test(send) && /Promise\.race\(\[createWalletWork\(\), walletBudget\(\)\]/.test(send),
+check(/const FUND_BUDGET_MS = 45000/.test(send) && /Promise\.race\(\[createWalletWork\(note, live\), walletBudget\(\)\]/.test(send),
   "and the whole wallet step runs under that budget, not just one stage of it");
+check(/let walletRuns = 0/.test(send) && /const live = \(\) => run === walletRuns/.test(send) && /if \(!live\(\)\) return;/.test(send),
+  "and a run that has timed out cannot write over the sentence with a later progress line");
 check(/withDeadline\(horizon\(\)\.loadAccount\(publicKey\), 20000/.test(peer), "the balance read has a deadline");
 check((peer.match(/withDeadline\(horizon\(\)\.loadAccount/g) || []).length >= 3, "and so does every account read the wallet setup waits on");
 
