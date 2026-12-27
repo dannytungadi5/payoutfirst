@@ -16,11 +16,11 @@ import { explainContractError } from "./pf-errors.js";
  */
 
 export const CFG = {
-  escrow: "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
-  token: "CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN",
+  escrow: "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+  token: "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
   account: "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
   tokenCode: "PFT",
-  tokenIssuer: "GD6HDZQPEQOQZHOCALTMB5OIDESNW5HQHQQC3W6DIIZHMUI6FZA7SPJZ",
+  tokenIssuer: "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
   horizon: "https://horizon-testnet.stellar.org",
   rpc: "https://soroban-testnet.stellar.org",
   friendbot: "https://friendbot.stellar.org",
@@ -572,7 +572,7 @@ export function randomBytes(n = 32) {
 /* The nine arguments of lock(), in the order the contract declares them. Both pages build them
  * from the same function, and the recipient's page rebuilds them from the request, so the two
  * sides cannot disagree about a single byte. */
-export function lockArgs({ sender, recipient, net, route, quoteHash, deadline, legs, dest }) {
+export function lockArgs({ sender, recipient, net, route, quoteHash, deadline, legs, dest, floor, payoutId }) {
   return [
     addr(sender),
     addr(recipient),
@@ -583,7 +583,17 @@ export function lockArgs({ sender, recipient, net, route, quoteHash, deadline, l
     u64(deadline),
     legsScVal(legs || [[recipient, 10000]]),
     addr(dest || recipient),
+    i128(floor || 0),
+    u64(payoutId),
   ];
+}
+
+/* The payout id a request is bound to. It is taken from the quote the two sides already share, so
+ * the recipient does not have to invent one and two payments can never carry the same id. */
+export function payoutIdFor(quoteHex) {
+  const hex = String(quoteHex || "").slice(0, 16).padEnd(16, "0");
+  const value = BigInt("0x" + hex) & 0x7fffffffffffffffn;
+  return value === 0n ? 1n : value;
 }
 
 /* ------------------------------------------------------------- auth entries */
@@ -681,6 +691,8 @@ export function describeLock(entry) {
     deadline: Number(nat[6]),
     legs: legList,
     dest: String(nat[8]),
+    floor: Number(nat[9] || 0),
+    payoutId: String(nat[10]),
     signer: entryAddress(entry),
     expiresAtLedger: entryExpiry(entry),
   };
@@ -714,6 +726,8 @@ export function termsFromLock(lock, fee, total) {
     deadline: Number(lock.deadline),
     legs: (lock.legs || []).map((l) => ({ to: String(l.to), bps: Number(l.bps) })),
     dest: lock.dest,
+    floor: Number(lock.floor || 0),
+    payoutId: String(lock.payoutId),
   };
 }
 
@@ -725,7 +739,7 @@ export function termsText(t) {
     String(t.net), String(t.route), String(t.fee), String(t.total),
     String(t.quoteHash), String(t.deadline),
     (t.legs || []).map((l) => [String(l.to), Number(l.bps)]),
-    String(t.dest),
+    String(t.dest), String(t.floor || 0), String(t.payoutId),
   ]);
 }
 
@@ -760,6 +774,8 @@ export function termsAgainstLock(t, lock) {
   const a = (t.legs || []).map((l) => String(l.to) + ":" + Number(l.bps)).join(",");
   const b = (lock.legs || []).map((l) => String(l.to) + ":" + Number(l.bps)).join(",");
   if (a !== b) bad.push("split");
+  eq("floor", Number(t.floor || 0), Number(lock.floor || 0));
+  eq("payout id", String(t.payoutId), String(lock.payoutId));
   if (Number(t.total) !== Number(t.net) + Number(t.fee)) bad.push("total");
   return bad;
 }

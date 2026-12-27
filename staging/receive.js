@@ -393,6 +393,20 @@ async function signLock() {
     if (total !== net + fee) {
       throw new Error("the contract answered with a fee and a total that do not add up for " + (PF.CFG.routeNames[route] || route) + ". Nothing was signed and nothing was sent; try again in a moment, and if it keeps happening the contract's channel table is what needs a look.");
     }
+    // The floor is the recipient's own number: the least this payment may pay them. It is signed
+    // with the rest of the quote, and the contract refuses a lock below it.
+    const floorField = $("floor") ? $("floor").value.trim() : "";
+    let floor = 0;
+    if (floorField) {
+      const asNumber = Number(floorField);
+      if (!Number.isFinite(asNumber) || asNumber < 0) {
+        throw new Error("the floor has to be a number of PFT, zero or more. Nothing was signed and nothing was sent.");
+      }
+      floor = Math.floor(asNumber * 1e7);
+      if (floor > Number(state.request.net)) {
+        throw new Error("your floor is more than the " + PF.pft(Number(state.request.net)) + " " + PF.CFG.tokenCode + " being sent, so the contract would refuse this lock. Lower the floor or ask for a larger payment; nothing was signed and nothing was sent.");
+      }
+    }
     const args = PF.lockArgs({
       sender: state.request.sender,
       recipient: state.wallet.publicKey,
@@ -402,6 +416,8 @@ async function signLock() {
       deadline: Number(state.request.deadline),
       legs,
       dest: state.wallet.publicKey,
+      floor,
+      payoutId: PF.payoutIdFor(state.request.quote),
     });
     const { entry, expiresAtLedger } = await PF.signLockEntry({ keypair: kp, args });
     const lock = PF.describeLock(entry);

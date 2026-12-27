@@ -155,38 +155,62 @@
       },
       "claim_ok": true
     },
-    "reclaim": {
+    "floor_refusal": {
+      "net": 100000000,
+      "floor": 150000000,
+      "payout_id": 106,
+      "quote_hash": "b8649789f40846acbbba756d3548b78bf9c2680efbcd70304c17b6040d35f53e",
+      "accepted": false,
+      "contract_error": "HostError: Error(Contract, #18)",
+      "note": "a lock whose net is below the floor the recipient set; refused before any money moves, so no transaction was submitted"
+    },
+    "reclaim2": {
       "channel": "bank",
       "net": 400000000,
       "floor": 0,
-      "payout_id": 104,
-      "legs": [
-        {
-          "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
-          "bps": 10000,
-          "min_net": 0
-        }
-      ],
-      "quote_hash": "5fa6afb09e08ea310b1052e15d0ee7cac96ee9f4d44b5f59a4242e81ff789852",
-      "deadline": 1798338436,
+      "payout_id": 114,
+      "quote_hash": "2301d96e6aab008fe787d60256e59010b2ac48af76ca73b325303434daa2e4aa",
+      "deadline": 1798338591,
+      "payment_id": 7,
       "lock": {
-        "hash": "1a5093264487a1387f03b7e4a305f03e539d9ce47519999432eba112914f2d44",
-        "ledger": 6462941,
+        "hash": "d69bedcd0c16da66b7bc298d97665de45a3f8fa4d3c16f271dacd8f14e22bc68",
+        "ledger": 6462973,
         "successful": true,
-        "created_at": "2026-12-27T02:26:05Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/1a5093264487a1387f03b7e4a305f03e539d9ce47519999432eba112914f2d44"
+        "created_at": "2026-12-27T02:28:45Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/d69bedcd0c16da66b7bc298d97665de45a3f8fa4d3c16f271dacd8f14e22bc68"
       },
       "lock_ok": true,
-      "payment_id": 5,
-      "fee": 5000000,
-      "claim": {
-        "hash": "3c2c020e07a70b0d2c6f4876085e51f932d713094bdf80f5cd705071afb573fb",
-        "ledger": 6462955,
+      "reclaim": {
+        "hash": "49379703cefe2039b178ed569f966a10a5016e679d95f67b9c58ef4a7e0251fa",
+        "ledger": 6462995,
         "successful": true,
-        "created_at": "2026-12-27T02:27:15Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/3c2c020e07a70b0d2c6f4876085e51f932d713094bdf80f5cd705071afb573fb"
+        "created_at": "2026-12-27T02:30:35Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/49379703cefe2039b178ed569f966a10a5016e679d95f67b9c58ef4a7e0251fa"
       },
-      "claim_ok": true
+      "reclaim_ok": true
+    },
+    "cosign_refusal": {
+      "payment_id": 8,
+      "payout_id": 108,
+      "net": 300000000,
+      "lock": {
+        "hash": "ee456ddb50f5bf5baa19bb6c998dc3af81cde134882effe3057955cd2aa9ebfa",
+        "ledger": 6462976,
+        "successful": true,
+        "created_at": "2026-12-27T02:29:00Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/ee456ddb50f5bf5baa19bb6c998dc3af81cde134882effe3057955cd2aa9ebfa"
+      },
+      "claim": {
+        "hash": "1f07cbe363f1ecd28b114ff94f22e76af0e0ee1fd82e2e5bcce9f0cbca790236",
+        "ledger": 6462977,
+        "successful": false,
+        "created_at": "2026-12-27T02:29:05Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/1f07cbe363f1ecd28b114ff94f22e76af0e0ee1fd82e2e5bcce9f0cbca790236"
+      },
+      "accepted": false,
+      "contract_error": "{\"fee_charged\":\"14227\",\"result\":{\"tx_failed\":[{\"op_inner\":{\"invoke_host_function\":\"trapped\"}}]},\"ext\":\"v0\"}",
+      "note": "a claim sent by the sender with no signature from the recipient; refused, so no transaction was submitted"
     }
-  }
+  },
+  "wasm_hash": "518211f170cebeebb969da36c8fa61012be04ed981511666162469cdb3411ab8"
 }

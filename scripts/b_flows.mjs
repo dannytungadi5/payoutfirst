@@ -181,8 +181,91 @@ async function claimExisting() {
   }
 }
 
+async function refusalFloor() {
+  if (state.flows.floor_refusal) return;
+  const sender = keypair("sender"), recipient = keypair("recipient");
+  const dest = keys["payout-destination"].public_key;
+  const deadlineAt = Math.floor(Date.now() / 1000) + 3600;
+  const res = await invoke("lock",
+    [addr(sender.publicKey()), addr(recipient.publicKey()), addr(token), i128(100_000_000), sym("bank"),
+     b32(qhash("floor-refusal")), u64(deadlineAt), legsVal([[dest, 10000, 0]]), addr(dest),
+     i128(150_000_000), u64(106)],
+    { source: sender, signers: [sender, recipient] });
+  state.flows.floor_refusal = {
+    net: 100_000_000, floor: 150_000_000, payout_id: 106, quote_hash: qhash("floor-refusal"),
+    accepted: res.ok, contract_error: res.error || null,
+    note: "a lock whose net is below the floor the recipient set; refused before any money moves, so no transaction was submitted",
+  };
+  save();
+  console.log("floor_refusal accepted=", res.ok, res.error || "");
+}
+
+async function refusalCosign() {
+  if (state.flows.cosign_refusal) return;
+  const sender = keypair("sender"), recipient = keypair("recipient");
+  const dest = keys["payout-destination"].public_key;
+  const deadlineAt = Math.floor(Date.now() / 1000) + 3600;
+  const seed = "cosign";
+  const legs = [[dest, 10000, 0]];
+  const lockRes = await invoke("lock",
+    [addr(sender.publicKey()), addr(recipient.publicKey()), addr(token), i128(300_000_000), sym("bank"),
+     b32(qhash(seed)), u64(deadlineAt), legsVal(legs), addr(dest), i128(0), u64(108)],
+    { source: sender, signers: [sender, recipient] });
+  if (!lockRes.ok) { console.log("cosign lock failed", lockRes.error); return; }
+  const count = await readCount();
+  const fee = (300_000_000n * 125n) / 10000n;
+  // The sender signs the settlement. The recipient never does, so there is no co-signature.
+  const claimRes = await invoke("claim_to",
+    [u64(count), addr(dest), b32(qhash(seed)), i128(300_000_000), i128(fee), u64(deadlineAt),
+     legsVal(legs), addr(token), u64(108)],
+    { source: sender, signers: [sender] });
+  state.flows.cosign_refusal = {
+    payment_id: Number(count), payout_id: 108, net: 300_000_000,
+    lock: await txRecord(lockRes.hash),
+    claim: await txRecord(claimRes.hash),
+    accepted: claimRes.ok, contract_error: claimRes.error || null,
+    note: "a claim sent by the sender with no signature from the recipient; refused, so no transaction was submitted",
+  };
+  save();
+  console.log("cosign_refusal accepted=", claimRes.ok, claimRes.error || "");
+}
+
+async function reclaimFlow() {
+  const entry = state.flows.reclaim2;
+  if (!entry) {
+    const sender = keypair("sender"), recipient = keypair("recipient");
+    const dest = keys["payout-destination"].public_key;
+    const deadlineAt = Math.floor(Date.now() / 1000) + 70;
+    const seed = "reclaim2-lock";
+    const res = await invoke("lock",
+      [addr(sender.publicKey()), addr(recipient.publicKey()), addr(token), i128(400_000_000), sym("bank"),
+       b32(qhash(seed)), u64(deadlineAt), legsVal([[dest, 10000, 0]]), addr(dest), i128(0), u64(114)],
+      { source: sender, signers: [sender, recipient] });
+    if (!res.ok) { console.log("reclaim lock failed", res.error); return; }
+    state.flows.reclaim2 = {
+      channel: "bank", net: 400_000_000, floor: 0, payout_id: 114, quote_hash: qhash(seed),
+      deadline: deadlineAt, payment_id: Number(await readCount()),
+      lock: await txRecord(res.hash), lock_ok: true,
+    };
+    save();
+    console.log("reclaim2 locked, deadline", deadlineAt);
+    return;
+  }
+  if (entry.reclaim) return;
+  if (Math.floor(Date.now() / 1000) < entry.deadline + 5) { console.log("reclaim2 not due yet"); return; }
+  const sender = keypair("sender");
+  const res = await invoke("reclaim", [u64(entry.payment_id)], { source: sender, signers: [sender] });
+  entry.reclaim = await txRecord(res.hash);
+  entry.reclaim_ok = res.ok;
+  entry.reclaim_error = res.error;
+  save();
+  console.log("reclaim2", res.ok, entry.reclaim && entry.reclaim.hash);
+}
+
 async function main() {
   if (process.argv[2] === "claims") { await claimExisting(); return; }
+  if (process.argv[2] === "refusals") { await refusalFloor(); await refusalCosign(); return; }
+  if (process.argv[2] === "reclaim") { await reclaimFlow(); return; }
   const dest = keys["payout-destination"].public_key;
   const recipient = keys.recipient.public_key;
   await lockFlow("bank", { channel: "bank", net: 2_000_000_000, bps: 125, floor: 1_500_000_000, payoutId: 101, legs: [[dest, 10000, 0]] });
