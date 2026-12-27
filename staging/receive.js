@@ -771,8 +771,11 @@ async function boot() {
       say($("floor-log"), "read the request you were sent first, in step 02: the floor is a number of PFT to compare with that amount.", "bad");
       return;
     }
+    // "half again" in the token's smallest unit: net is a count of stroops, so half of it is rounded
+    // up to the next stroop and no float multiply on a decimal amount can turn the promise into
+    // something else for a small payment.
     const net = Number(state.request.net);
-    const above = Math.ceil(net * 1.5);
+    const above = net + Math.ceil(net / 2);
     $("floor").value = PF.pft(above);
     say($("floor-log"), "your floor is now " + PF.pft(above) + " " + PF.CFG.tokenCode + " against a payment of " + PF.pft(net) + " " + PF.CFG.tokenCode + ". Press Sign this lock: this page stops you first, and the button it offers signs it anyway so the contract itself can refuse it with BelowFloor (#18).", "bad");
   });

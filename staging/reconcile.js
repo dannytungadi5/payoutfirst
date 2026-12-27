@@ -17,6 +17,8 @@ const XLM = (n) => n === null || n === undefined ? "—" : (Number(n) / 1e7).toF
 const S = window.StellarSdk;
 
 let rpcId = 0;
+// set once the reader edits the ledger window, so the default can be recomputed on every scan
+let windowTouched = false;
 async function rpcCall(method, params) {
   const res = await fetch(RPC, {
     method: "POST",
@@ -320,7 +322,8 @@ async function reconcile() {
   $("run").disabled = true;
   const escrow = $("escrow").value.trim() || DEFAULTS.escrow;
   const token = $("token").value.trim() || DEFAULTS.token;
-  const back = Number($("window").value || 3000);
+  // the window is read after the latest ledger is, so the default is computed from the chain at the
+  // moment of the click instead of from the value the page filled in at load time
   // the page size is 200 in normal use. ?limit=N lowers it so the "page came back full and the
   // endpoint would not advance inside that ledger" case can be exercised on purpose.
   // This endpoint ignores a limit under 100 and always cuts a page at 100 events, so 100 is the real
@@ -333,6 +336,12 @@ async function reconcile() {
     let treasury = null;
     try { treasury = await readTreasury(escrow); } catch (e) { treasury = null; }
     const latest = await rpcCall("getLatestLedger", {});
+    // The default window means "everything since the scan floor", and the floor is a fixed ledger, so
+    // the range is worked out here, from the latest ledger at this moment. Reading it from the input
+    // that was filled at load time let the chain advance in between, and the printed start then named
+    // a range the scan had not used. A window the reader has edited is kept exactly as typed.
+    const back = windowTouched ? Number($("window").value || 3000) : Math.max(1, latest.sequence - SCAN_FLOOR);
+    if (!windowTouched) $("window").value = String(back);
     const startLedger = Math.max(1, latest.sequence - back);
     // This endpoint does not page by cursor when startLedger is sent: it answers the same first
     // page again, and it refuses a cursor on its own ("startLedger must be positive"). So the page
@@ -447,6 +456,7 @@ async function reconcile() {
 }
 
 $("run").addEventListener("click", reconcile);
+$("window").addEventListener("input", () => { windowTouched = true; });
 $("escrow").value = DEFAULTS.escrow;
 $("token").value = DEFAULTS.token;
 renderRecorded();

@@ -224,6 +224,92 @@ def check_build_stamp():
 SKIP_SERVED = {"_redirects", "_headers"}
 
 
+def check_judge_links():
+    """Every transaction the judge page links must have invoked this build's escrow.
+
+    Those five refusal links were hardcoded once and stayed behind when the deployment moved: they
+    were real transactions that invoked the earlier escrow, so the page showed a judge five hashes
+    that prove nothing about this build, next to ledger numbers from that other chain history. A link
+    is checked against the transaction's own operation rather than against the words around it, and
+    the ledger the page prints beside a hash has to be the ledger that transaction landed in.
+    """
+    print("Transactions linked from the judge page")
+    with open(MANIFEST) as handle:
+        escrow = (json.load(handle).get("escrow_contract") or {}).get("id")
+    with open(JUDGE, encoding="utf8") as handle:
+        text = handle.read()
+    hashes = sorted(set(re.findall(r"/tx/([0-9a-f]{64})", text)))
+    if not hashes:
+        print("  the judge page links no transactions")
+        return 1
+    failures = 0
+    for tx in hashes:
+        try:
+            record = get(HORIZON + "/transactions/" + tx)
+            contract = invoked_contract(tx)
+        except Exception as error:
+            print("  %s…  could not be read: %s" % (tx[:12], error))
+            failures += 1
+            continue
+        ledger = record.get("ledger")
+        ok = contract == escrow
+        print("  %s…  ledger %-8s %s" % (tx[:12], ledger,
+              "invoked this build's escrow" if ok else "invoked %s, not this build" % (contract or "no contract")))
+        if not ok:
+            failures += 1
+        for printed in re.findall(r"%s[^<]{0,200}?ledger (\d{7})" % re.escape(tx), text):
+            if str(printed) != str(ledger):
+                print("      the page says ledger %s, the transaction landed in %s" % (printed, ledger))
+                failures += 1
+    if failures == 0:
+        print("  %d transaction link(s) invoke this build's escrow, with the ledger the page prints" % len(hashes))
+    return failures
+
+
+def check_repository_links():
+    """Links into the repository name the pin being judged, not a branch.
+
+    main is not the branch these pages ship from and it does not carry this build's evidence files, so
+    a link to blob/main/ is a 404 for a judge who follows it. Every link that names a ref has to name
+    the tag this clone stamps, which is the same tag the pages are served from, so this check is what
+    stops a release from shipping a dead evidence link.
+    """
+    print("Links into the repository")
+    stamp_tag = ""
+    try:
+        with open(BUILD) as handle:
+            stamp_tag = str(json.load(handle).get("tag") or "")
+    except Exception as error:
+        print("  staging/build.json could not be read: %s" % error)
+        return 1
+    pattern = re.compile(r"github\.com/dannytungadi5/payoutfirst/(?:blob|tree)/([^/\"'#?]+)/")
+    staging = os.path.join(ROOT, "staging")
+    failures = 0
+    seen = 0
+    for base, _dirs, names in os.walk(staging):
+        for name in sorted(names):
+            if not name.endswith((".html", ".js")):
+                continue
+            path = os.path.join(base, name)
+            rel = os.path.relpath(path, staging).replace(os.sep, "/")
+            try:
+                with open(path, "r", encoding="utf8", errors="replace") as handle:
+                    text = handle.read()
+            except Exception as error:
+                print("  %-24s could not be read: %s" % (rel, error))
+                failures += 1
+                continue
+            for ref in sorted(set(pattern.findall(text))):
+                seen += 1
+                if ref == stamp_tag:
+                    continue
+                print("  %-24s links to %s, and this clone stamps %s" % (rel, ref, stamp_tag or "no tag"))
+                failures += 1
+    if failures == 0:
+        print("  %d repository link(s) name the tag this build stamps (%s)" % (seen, stamp_tag))
+    return failures
+
+
 def served_url(rel):
     """The URL a file in staging/ is served at, matching how Pages maps the tree."""
     if rel == "index.html":
@@ -501,6 +587,16 @@ def main():
         print("%d build stamp check(s) failed: the live site is not the tree this clone is." % stamp_failures)
         return 1
     print()
+    judge_link_failures = check_judge_links()
+    if judge_link_failures:
+        print("%d transaction link(s) on the judge page do not belong to this build." % judge_link_failures)
+        return 1
+
+    link_failures = check_repository_links()
+    if link_failures:
+        print("%d repository link(s) point at a ref this build is not." % link_failures)
+        return 1
+
     header_failures = check_headers_effect()
     if header_failures:
         print("%d header check(s) failed: the headers _headers declares are not the ones served." % header_failures)
