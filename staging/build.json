@@ -1,6 +1,6 @@
 {
-  "tag": "v1.0.79",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.79",
-  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release keeps a code identifier whole inside a pilot sentence, which is the last of the mid-word breaks in the pilot's narrow-screen layout. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
-  "commit": "7c557444e0f943a700776ada9ff546f4adcabc87"
+  "tag": "v1.0.80",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.80",
+  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release makes the verifier say UNRESOLVED instead of INVALID when it cannot reach a verdict, and finishes four page details. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
+  "commit": "e047f8e88b289bbe5919858cb9fd52f9848d5d60"
 }

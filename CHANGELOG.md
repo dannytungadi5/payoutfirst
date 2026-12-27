@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.0.80 - 2026-12-28
+
+- `scripts/verify_receipt.py` exited 1 for `http.client.IncompleteRead`. It is not an `OSError`, its
+  text matches none of the retryable markers, so it escaped `with_retry()` and reached the top of the
+  script, and 1 is the code the site tells a reader means INVALID: a connection that closed mid-body
+  would have called a valid receipt wrong. `HTTPException` (`IncompleteRead`, `RemoteDisconnected`,
+  `BadStatusLine`) is transient now, so it retries and ends as `UNRESOLVED`.
+- `main()` no longer lets any other failure leave as 1: a missing file, a file that is not JSON, extra
+  arguments and a failure inside the verifier itself each print `UNRESOLVED` and exit 2. The README
+  states the codes and that sentence is true of the new behaviour.
+- Six tests pin it in `scripts/test_verify_receipt.py`: the `IncompleteRead` reproduction at the retry
+  level and inside `verify()`, an unexpected exception in `verify()`, a missing file, a broken JSON
+  file, and two arguments.
+- `/policy` said the ledger was printed above the table while `policy.js` prints it under the table,
+  and the "origin, explained" prose row was rendered in monospace with `break-all`. Both fixed: the
+  sentence points at the ledger below, and the prose row is not monospace.
+- The pilot's evidence table printed ledger numbers without a `nowrap` span, so a number could break
+  mid-digit. Each ledger there is wrapped like the policy page's.
+- `/account` and `/pilot/differentiation` had no version footer, and the page in the subdirectory asked
+  for `./stamp.js`, which resolves to `/pilot/stamp.js` and 404s. `stamp.js` now resolves `build.json`
+  from its own URL, the subdirectory page loads `../stamp.js`, and `check_stamp_footer()` fails when a
+  page has no footer or points it at a path that is not in this tree.
+
 ## v1.0.79 - 2026-12-28
 
 - In the pilot's prose, an identifier split across lines: "read from cha / nnel_bps". `<code>` is set to
