@@ -125,13 +125,13 @@ try {
     const body = await res.json();
     check(res.status === 503, "the faucet holds less than one drip: 503", `status ${res.status} ${body.error || ""}`);
     check(body.error === "faucet empty", "and the error names the faucet, not the wallet", String(body.error));
-    check(/holds 0\.0500000 PFT and pays 0\.1500000 PFT/.test(String(body.detail)), "and says how much it holds and how much it pays");
+    check(/holds 0\.0500000 PFT and pays 0\.5000000 PFT/.test(String(body.detail)), "and says how much it holds and how much it pays");
     check(db.calls.length === 0, "and no address slot was claimed", `${db.calls.length} statement(s)`);
   }
   // 4. this IP has already had its hourly allowance: refuse, give the address slot back, send nothing
   {
     const kv = fakeKV({});
-    const db = fakeD1({ ipUsed: 5 });
+    const db = fakeD1({ ipUsed: 20 });
     let sent = 0;
     const inner = fakeFetch();
     globalThis.fetch = async (url, options = {}) => {
@@ -142,7 +142,7 @@ try {
     const body = await res.json();
     check(res.status === 429, "the IP is at its hourly limit: 429", `status ${res.status} ${body.error || ""}`);
     check(body.error === "rate limited", "and the error names the limit, not the wallet", String(body.error));
-    check(/at most 5 requests per IP per hour/.test(String(body.detail)), "and says the limit in words", String(body.detail));
+    check(/at most 20 requests per IP per hour/.test(String(body.detail)), "and says the limit in words", String(body.detail));
     check(db.calls.some((c) => /DELETE FROM faucet_address/i.test(c.sql)), "and the address slot it took is given back");
     check(sent === 0, "and nothing was sent", `${sent} transaction(s)`);
   }

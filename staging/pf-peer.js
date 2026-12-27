@@ -379,7 +379,7 @@ export async function balanceOf(publicKey) {
 }
 
 /* Friendbot for the account, a trustline so it can hold PFT, and - only when asked - the demo
- * faucet for a starting balance. The faucet sends 0.15 PFT once per address and rate-limits by IP, so
+ * faucet for a starting balance. The faucet sends 0.5 PFT once per address and rate-limits by IP, so
  * a refusal is reported as a refusal and never retried in a loop. */
 const WALLET_WAIT_MS = 25000;
 

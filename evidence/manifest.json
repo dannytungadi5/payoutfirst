@@ -1,0 +1,218 @@
+{
+  "kind": "payoutfirst.evidence.manifest.v1",
+  "canonical_escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
+  "how_this_was_built": "every file in this folder was read and hashed. names_canonical_escrow is the mechanical fact, whether the canonical escrow id appears anywhere in the bytes; canonical is the judgement evidence/README.md makes, and where the two differ the why field says why (an earlier fixture whose escrow field was rewritten names this escrow without being evidence about it).",
+  "canonical": [
+    {
+      "file": "b-net-floor.json",
+      "bytes": 10611,
+      "sha256": "abe48a79bf36c331d86625d5975369db9f6d7ecd9a9713ec1979a09d79824f47",
+      "names_canonical_escrow": true,
+      "canonical": true,
+      "why": "the five money flows and two refusals on this escrow, with a transaction for each"
+    },
+    {
+      "file": "cost-model.json",
+      "bytes": 1607,
+      "sha256": "e7fef4c1ccb7e7ea6653731b656e840cf0986c43755dc88d2f21690581b5c912",
+      "names_canonical_escrow": true,
+      "canonical": true,
+      "why": "the channel prices read from this contract, which the pilot page renders"
+    },
+    {
+      "file": "escrow-self-address.json",
+      "bytes": 1330,
+      "sha256": "ae9805a8a2f411b72548bb91c8beca47792000b226f69f08b6725794c2963323",
+      "names_canonical_escrow": true,
+      "canonical": true,
+      "why": "the escrow-authorises-itself cases, tested by real submission on this escrow"
+    },
+    {
+      "file": "receipt-12-v2.json",
+      "bytes": 1537,
+      "sha256": "48ae1c54ee9e289de283df445242374d2b1442b1de199cb9e52069f86a482f8e",
+      "names_canonical_escrow": true,
+      "canonical": true,
+      "why": "the v2 receipt for payment 12, the one the verifier reads as VALID"
+    },
+    {
+      "file": "refusals.json",
+      "bytes": 4830,
+      "sha256": "49987e1db5812eec1887ecf273a495bc25e5131d0e33086bdfb1d59bcf8d9e19",
+      "names_canonical_escrow": true,
+      "canonical": true,
+      "why": "the contract's refusals on this escrow, each paired with the same call that went through"
+    },
+    {
+      "file": "sdk.json",
+      "bytes": 639,
+      "sha256": "c22a5a594081ab46ffdfaf1ef86697b9b6be4091567446998c7de0e6affaf821",
+      "names_canonical_escrow": false,
+      "canonical": true,
+      "why": "the pinned SDK file this tree ships, with its sha256 and version"
+    },
+    {
+      "file": "testnet-state-manifest.json",
+      "bytes": 7505,
+      "sha256": "dadd52d59be40a879c77d8f1dada9a22e547701165511aedab4fb6c8d14c4de9",
+      "names_canonical_escrow": true,
+      "canonical": true,
+      "why": "the deployment itself: contract ids, wasm hashes, and the twelve transactions this build relies on"
+    }
+  ],
+  "historical": [
+    {
+      "file": "acceptance-tests.json",
+      "bytes": 3778,
+      "sha256": "dfc57068b314da7ec913a1809371a57c38e9301e299fd784f8d5930f2adcf74a",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "contract refusal cases as recorded at the time, with no contract id in the file"
+    },
+    {
+      "file": "auth-accounts.json",
+      "bytes": 6782,
+      "sha256": "4b3a6b3c3ecdbf6caa8eef5e02c7b3bc7442a78b6de3d58f7839b11ada323459",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "a failed lock on the earlier deployment, kept for its refusal code"
+    },
+    {
+      "file": "escrow-channel-fee.json",
+      "bytes": 7370,
+      "sha256": "e2124baa98884d98904ea6e8f2792ea1d643a05fba0370210e6c5f6f3a71e46b",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "the channel table as recorded on the earlier deployment"
+    },
+    {
+      "file": "escrow-contract.json",
+      "bytes": 9126,
+      "sha256": "8635c0de878696092e7a5138f69812dcbc41d54c927c6b2fd2add8dcbf94c873",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "the first two testnet deployments, recorded when they were made"
+    },
+    {
+      "file": "escrow-demo-round.json",
+      "bytes": 4198,
+      "sha256": "60503b2bb1f2f7492dc5ec06d6fe50bf915391558e7faa2a488703c919245a31",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "one demo round on the earlier deployment"
+    },
+    {
+      "file": "escrow-fee.json",
+      "bytes": 3585,
+      "sha256": "d50cb3449b7a98c1864b915ddb0c08d55ed6294611aeabb803a9e1251df6d29d",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "fee cases on earlier deployments"
+    },
+    {
+      "file": "judge-run-2026-12-25.json",
+      "bytes": 4210,
+      "sha256": "0e49595410887238c88d2b53a6be3057f75a4c94c200783c164ef5bc16da7b95",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "a judge run on payment 61, superseded by judge-run.json"
+    },
+    {
+      "file": "judge-run.json",
+      "bytes": 11780,
+      "sha256": "8f840b46fcb395eb38aec74608efa1c90ef592796e77b2c33ef19ee4154df43d",
+      "names_canonical_escrow": true,
+      "canonical": false,
+      "why": "a judge run on the earlier deployment, payment 99; its note names this build's escrow only to say so"
+    },
+    {
+      "file": "payments.json",
+      "bytes": 3202,
+      "sha256": "98fc4ecfba01351d1c5b75a4a44e61dbd91c52b8c2cf69bb2fff6f432d0b102c",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "the two payments the one-browser demo uses, with no contract id in the file"
+    },
+    {
+      "file": "receipt-60.json",
+      "bytes": 1394,
+      "sha256": "0a96e8abe6bee44a5db240b95e2a3ecaf1c3a5c987a585a7da465ae8050c5c6b",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "a chain receipt for payment 60 on the earlier deployment"
+    },
+    {
+      "file": "receipt-8-v2.json",
+      "bytes": 1476,
+      "sha256": "cdc285b16b1c15d70da4ffdeadb7315dd9476c3cfcdbedce758a31d5340e01ef",
+      "names_canonical_escrow": true,
+      "canonical": false,
+      "why": "an earlier fixture whose escrow field names this build's escrow; its settlement is in ledger 6431727, before the escrow existed, and its signature covers neither payload"
+    },
+    {
+      "file": "receipt-8.json",
+      "bytes": 1284,
+      "sha256": "d76d2a49bec429f1002061c2e8b96e4eda801e3857604b6b8c572eea4a38cb0b",
+      "names_canonical_escrow": true,
+      "canonical": false,
+      "why": "a v1 receipt for payment 8: it names this build's escrow but neither the asset nor the settlement, so it cannot be tied to a payment here, and the page refuses it by version"
+    },
+    {
+      "file": "receipt-9-forged-anytx.json",
+      "bytes": 1154,
+      "sha256": "d2bdf031e703a1a513359e0618c2e971022af7c5dbcd6ebc2101c34efab456f6",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "that receipt naming a transaction that did not settle it"
+    },
+    {
+      "file": "receipt-9-tampered.json",
+      "bytes": 1153,
+      "sha256": "3030e5e7fef6a4ed38ea3b070e103212a92773c7a62aa43e48a4260cff00eacb",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "that receipt with one value changed"
+    },
+    {
+      "file": "receipt-9.json",
+      "bytes": 1154,
+      "sha256": "92a8c998ceb4a14153a1b3b4fb6bb97422b499449f887a5fd91f82fc937e5a7c",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "a v1 receipt for payment 9 on the earlier deployment, which had two settlement paths"
+    },
+    {
+      "file": "receipt-checks.json",
+      "bytes": 310,
+      "sha256": "c41d95f4a28bb7141e69fd706b256a2edb6113f2803e8432e98c9b7668854218",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "an offline receipt check, with no contract id in the file"
+    },
+    {
+      "file": "relayer-claim.json",
+      "bytes": 1434,
+      "sha256": "55d365d41b081d5b25a484692780eea71678be1c007dee1941af5064235458f9",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "a claim where the recipient held no XLM and a relayer paid the fee"
+    },
+    {
+      "file": "testnet-evidence.json",
+      "bytes": 21767,
+      "sha256": "f346dcae0aa7de881e4b0497635f45387f29b4929f46828699a2d36cb9e9d0a2",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "steps, transactions and balances from an earlier run, with no contract id in the file"
+    },
+    {
+      "file": "testnet-evidence.md",
+      "bytes": 15815,
+      "sha256": "20bea41e9ca619eb3c306eb2ea09335b596054d4fc9427f4f0769ecbc2babf8f",
+      "names_canonical_escrow": false,
+      "canonical": false,
+      "why": "the same run written out"
+    }
+  ],
+  "note": "The historical files record earlier deployments and earlier runs and are kept rather than deleted: deleting them would hide work that was really done. Nothing in this folder is a claim about the build being submitted except the canonical entries."
+}

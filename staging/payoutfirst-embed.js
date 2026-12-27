@@ -721,7 +721,12 @@ async function start() {
     if (senderPft === null) {
       state.log = "wallets created; the sender balance has not come back from Horizon yet";
     } else if (senderPft <= 0) {
-      state.log = "wallets created, but the faucet has not sent " + cfg.tokenCode + " to the sender wallet, so there is nothing to lock. The testnet faucet rate-limits by address and by network, so it can refuse for a few minutes: press Retry funding, or start a new round later.";
+      // A drip is paid once per address, so "already sent" is not something a retry can fix: the
+      // honest next step is a new pair of wallets, not a second press on the same button.
+      const why = senderFunding && senderFunding.faucet && senderFunding.faucet.error;
+      state.log = why === "already sent"
+        ? "this wallet has already had its one drip and holds no " + cfg.tokenCode + " now, so the faucet will not pay it again. Start a new round: that makes a fresh pair of wallets, and the faucet pays each address once."
+        : "wallets created, but the faucet has not sent " + cfg.tokenCode + " to the sender wallet, so there is nothing to lock. The testnet faucet rate-limits by address and by network, so it can refuse for a few minutes: press Retry funding, or start a new round later.";
     } else {
       state.log = "both wallets are funded and can hold " + cfg.tokenCode;
     }

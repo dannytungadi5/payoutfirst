@@ -89,9 +89,10 @@
       <button class="chip" type="button" data-split="50" aria-pressed="false">50 / 50</button>
     </div>
     <div class="field">
-      <label class="cap" for="floor">The least you will accept, in PFT</label>
+      <label class="cap" for="floor">Your floor: the least you will accept, in PFT</label>
       <input id="floor" type="number" min="0" step="0.0000001" inputmode="decimal" placeholder="optional: leave it empty to accept any amount" />
-      <p class="log" id="floor-log">the contract refuses a lock whose net is below this, and a settlement that would pay less than it</p>
+      <div class="btn-line"><button class="btn ghost" type="button" id="floor-above">Set my floor above the amount</button></div>
+      <p class="log" id="floor-log">Your floor is the number this build adds, and the contract is what enforces it: a lock whose net is below it is refused with BelowFloor (#18) before the sender's money moves, and a settlement that would pay less than it is refused too. It is signed with the rest of the quote, so the sender cannot lower it after you sign. Press the button above the field to set it over the amount and watch the contract refuse: nothing is signed or sent until you press a button that says so.</p>
     </div>
     <div class="field" id="leg2-wrap" hidden>
       <label class="cap" for="leg2">Second address, for the other share</label>

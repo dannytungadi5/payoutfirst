@@ -763,6 +763,19 @@ async function boot() {
   $("req-read").addEventListener("click", readRequest);
   $("sign").addEventListener("click", () => signLock(false));
   if ($("sign-anyway")) $("sign-anyway").addEventListener("click", () => signLock(true));
+  // The floor refusal is the one thing this build adds, and reaching it by hand means typing a number
+  // and knowing it has to be above the amount. One press sets it, and the sentence says what the next
+  // press will make the contract do.
+  if ($("floor-above")) $("floor-above").addEventListener("click", () => {
+    if (!state.request) {
+      say($("floor-log"), "read the request you were sent first, in step 02: the floor is a number of PFT to compare with that amount.", "bad");
+      return;
+    }
+    const net = Number(state.request.net);
+    const above = Math.ceil(net * 1.5);
+    $("floor").value = PF.pft(above);
+    say($("floor-log"), "your floor is now " + PF.pft(above) + " " + PF.CFG.tokenCode + " against a payment of " + PF.pft(net) + " " + PF.CFG.tokenCode + ". Press Sign this lock: this page stops you first, and the button it offers signs it anyway so the contract itself can refuse it with BelowFloor (#18).", "bad");
+  });
   // the page prints ids as "#116", so a reader types what they see: strip everything that is not a
   // digit rather than handing BigInt a string it cannot convert
   $("claim-read").addEventListener("click", () => readClaimById(String($("claim-id").value).replace(/\D/g, "")));

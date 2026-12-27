@@ -164,7 +164,7 @@ async function createWalletWork(note, live) {
     // faucet is empty knows the wallet is fine and there is nothing to fix here
     note("the faucet could not send PFT: it answered " + b.faucet.status + (b.faucet.error ? " " + b.faucet.error : "") + (b.faucet.detail ? " - " + b.faucet.detail : "") + " Nothing is wrong with this wallet; press Retry funding later.", "bad");
   } else {
-    note("the wallet exists but the faucet has not sent PFT yet. It sends 0.15 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
+    note("the wallet exists but the faucet has not sent PFT yet. It sends 0.5 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
   }
   if (!live()) return;
   card("c-wallet", "done");
@@ -473,7 +473,7 @@ async function lock() {
       throw new Error("this page could not read the wallet's balance just now, so it will not sign a lock it cannot pay for. Nothing was sent and nothing was spent. Press the button again in a moment; if it keeps failing, open the wallet page and check the balance there.");
     }
     if (guardNow) {
-      throw new Error("this lock needs " + PF.pft(totalNow) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(heldPft * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing was sent and nothing was spent. The demo faucet sends 0.15 PFT once per address, so it will not top this wallet up again: make a request smaller than the balance you hold.");
+      throw new Error("this lock needs " + PF.pft(totalNow) + " " + PF.CFG.tokenCode + " and this wallet holds " + PF.pft(Math.round(heldPft * 1e7)) + " " + PF.CFG.tokenCode + ". Nothing was sent and nothing was spent. The demo faucet sends 0.5 PFT once per address, so it will not top this wallet up again: make a request smaller than the balance you hold.");
     }
     // The destination is checked before a transaction is built. A lock to an address with no account,
     // or with no trustline for the token, is refused by the host after the sender has signed: that

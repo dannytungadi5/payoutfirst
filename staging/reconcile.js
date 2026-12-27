@@ -2,6 +2,11 @@ const RPC = "https://soroban-testnet.stellar.org";
 // A default scan starts well before the escrow contract's first event, not 3000 ledgers back, so a
 // demo left running for days cannot quietly lose its earliest payouts. The page then reports the
 // earliest event it actually found and says so when that sits at the very start of the scan.
+/* Where the default window starts. The contract's creation ledger cannot be read from RPC, so this is a
+ * fixed ledger chosen to sit before this escrow's first event: the earliest transaction this build's
+ * evidence names is at ledger 6464488, and the earlier deployment's fixture settles at 6431727. The page
+ * never assumes the floor was early enough: coverage is decided by where the scan actually started, and
+ * both ledgers are printed with the totals. */
 const SCAN_FLOOR = 6430000;
 const DEFAULTS = {
   escrow: "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
@@ -333,16 +338,34 @@ async function reconcile() {
     // page again, and it refuses a cursor on its own ("startLedger must be positive"). So the page
     // never trusts a cursor. Each round asks from a ledger it has not read yet, and the next round
     // starts at the last ledger this one returned (+1, or the same ledger again when the page came
-    // back full and may have stopped in the middle of it). It stops when a round returns nothing.
+    // back full and may have stopped in the middle of it). A round that returns nothing ends that
+    // window, not the range: the scan steps over it and carries on, which is what the SCAN_STEP
+    // block below is for.
     const filters = [{ type: "contract", contractIds: [escrow, token] }];
     let events = [], seen = new Set(), pages = 0, assumed = false;
     let from = startLedger, scannedTo = startLedger - 1, cutLedger = null, prevFull = false, capped = false;
-    while (pages < 60) {
+    // This endpoint searches a bounded window forward from startLedger and answers an empty page
+    // when nothing inside that window matches, with no cursor to carry on from: an empty page is the
+    // end of the window, not the end of the range. The window is not documented, and it was measured
+    // between 2,775 and 12,775 ledgers on testnet, so the scan steps by less than the smallest size
+    // it could be. Without this, a default window that starts tens of thousands of ledgers back
+    // returned no events at all and the page reported zero payouts for a contract that has them.
+    const SCAN_STEP = 2000;
+    while (pages < 200) {
       const res = await rpcCall("getEvents", { startLedger: from, filters, limit });
       const batch = res.events || [];
       const batchSeen = new Map();
       pages += 1;
-      if (!batch.length) break;
+      if (!batch.length) {
+        // nothing in this window: step over it and keep going until the latest ledger is reached
+        if (from + SCAN_STEP > latest.sequence) {
+          scannedTo = Math.max(scannedTo, latest.sequence);
+          break;
+        }
+        from += SCAN_STEP;
+        scannedTo = Math.max(scannedTo, from - 1);
+        continue;
+      }
       let fresh = 0, top = from;
       for (const e of batch) {
         const ledger = Number(e.ledger) || 0;
@@ -382,7 +405,7 @@ async function reconcile() {
     $("eventsTag").textContent = "LIVE FROM RPC";
     // the round cap is a second way to stop before the end: say so, instead of letting the
     // totals read as if the whole window had been scanned
-    if (pages >= 60 && from <= latest.sequence) capped = true;
+    if (pages >= 200 && from <= latest.sequence) capped = true;
     const cut = $("incomplete");
     cut.hidden = cutLedger === null && !capped;
     if (capped && cutLedger === null) {
@@ -398,8 +421,8 @@ async function reconcile() {
     const fullCoverage = startLedger <= SCAN_FLOOR;
     const coverage = fullCoverage
       ? (firstEventLedger === null
-        ? " · no contract events in this window"
-        : ` · full coverage: every event this scan covers (the escrow and its token) from the first at ledger ${firstEventLedger}`)
+        ? ` · no contract events in this window (the scan started at ledger ${startLedger})`
+        : ` · full coverage: the scan starts at ledger ${startLedger}, before the first event it found (ledger ${firstEventLedger}), so no event of the escrow or its token is left out`)
       : ` · coverage starts at ledger ${startLedger}: earlier events are not included, and the totals below cover only this window`;
     $("log").textContent = `latest ledger ${latest.sequence} · scanned ${startLedger}..${scannedTo} of ${latest.sequence} in ${pages} round${pages === 1 ? "" : "s"} (${events.length} contract events)${coverage}`
       + (cutLedger === null ? "" : ` · INCOMPLETE: stopped inside ledger ${cutLedger}`)

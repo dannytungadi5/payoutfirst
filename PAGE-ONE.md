@@ -39,7 +39,7 @@ Added to the list above, because the migration would otherwise drop them:
 | 13 | Source footer: the publisher link behind every number, and the escrow contract id | Lets a reader check the numbers without leaving for a search engine | landing footer |
 | 14 | No personal names, no assistant or model names anywhere on the page | The page speaks for the build, not for the people who made it | rule, applied to every block above |
 
-## Status, 27 Dec 02:16 WITA
+## Status, 27 Dec 02:16 UTC+8
 
 | Block | Status |
 |-------|--------|

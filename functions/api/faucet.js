@@ -10,10 +10,16 @@ const HORIZON = "https://horizon-testnet.stellar.org";
 const CONTRACT_ASSET = "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC";
 const NETWORK_PASSPHRASE = "Test SDF Network ; September 2015";
 const FAUCET_PUBLIC = "GDG6VC3VFKK47JZKEK5RSU5FTIP2VVKJ7XCOQ4QUETAKJCXW56RURHMB";
-const AMOUNT = "0.1500000";  // PFT, per address, once: enough to lock a 0.1 PFT payment with the fee
-const PER_IP_PER_HOUR = 5;
+const AMOUNT = "0.5000000";  // PFT, per address, once. One 0.1 PFT payment costs 0.10125 with the fee, so a
+                             // 0.15 drip left 0.04875 behind after a single run and could not fund a second;
+                             // 0.5 runs the demo about four times from the same wallet.
+const PER_IP_PER_HOUR = 20;  // A demo round funds two wallets, so a limit of 5 cut a reader off on their
+                             // third round, which is what a jury session does.
 const ADDRESS_TTL = 60 * 60 * 24 * 365;
 const IP_TTL = 60 * 60;
+
+// The per-IP window is a fixed clock hour, so a refusal can say when the next attempt can win.
+const hourReset = (hour) => new Date((hour + 1) * 3600000).toISOString().slice(11, 16) + " UTC";
 
 const json = (body, status) => new Response(JSON.stringify(body, null, 2), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
@@ -254,7 +260,8 @@ export async function onRequestPost({ request, env }) {
         // the address slot was claimed but this request is over the IP limit: give the slot back, so
         // a caller who is rate limited does not burn the address for everyone behind it
         await env.DB.prepare("DELETE FROM faucet_address WHERE address = ? AND at = ?").bind(address, now).run();
-        return json({ error: "rate limited", detail: `at most ${PER_IP_PER_HOUR} requests per IP per hour` }, 429);
+        return json({ error: "rate limited",
+          detail: `at most ${PER_IP_PER_HOUR} requests per IP per hour; this IP's window resets at ${hourReset(hour)}` }, 429);
       }
       atomic = true;
     } catch (e) {
@@ -267,7 +274,8 @@ export async function onRequestPost({ request, env }) {
     }
     used = Number((await env.USED.get(ipKey)) || "0");
     if (used >= PER_IP_PER_HOUR) {
-      return json({ error: "rate limited", detail: `at most ${PER_IP_PER_HOUR} requests per IP per hour` }, 429);
+      return json({ error: "rate limited",
+          detail: `at most ${PER_IP_PER_HOUR} requests per IP per hour; this IP's window resets at ${hourReset(hour)}` }, 429);
     }
     await env.USED.put(addrKey, new Date().toISOString(), { expirationTtl: ADDRESS_TTL });
     await env.USED.put(ipKey, String(used + 1), { expirationTtl: IP_TTL });

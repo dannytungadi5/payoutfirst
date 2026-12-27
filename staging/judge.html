@@ -65,7 +65,7 @@
     <li>
       <h2>Open the sender page and make a wallet</h2>
       <p>Go to <a href="./send.html">/send</a>. The key is created in your browser and stays there. Press <em>Create my wallet</em> and let it fund itself from the testnet friendbot.</p>
-      <p class="see">You should see: an address starting with G, a XLM balance, a PFT balance of 0.15, and TRUSTLINE yes. The demo faucet sends 0.15 PFT once per address, so a fresh wallet has enough to lock one 0.1 PFT payment; the page says so above the button.</p>
+      <p class="see">You should see: an address starting with G, a XLM balance, a PFT balance of 0.5, and TRUSTLINE yes. The demo faucet sends 0.5 PFT once per address, which covers about four 0.1 PFT payments, so a second run of this walk does not need a new wallet; the page says so above the button.</p>
     </li>
     <li>
       <h2>Make a request</h2>
@@ -114,12 +114,34 @@
     </li>
   </ol>
 
+  <h2 id="floor">The floor: what this build adds, and how to watch the contract refuse</h2>
+  <p>The recipient sets a floor, the least they will accept. It is signed with the rest of the quote, written into the payment at lock time, and checked by the contract itself, twice: a lock whose net is below the floor is refused before the sender's money moves, and a settlement whose payouts add up to less than the floor is refused too. The walk above never touches it, because a refused lock is a dead end and that walk needs a payment that settles. This is the same build, a different payment.</p>
+  <ol class="path">
+    <li>
+      <h2>Set the floor above the amount</h2>
+      <p>In the recipient's browser, on <a href="./receive.html">/receive</a>, after you have read the request in step 03, press <em>Set my floor above the amount</em> under the floor field. It fills the floor with half again the amount: against a 0.1 PFT request that is 0.15 PFT, a number the contract will refuse.</p>
+      <p class="see">You should see: "your floor is now 0.15 PFT against a payment of 0.1 PFT", and the field filled in.</p>
+    </li>
+    <li>
+      <h2>Sign it anyway</h2>
+      <p>Press <em>Sign this lock</em>. The page stops first and says the floor is above the amount, then offers <em>Sign it anyway, let the contract refuse it</em>. Press that, and send the answer link back to the sender as in step 04.</p>
+      <p class="see">You should see: the page refuse to sign on your behalf without saying so, then a signed answer once you have chosen the refusal deliberately. Nothing has been sent at that point.</p>
+    </li>
+    <li>
+      <h2>Lock it, and watch the escrow say no</h2>
+      <p>In the sender's browser, paste the answer and press <em>Lock and pay</em>.</p>
+      <p class="see">You should see: <strong>Error(Contract, #18) BelowFloor</strong> from the escrow, and no payment id. The money never moved: the refusal happens inside <code>lock</code>, before anything is transferred.</p>
+    </li>
+  </ol>
+  <p class="fine">Why this needs the recipient's signature, and cannot be a read-only check: <code>lock</code> calls <code>require_auth</code> on the sender and the recipient before it compares the net with the floor (<code>contracts/escrow/src/lib.rs</code>). The refusal is only reachable by a call that both parties authorised, which is the point of the feature: the recipient signed a net below their own floor, and the contract refuses it rather than paying it. The same refusal is recorded in <a href="https://github.com/dannytungadi5/payoutfirst/blob/main/evidence/b-net-floor.json">evidence/b-net-floor.json</a> as a simulation: net 0.1, floor 0.15, payout 106, <code>Error(Contract, #18)</code>, nothing submitted. The other refusals, the ones with failed transactions behind them, are listed as step 8 above.</p>
+
   <h2>What a hostile input does</h2>
-  <p>Four things a judge can try, each already proven on this build with transactions and pages that exist now. None of them needs a new payment.</p>
+  <p>Five things a judge can try, each already proven on this build with transactions and pages that exist now. Only the first needs no new payment at all; the floor one needs a payment that the contract then refuses, which costs nothing but the fee on a failed lock.</p>
   <ul>
     <li><strong>Change a number in the receipt.</strong> Paste payment 9's receipt on the check page, pick a field with the dropdown and press <em>Tamper with this chain receipt</em>. The verdict turns INVALID and names the field that disagrees with the chain. A chain receipt carries no signature, so the chain is the only thing that can catch it, and it does.</li>
     <li><strong>Point the receipt at another escrow, another network or another asset.</strong> The page refuses before it reads any value, and says which of the three it is, rather than printing an INFO line and carrying on. A receipt it cannot read is a non-verified verdict, never a pass.</li>
     <li><strong>Claim to a destination the lock does not name.</strong> The escrow itself refuses it: <a href="https://stellar.expert/explorer/testnet/tx/608d0a826efbc7d91f8804636c70d436f065d91c4308463e2908991386febc0b">FAILED in ledger 6438567</a> with <strong>Error(Contract, #13) <span class="errname">DestinationMismatch</span></strong>, while the same claim to the locked destination is <a href="https://stellar.expert/explorer/testnet/tx/0fc5a777abff6d4afc73fd062378938edad07c4091a4d187ac2e5df5e0962a08">SUCCESS in ledger 6438568</a>.</li>
+    <li><strong>Set a floor above the amount and sign it anyway.</strong> The escrow refuses the lock with <strong>Error(Contract, #18) <span class="errname">BelowFloor</span></strong> and no payment exists afterwards: the net the recipient signed was below the floor they set, so there is nothing to pay. The <a href="#floor">floor section</a> is the recipe; it is the one feature here that a walk ending in a settled payment cannot show.</li>
     <li><strong>Paste two different answers into the sender's box.</strong> The page refuses to pick one: it says the box holds two answers, keeps the terms hidden, and asks for the one you want read. Reading the wrong one would show terms nobody agreed to.</li>
   </ul>
   <p class="fine">The first two are the site refusing; the third is the contract refusing; the fourth is the sender's page refusing to guess. Each of them fails closed: none of them falls back to a pass, a default or a first match.</p>

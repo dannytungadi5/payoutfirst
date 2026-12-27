@@ -1,6 +1,16 @@
 # Changelog
 
-# Changelog
+## v1.0.40 - 2026-12-27
+
+- The faucet paid 0.15 PFT once per address, which is one 0.1 PFT payment and 0.04875 left over: a second run of the demo needed a new address, and a jury session of three rounds spent six requests against a limit of five per IP per hour. The drip is now 0.5 PFT and the IP limit 20, and a refusal says when that IP's hour window resets (`functions/api/faucet.js`). A wallet whose drip is spent is told to start a new round, because a second ask on the same address cannot succeed (`staging/payoutfirst-embed.js`).
+- The floor, which is the one thing this build adds, was reachable only by typing a floor above the amount and then finding a hidden button. `/receive` now names the floor as the contract's own rule in the field's own sentence and offers one press that sets it above the amount, and the judge path has a floor section with the three presses that make the escrow answer `Error(Contract, #18) BelowFloor` (`staging/receive.html`, `staging/receive.js`, `staging/judge.html`). The section says why the refusal cannot be a read-only check: `lock` authorises both parties before it compares the net with the floor.
+- The README opens with the three links a judge needs, in the order to walk them.
+- The README said the judge page walks payment 8 and gave payment 9's two hashes against payment 8's ledgers. It now names payment 9 with its own ledgers, and payment 8 with its own, which is what `evidence/testnet-state-manifest.json` and the judge page both say.
+- `/reconcile` reported zero payouts on the deployed build. Its default window starts tens of thousands of ledgers back, and this RPC answers an empty page for a window that begins before its own search range, with no cursor to carry on from, so the scan stopped on the first empty answer and printed `0 payout(s)` for an escrow that has 31 payments on it. The scan now steps forward over an empty window until it reaches the latest ledger, and the round cap is 200 so a default window that grows with the chain still finishes. Measured against testnet with the fix: 204 events in 16 rounds, payouts 1 to 31, from ledger 6462775 to the latest ledger, including payment 27, which locked in ledger 6466406 and was claimed in 6466416 (`staging/reconcile.js`).
+- `/reconcile` said its default window covers the whole life of the contract while coverage was decided by a fixed ledger. The sentence now names the ledger the default starts at, the totals name the ledger they actually started at, and the constant says why it is a fixed number: the contract's creation ledger cannot be read from RPC (`staging/reconcile.html`, `staging/reconcile.js`).
+- `scripts/samples_checks.mjs` took its "older than this escrow" cutoff from a typed constant. It now reads the earliest ledger this build's evidence names, from `evidence/testnet-state-manifest.json`.
+- `evidence/manifest.json` lists every file in `evidence/` with its sha256 and whether it is canonical for this build or the record of an earlier deployment, and `evidence/README.md` describes the two files it had left undescribed. Nothing was deleted.
+- `docs/contract-provenance.md` records what the deployed artifact says about itself, the one spec sentence that disagrees with this source, and the rebuild plan that would close the gap; `scripts/wasm_provenance.py` measures that disagreement instead of describing it.
 
 ## v1.0.39 - 2026-12-27
 

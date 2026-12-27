@@ -110,7 +110,11 @@ check(judge.escrow === CANONICAL_ESCROW, "JUDGE_RECEIPT names this build's escro
 // 5. a sample's ledger has to be one this escrow could have written. Both broken samples found on
 // this page were earlier-deployment records with the escrow field rewritten: their signatures and
 // their ledgers gave them away, and this is the ledger half of that check.
-const ESCROW_FIRST_LEDGER = 6464000;
+// The cutoff is the earliest ledger this build's own evidence names, read from the manifest instead of
+// typed here: a fixed number drifts away from the evidence it is meant to describe, and the whole point
+// of the check is that a sample cannot settle before this escrow's own transactions do.
+const MANIFEST = JSON.parse(readFileSync(join(ROOT, "evidence", "testnet-state-manifest.json"), "utf8"));
+const ESCROW_FIRST_LEDGER = Math.min(...MANIFEST.transactions.map((t) => Number(t.ledger)));
 check(Number(judge.settlement_ledger) >= ESCROW_FIRST_LEDGER,
   "the chain sample settles after this escrow existed", "ledger " + judge.settlement_ledger);
 check(Number(valid.payload.settlement_ledger) >= ESCROW_FIRST_LEDGER,

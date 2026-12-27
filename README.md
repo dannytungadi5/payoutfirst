@@ -1,3 +1,11 @@
+**Judging this build? Start here.** Three links, all on the live staging site, in this order:
+
+1. **[The judge path](https://payoutfirst-b-staging.pages.dev/judge)** — one payment, two browsers, two wallets, ending in a receipt this site re-checks against the chain in your own browser. Every step says what you should see before you move on.
+2. **[The floor, refusing a payment](https://payoutfirst-b-staging.pages.dev/judge#floor)** — the one thing this build adds over the earlier one: the recipient's own floor, enforced inside the escrow contract. Three presses, and the escrow answers `Error(Contract, #18) BelowFloor` before any money moves.
+3. **[The receipt page](https://payoutfirst-b-staging.pages.dev/receipt)** — its first button loads a real receipt and checks it against the escrow contract and the two testnet transactions it names. The other three load a v1 receipt, a tampered one and a chain receipt, so each verdict, including the refusals, is one press away.
+
+If you read nothing else: the two testnet transactions linked at step 2 of the judge path are the payment this build made, and the floor section is the feature the rest of this file is about. Everything on the site is a rendering of those facts, and each page says which part it is reading from the chain.
+
 ## This build: the recipient's net floor, enforced in the contract
 
 This branch is jalur B. It stands on its own contract (`CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`), its own PFT asset contract and its own staging site, side by side with the earlier build. The difference is where the floor lives.
@@ -14,7 +22,7 @@ PayoutFirst is an escrow payout rail on Stellar testnet: the recipient, not the 
 
 **Canonical URL: https://payoutfirst-b-staging.pages.dev/** · testnet only, no real money, no anchor integration.
 
-- [The judge path](https://payoutfirst-b-staging.pages.dev/judge) — eight walkthrough steps and a ninth section of things a judge can try, two browsers, two wallets, one payment, ending in a receipt checked against the chain
+- [The judge path](https://payoutfirst-b-staging.pages.dev/judge) — eight walkthrough steps, a floor section that makes the contract refuse a payment, and a section of things a judge can try: two browsers, two wallets, one payment, ending in a receipt checked against the chain
 - [A receipt that verifies](https://payoutfirst-b-staging.pages.dev/receipt#r=%7B%22kind%22%3A%22payoutfirst.receipt.chain.v1%22%2C%22network%22%3A%22testnet%22%2C%22escrow%22%3A%22CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP%22%2C%22payment_id%22%3A9%2C%22quote_hash%22%3A%22fb584b25f42235b8f4191589b72a1828d792b45753f274553168641581f6daf6%22%2C%22sender%22%3A%22GA5NK63CNWWKTJVFHQ4GXYCG24SXJPAFSJKTTQCNVH3IUSMPOOUVQ67R%22%2C%22recipient%22%3A%22GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P%22%2C%22account%22%3A%22GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P%22%2C%22net%22%3A%2250000%22%2C%22fee%22%3A%22625%22%2C%22deadline%22%3A%221798348760%22%2C%22payout_address%22%3A%22GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P%22%2C%22legs%22%3A%5B%7B%22to%22%3A%22GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P%22%2C%22bps%22%3A10000%7D%5D%2C%22channel%22%3A%22bank%22%2C%22asset%22%3A%22PFT%3AGAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC%22%2C%22token%22%3A%22CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C%22%2C%22settlement_kind%22%3A%22claim%22%2C%22settlement_tx%22%3A%2222dd90aad04e8e03cc6df418cd9aeb2670d8da27ac3a596a7c4918b6e5bb24bf%22%2C%22settlement_ledger%22%3A6464673%2C%22claim_closed_at%22%3A%222026-12-27T04%3A50%3A25Z%22%2C%22lock_tx%22%3A%22028a5eb23d9b486db780edc667e2aea3f32f6d06c9dc4574196aedaa07150d95%22%2C%22lock_ledger%22%3A6464667%7D) · [a receipt that does not](https://payoutfirst-b-staging.pages.dev/receipt#r=%7B%22kind%22%3A%22payoutfirst.receipt.chain.v1%22%2C%22network%22%3A%22testnet%22%2C%22escrow%22%3A%22CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP%22%2C%22payment_id%22%3A9%2C%22quote_hash%22%3A%22fb584b25f42235b8f4191589b72a1828d792b45753f274553168641581f6daf6%22%2C%22sender%22%3A%22GA5NK63CNWWKTJVFHQ4GXYCG24SXJPAFSJKTTQCNVH3IUSMPOOUVQ67R%22%2C%22recipient%22%3A%22GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P%22%2C%22account%22%3A%22GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P%22%2C%22net%22%3A%2250000%22%2C%22fee%22%3A%22625%22%2C%22deadline%22%3A%221798348760%22%2C%22payout_address%22%3A%22GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P%22%2C%22legs%22%3A%5B%7B%22to%22%3A%22GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P%22%2C%22bps%22%3A10000%7D%5D%2C%22channel%22%3A%22bank%22%2C%22asset%22%3A%22PFT%3AGAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC%22%2C%22token%22%3A%22CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C%22%2C%22settlement_kind%22%3A%22claim%22%2C%22settlement_tx%22%3A%2222dd90aad04e8e03cc6df418cd9aeb2670d8da27ac3a596a7c4918b6e5bb24bf%22%2C%22settlement_ledger%22%3A6464673%2C%22claim_closed_at%22%3A%222026-12-27T04%3A50%3A25Z%22%2C%22lock_tx%22%3A%22028a5eb23d9b486db780edc667e2aea3f32f6d06c9dc4574196aedaa07150d95%22%2C%22lock_ledger%22%3A6464667%7D) · [reconciliation](https://payoutfirst-b-staging.pages.dev/reconcile) · [track a payment](https://payoutfirst-b-staging.pages.dev/track.html)
 - [Pilot design, pricing and proof panel](https://payoutfirst-b-staging.pages.dev/pilot) · [what is different, and what it costs](https://payoutfirst-b-staging.pages.dev/pilot/differentiation) · [the policy account](https://payoutfirst-b-staging.pages.dev/policy) · [the policy account as a reusable primitive](docs/policy-account.md) · [source](https://github.com/dannytungadi5/payoutfirst) · [MIT](LICENSE)
 
@@ -25,11 +33,12 @@ Both receipt links carry the receipt inside the link and re-check it against the
 | It runs end to end, two parties, two wallets | [judge path](https://payoutfirst-b-staging.pages.dev/judge), [the evidence file](evidence/b-net-floor.json) |
 | The recipient's terms are the ones locked | fee binding in `staging/send.html` (`termsAgainstLock`, `verifyTerms`), tested in the run log |
 | A settlement cannot be redirected | `claim_to` in `contracts/escrow/src/lib.rs`, receipts checked by `scripts/verify_receipt.py` |
+| The recipient's floor is enforced by the contract, not by a page | [judge path, floor section](https://payoutfirst-b-staging.pages.dev/judge#floor), `checked_payout` in `contracts/escrow/src/lib.rs`, `flows.floor_refusal` in [`evidence/b-net-floor.json`](evidence/b-net-floor.json) |
 | The receipt is checkable without us | [receipt page](https://payoutfirst-b-staging.pages.dev/receipt), verdicts CHAIN-VERIFIED / INVALID / COULD NOT FINISH |
 | Pricing comes from the contract | [pilot page](https://payoutfirst-b-staging.pages.dev/pilot), `fee_for` and `channel_bps` |
 | The account policy is reusable | [docs/policy-account.md](docs/policy-account.md), `scripts/policy_read.py` |
 
-The payment the judge page walks is 8 on testnet, locked and claimed through the page itself: its lock is `028a5eb23d9b486db780edc667e2aea3f32f6d06c9dc4574196aedaa07150d95` at ledger 6464546 and its claim is `22dd90aad04e8e03cc6df418cd9aeb2670d8da27ac3a596a7c4918b6e5bb24bf` at ledger 6464556. [`evidence/b-net-floor.json`](evidence/b-net-floor.json) is the record of every flow on this escrow.
+The payment the judge page walks is 9 on testnet, locked and claimed through the page itself: its lock is `028a5eb23d9b486db780edc667e2aea3f32f6d06c9dc4574196aedaa07150d95` at ledger 6464667 and its claim is `22dd90aad04e8e03cc6df418cd9aeb2670d8da27ac3a596a7c4918b6e5bb24bf` at ledger 6464673. Payment 8, which the earlier walk used, is lock `984c0b2ce9da5fd22033f9b07f1fc3a503bc9b35eeb7b6335a267782f860d6d8` at ledger 6464546 and claim `bcda4a676f8150770f0cf2eaf28bb03702849172ac0f64a7ca3e007ab0106988` at ledger 6464556. [`evidence/b-net-floor.json`](evidence/b-net-floor.json) is the record of every flow on this escrow.
 
 `staging/` is the app: the live deployment serves exactly that folder. `web/` is an archived earlier front end, not the app: it is kept for reference and is not what is deployed or submitted. Which evidence files are canonical for this build, and which are a record of earlier deployments, is listed in [`evidence/README.md`](evidence/README.md).
 
@@ -79,13 +88,13 @@ The contract accepts exactly `bank`, `ewallet`, `cash` and `usdc`. Any other cha
 | Recipient policy account | `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU` | wasm `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6`; its P-256 signer is backed up outside the repository |
 | Treasury | `GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR` | holds the fee token on its own trustline |
 | Test asset | `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C` | `PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC`, issued on testnet for this build |
-| Faucet account | `GDG6VC3VFKK47JZKEK5RSU5FTIP2VVKJ7XCOQ4QUETAKJCXW56RURHMB` | pays 0.15 PFT once per address through `/api/faucet` |
+| Faucet account | `GDG6VC3VFKK47JZKEK5RSU5FTIP2VVKJ7XCOQ4QUETAKJCXW56RURHMB` | pays 0.5 PFT once per address through `/api/faucet`, which covers about four 0.1 PFT payments |
 
 The escrow's seven proofs, with the transaction hash and ledger of each, are in [`evidence/b-net-floor.json`](evidence/b-net-floor.json). The earlier build's addresses are not used by this one.
 
 ## Faucet limits
 
-`functions/api/faucet.js` pays 0.15 PFT once per address and at most 5 times per IP per hour. When the D1 binding `DB` is present, the slot is claimed with `INSERT … ON CONFLICT DO NOTHING`, so two simultaneous requests cannot both win it, and the per-IP counter is a conditional update in the same store; the response names the store that answered (`limits`). Without the binding the limits live in Workers KV, which can only read and then write, and the response says so instead of implying the same guarantee. The schema for the atomic path is `migrations/0001_faucet_limits.sql`.
+`functions/api/faucet.js` pays 0.5 PFT once per address and at most 20 times per IP per hour, and a refusal says when the IP's hour window resets. The drip is sized so one address runs the demo several times: at 0.15 PFT a single 0.1 PFT payment left 0.04875 behind and the same wallet could not lock again, so a second run needed a new address and two more requests against the IP limit. When the D1 binding `DB` is present, the slot is claimed with `INSERT … ON CONFLICT DO NOTHING`, so two simultaneous requests cannot both win it, and the per-IP counter is a conditional update in the same store; the response names the store that answered (`limits`). Without the binding the limits live in Workers KV, which can only read and then write, and the response says so instead of implying the same guarantee. The schema for the atomic path is `migrations/0001_faucet_limits.sql`.
 
 Moving to D1 reset the per-address allowance once: the new table started empty on 2026-12-26T10:53Z, so an address that received its drip before that point can receive one more. The old KV keys were not copied into D1, because KV can only be listed through the API and those keys were not exported here; the reset is harmless on testnet, and this paragraph is the record of it rather than a gap a reader has to discover.
 
@@ -169,13 +178,13 @@ Prerequisites, in the versions this was run with:
 - Stellar CLI 30.1.0. A plain `cargo build --target wasm32v1-none --release` stops with "soroban-sdk requires stellar-cli v30.0.0+ to build a contract", so build with `stellar contract build`.
 - Python 3.10 with `python3 -m pip install -r requirements.txt` (stellar-sdk 17.1.0). The verifier also imports `cryptography` (51.0.1 here) for the P-256 check.
 
-Clone the repository and check out the tag this branch is built on, `v1.0.39`. The branch
+Clone the repository and check out the tag this branch is built on, `v1.0.40`. The branch
 `feat/net-floor-contract-v1.0.28` is pushed and carries this tag, so the tag is the tree below:
 
 ```
 git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
-git checkout v1.0.39
+git checkout v1.0.40
 ```
 
 Build both contracts:
