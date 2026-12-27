@@ -17,6 +17,19 @@ const short = (a) => (a ? String(a).slice(0, 5) + "..." + String(a).slice(-4) : 
 
 const ROUTE_NAMES = { bank: "bank transfer", ewallet: "e-wallet", cash: "cash pickup", usdc: "keep as PFT" };
 
+/* The claim line, as a function so a check can run it. An earlier version built this sentence inside
+ * the controller with a formatter that does not exist there: the ReferenceError it threw landed in the
+ * claim's catch and turned a successful claim into "claim refused". A sentence built from numbers has
+ * to be executed by a check, not only matched as text. */
+export function claimSentence({ landed, dest, hash, balance, tokenCode }) {
+  const held = typeof balance === "number" && isFinite(balance) ? fmt(balance) + " " + tokenCode : null;
+  return "claimed " + fmt(landed) + " " + tokenCode + " to " + short(dest)
+    + " - tx " + String(hash).slice(0, 10) + "..."
+    + (held === null
+      ? " - the recipient wallet's balance could not be read just now"
+      : " - that wallet now holds " + held);
+}
+
 const THREAD_WORD = {
   idle: "no wallets yet",
   funding: "funding both sides",

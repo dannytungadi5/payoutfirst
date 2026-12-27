@@ -381,6 +381,8 @@ export async function balanceOf(publicKey) {
 /* Friendbot for the account, a trustline so it can hold PFT, and - only when asked - the demo
  * faucet for a starting balance. The faucet sends 0.15 PFT once per address and rate-limits by IP, so
  * a refusal is reported as a refusal and never retried in a loop. */
+const WALLET_WAIT_MS = 45000;
+
 export async function ensureFunded(keypair, { withPft = false, say = () => {} } = {}) {
   const S = sdkSync();
   const publicKey = keypair.publicKey();
@@ -391,11 +393,14 @@ export async function ensureFunded(keypair, { withPft = false, say = () => {} } 
     say("asking the testnet friendbot for XLM...");
     const res = await fetch(CFG.friendbot + "?addr=" + encodeURIComponent(publicKey));
     say("friendbot answered " + res.status);
-    for (let i = 0; i < 20 && !acct; i++) {
+    // one budget for the whole wait, not twenty attempts that can each take as long as they like:
+    // a stalled connection used to leave this loop running for minutes with the button disabled
+    const until = Date.now() + WALLET_WAIT_MS;
+    while (!acct && Date.now() < until) {
       await sleep(1500);
-      try { acct = await withDeadline(horizon().loadAccount(publicKey), 15000, "the new account"); } catch (e) { acct = null; }
+      try { acct = await withDeadline(horizon().loadAccount(publicKey), 8000, "the new account"); } catch (e) { acct = null; }
     }
-    if (!acct) throw new Error("the new account is not visible on Horizon yet; wait a few seconds and press the button again");
+    if (!acct) throw new Error("the ledger did not answer within " + Math.round(WALLET_WAIT_MS / 1000) + " seconds while this page waited for the new account to appear, so this is a reading problem and not a missing account. The wallet is saved in this browser: press Retry funding in a moment.");
   }
 
   const hasLine = () => acct.balances.some((b) => b.asset_code === CFG.tokenCode && b.asset_issuer === CFG.tokenIssuer);
@@ -406,10 +411,14 @@ export async function ensureFunded(keypair, { withPft = false, say = () => {} } 
     tx.sign(keypair);
     const sent = await horizon().submitTransaction(tx);
     say("trustline for " + CFG.tokenCode + " - tx " + sent.hash.slice(0, 10) + "...");
-    for (let i = 0; i < 20; i++) {
+    const lineUntil = Date.now() + WALLET_WAIT_MS;
+    while (Date.now() < lineUntil) {
       await sleep(1500);
-      acct = await withDeadline(horizon().loadAccount(publicKey), 15000, "the account's trustline");
-      if (hasLine()) break;
+      try { acct = await withDeadline(horizon().loadAccount(publicKey), 8000, "the account's trustline"); } catch (e) { /* keep the last reading */ }
+      if (acct && hasLine()) break;
+    }
+    if (!acct || !hasLine()) {
+      throw new Error("the trustline transaction was sent, but the ledger did not answer within " + Math.round(WALLET_WAIT_MS / 1000) + " seconds to confirm it, so this is a reading problem and not a missing trustline. Press Retry funding in a moment.");
     }
   }
 

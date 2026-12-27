@@ -15,7 +15,7 @@
  * file drives it in place.
  */
 
-import { createView } from "./pf-view.js";
+import { createView, claimSentence } from "./pf-view.js";
 
 const CFG = {
   escrow: "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
@@ -845,23 +845,24 @@ async function claim() {
     ], [S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     addTx("claim", res.hash);
     state.log = "the recipient claimed payment #" + p.id + " - tx " + res.hash.slice(0, 10) + "...";
-    await refreshPayment();
-    await refreshBalances();
+    // the money has moved at this point, so nothing after it may report a refusal: a failed read is
+    // a failed read, and the claim still happened
+    try { await refreshPayment(); } catch (e) { /* the ledger read is the fallback, not the claim */ }
+    try { await refreshBalances(); } catch (e) { /* the balance line says so instead */ }
     // say what landed and what the wallet holds now, in one line, because "claimed" alone leaves the
     // reader to work out whether the money arrived
-    const landed = units(p.net);
-    const after = state.wallet.recipient && typeof state.wallet.recipient.pft === "number"
-      ? state.wallet.recipient.pft : null;
-    state.claimLog = "claimed " + landed + " " + cfg.tokenCode + " to " + short(p.dest)
-      + " - tx " + res.hash.slice(0, 10) + "..."
-      + (after === null
-        ? " - the recipient wallet's balance could not be read just now"
-        : " - that wallet now holds " + fmt(after) + " " + cfg.tokenCode);
+    state.claimLog = claimSentence({
+      landed: units(p.net),
+      dest: p.dest,
+      hash: res.hash,
+      balance: state.wallet.recipient && typeof state.wallet.recipient.pft === "number" ? state.wallet.recipient.pft : null,
+      tokenCode: cfg.tokenCode,
+    });
     // the settled payment's amount is not the next payment's amount: the field goes back to the
     // default the page starts at, so the next round is one press away
     defaultAmount();
     // and the cards go back to real numbers instead of sitting on "reading..." for the next round
-    await readFees();
+    try { await readFees(); } catch (e) { /* the cards say the fee could not be read */ }
   } catch (e) {
     state.claimLog = "claim refused: " + readableError(e);
   }

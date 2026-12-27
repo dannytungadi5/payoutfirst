@@ -7,6 +7,7 @@
 // compared here instead of trusted.
 import { readFileSync } from "node:fs";
 import { addressProblem, destinationProblem } from "../staging/pf-peer.js";
+import { claimSentence } from "../staging/pf-view.js";
 
 const DEST = "GCOZHUGAOFLDE5YFVENNCBYUBUKB2FXOYNWX7DBT7E3G3QOODW6C2NJE";
 let failures = 0;
@@ -102,14 +103,36 @@ check(/no channel is picked yet/.test(view),
   "the lock hint says why it is shut before a channel is picked");
 check(/data-recipient-balance/.test(view) && /data-recipient-balance/.test(index),
   "the recipient wallet's balance has a line on the page");
-check(/that wallet now holds/.test(embed),
-  "a claim says what landed and what the wallet holds after it");
+// The claim line is executed here, not matched as text: it once used a formatter that does not exist
+// in the widget's scope, and the exception landed in the claim's catch, so a successful claim was
+// reported as "claim refused". A sentence built from numbers has to run in a check.
+let claimLine = null;
+let claimThrew = null;
+try {
+  claimLine = claimSentence({ landed: 0.15, dest: DEST, hash: "4e75b6e79ab6ab3d21f7038726ed3cea64ce6fc316aa0f98e650e2c286daee84", balance: 0.25, tokenCode: "PFT" });
+} catch (e) {
+  claimThrew = e;
+}
+check(claimThrew === null, "the claim line builds without throwing", claimThrew ? String(claimThrew) : "");
+check(!!claimLine && /claimed 0\.15 PFT/.test(claimLine) && /holds 0\.25 PFT/.test(claimLine),
+  "and it says what landed and what the wallet holds", (claimLine || "").slice(0, 80));
+let claimNoBalance = null;
+try {
+  claimNoBalance = claimSentence({ landed: 0.05, dest: DEST, hash: "ab12", balance: null, tokenCode: "PFT" });
+} catch (e) { claimNoBalance = "threw: " + e; }
+check(/could not be read/.test(claimNoBalance || ""), "and says so when the balance is not known", (claimNoBalance || "").slice(0, 80));
+check(/claimSentence\(/.test(embed), "the widget calls that function instead of building the sentence inline");
 check(embed.indexOf("await readFees();", embed.indexOf("async function claim(")) > 0,
   "and the fee read runs again for the next round instead of leaving the cards on reading");
 
 /* A stalled connection is not a slow one. The reported screen was three cells on "reading..." and a
  * disabled button, with no end in sight, because the read they waited on had no deadline. */
 check(/export function withDeadline\(/.test(peer), "the shared module bounds a read that never answers");
+check(/const WALLET_WAIT_MS = 45000/.test(peer) && !/for \(let i = 0; i < 20/.test(peer),
+  "the wallet setup has one budget for the whole wait, not twenty unbounded attempts");
+check(/the wallet is saved in this browser: press Retry funding/.test(peer) || /The wallet is saved in this browser: press Retry funding/.test(peer),
+  "and a wait that runs out says what the reader can do");
+check(/\$\("fund"\)\.hidden = false;/.test(send), "the sender page puts Retry funding back when the wallet step fails");
 check(/withDeadline\(horizon\(\)\.loadAccount\(publicKey\), 20000/.test(peer), "the balance read has a deadline");
 check((peer.match(/withDeadline\(horizon\(\)\.loadAccount/g) || []).length >= 3, "and so does every account read the wallet setup waits on");
 
