@@ -20,6 +20,15 @@
   .doc th { font: 11px/1.4 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .doc td.mono, .doc .mono { font: 12px/1.5 ui-monospace, monospace; word-break: break-all; }
   .doc th, .doc td { overflow-wrap: anywhere; }
+  /* Two-column label/value tables stop being readable when the label column is squeezed: a monospace
+     uppercase label breaks one letter per line ("ACC / OUN / T"). Below 600px each row stacks instead,
+     the label above its value, so the table reads as a list. */
+  @media (max-width: 600px) {
+    .doc table, .doc tbody, .doc tr, .doc th, .doc td { display: block; width: 100%; }
+    .doc tr { padding: 10px 0; }
+    .doc th { border-bottom: 0; padding-bottom: 2px; }
+    .doc td { padding-top: 0; }
+  }
   .doc .box { border: 1px solid var(--ink); border-radius: 12px; padding: 14px 16px; margin: 18px 0; background: var(--card); }
   .doc code { font: 13px/1.5 ui-monospace, monospace; }
   .doc .errname { white-space: nowrap; font: 13px/1.5 ui-monospace, monospace; }

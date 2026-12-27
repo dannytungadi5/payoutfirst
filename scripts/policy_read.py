@@ -17,15 +17,23 @@ def read(account, function_name, args=()):
     return verifier.sim_read(account, function_name, list(args))
 
 
+def as_strkey(value):
+    """One contract value as the address a reader can use: a strkey, never the SDK's debug form.
+
+    The SDK's Address prints as "<Address [type=CONTRACT, address=G...]>" through str(), and that is
+    what this script printed and what staging/policy.json then carried: a judge opening /policy saw a
+    Rust debug dump where an address should be. plain_contract_value() turns an Address into its
+    strkey and leaves anything that is already plain alone.
+    """
+    plain = verifier.plain_contract_value(value)
+    if isinstance(plain, (bytes, bytearray)):
+        return bytes(plain).hex()
+    return plain
+
+
 def as_addresses(value):
-    """Contract addresses come back as strkeys or as raw bytes depending on the SDK version."""
-    out = []
-    for item in value or []:
-        if isinstance(item, (bytes, bytearray)):
-            out.append(bytes(item).hex())
-        else:
-            out.append(str(item))
-    return out
+    """A list of addresses, each as a strkey."""
+    return [as_strkey(item) for item in value or []]
 
 
 def main(argv):
@@ -39,12 +47,13 @@ def main(argv):
         print("rp_id_hash", bytes(read(account, "rp_id_hash")).hex())
         origin = read(account, "origin")
         print("origin    ", bytes(origin).decode() if isinstance(origin, (bytes, bytearray)) else origin)
-        print("escrow    ", read(account, "escrow"))
+        print("escrow    ", as_strkey(read(account, "escrow")))
         print("allowlist ", ", ".join(as_addresses(read(account, "allowlist"))) or "(empty)")
         print("limit     ", read(account, "limit"))
         print("period_len", read(account, "period_len"), "seconds")
         print("period    ", read(account, "period"))
         receipt = read(account, "last_receipt")
+        receipt = None if receipt is None else verifier.plain_contract_value(receipt)
         print("last_receipt", receipt if receipt is not None else "(none)")
     except verifier.UpstreamError as exc:
         print("could not finish: %s" % exc, file=sys.stderr)

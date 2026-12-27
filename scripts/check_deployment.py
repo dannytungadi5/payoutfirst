@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -306,6 +307,120 @@ def amount_note(item):
     if item.get("floor_units"):
         note += " against a %s PFT floor" % money_units(item["floor_units"])
     return note
+
+
+def check_policy_values():
+    """The policy file holds addresses, and no page prints the SDK's debug form of one.
+
+    staging/policy.json carried the SDK's own printing of an address - "<Address [type=CONTRACT,
+    address=G...]>" - because scripts/policy_read.py printed str() of the value. A judge opening
+    /policy then read a debug dump where the escrow address should be. The file and the pages are
+    checked here so that form cannot come back, and any other page that grows one is caught too.
+    """
+    print("Policy values")
+    failures = 0
+    markers = ("<Address", "[type=", "]>")
+    path = os.path.join(ROOT, "staging", "policy.json")
+    try:
+        with open(path, encoding="utf8") as handle:
+            document = json.load(handle)
+    except Exception as error:
+        print("  staging/policy.json could not be read: %s" % error)
+        return 1
+
+    def walk(value, where):
+        found = 0
+        if isinstance(value, dict):
+            for key, item in value.items():
+                found += walk(item, "%s.%s" % (where, key))
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                found += walk(item, "%s[%d]" % (where, index))
+        elif isinstance(value, str):
+            for marker in markers:
+                if marker in value:
+                    print("  %-30s holds %s, which is the SDK's debug form of an address" % (where, value[:70]))
+                    found += 1
+                    break
+        return found
+
+    failures += walk(document, "policy.json")
+
+    staging = os.path.join(ROOT, "staging")
+    for base, _dirs, names in os.walk(staging):
+        for name in sorted(names):
+            if os.path.splitext(name)[1] not in (".html", ".js", ".json"):
+                continue
+            full = os.path.join(base, name)
+            rel = os.path.relpath(full, staging).replace(os.sep, "/")
+            try:
+                with open(full, encoding="utf8", errors="replace") as handle:
+                    text = handle.read()
+            except Exception as error:
+                print("  %-30s could not be read: %s" % (rel, error))
+                failures += 1
+                continue
+            for marker in ("<Address", "Address ["):
+                if marker in text:
+                    print("  %-30s prints the SDK's debug form of an address (%s)" % (rel, marker))
+                    failures += 1
+                    break
+    if failures:
+        return failures
+    print("  policy.json holds strkeys, and no file in staging/ prints an SDK debug address")
+    return 0
+
+
+def check_policy_read_output():
+    """The script the README tells a reader to run prints addresses, and prints the same policy.
+
+    This needs the network: policy_read.py simulates the account's getters on testnet. It is the
+    source staging/policy.json is taken from, so its output is checked against the file - a script
+    that prints a debug address, or a file that has drifted from what the script prints, fails here.
+    """
+    print("Policy read script")
+    failures = 0
+    path = os.path.join(ROOT, "staging", "policy.json")
+    try:
+        with open(path, encoding="utf8") as handle:
+            document = json.load(handle)
+        account = document["account"]
+    except Exception as error:
+        print("  staging/policy.json could not be read for the account address: %s" % error)
+        return 1
+    script = os.path.join(ROOT, "scripts", "policy_read.py")
+    try:
+        result = subprocess.run([sys.executable, script, account], capture_output=True, text=True, timeout=90)
+    except Exception as error:
+        print("  scripts/policy_read.py could not be run: %s" % error)
+        return 1
+    if result.returncode != 0:
+        print("  scripts/policy_read.py exited %d: %s" % (result.returncode, (result.stderr or result.stdout).strip()[:200]))
+        return 1
+    output = result.stdout
+    for marker in ("<Address", "[type=", "]>", "Address ["):
+        if marker in output:
+            print("  scripts/policy_read.py prints the SDK's debug form of an address (%s)" % marker)
+            failures += 1
+    printed = {}
+    for line in output.splitlines():
+        for key in ("escrow", "allowlist", "limit"):
+            if line.startswith(key):
+                printed[key] = line[len(key):].strip()
+    if printed.get("escrow") != document.get("escrow"):
+        print("  the script prints escrow %s, policy.json has %s" % (printed.get("escrow"), document.get("escrow")))
+        failures += 1
+    if printed.get("allowlist") != ", ".join(document.get("allowlist") or []):
+        print("  the script prints allowlist %s, policy.json has %s"
+              % (printed.get("allowlist"), ", ".join(document.get("allowlist") or [])))
+        failures += 1
+    if printed.get("limit") != str(document.get("limit")):
+        print("  the script prints limit %s, policy.json has %s" % (printed.get("limit"), document.get("limit")))
+        failures += 1
+    if failures:
+        return failures
+    print("  scripts/policy_read.py prints plain strkeys, and its policy is the one policy.json holds")
+    return 0
 
 
 def check_manifest_amounts():
@@ -1014,6 +1129,16 @@ def main():
     figure_failures = check_pft_figures()
     if figure_failures:
         print("%d PFT figure(s) on the site are not the amount they describe." % figure_failures)
+        return 1
+
+    policy_failures = check_policy_values()
+    if policy_failures:
+        print("%d policy value(s) are the SDK's debug form of an address." % policy_failures)
+        return 1
+
+    read_failures = check_policy_read_output()
+    if read_failures:
+        print("%d check(s) on scripts/policy_read.py's output failed." % read_failures)
         return 1
 
     amount_failures = check_manifest_amounts()
