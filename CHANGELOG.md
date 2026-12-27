@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.0.63 - 2026-12-28
+
+- `/track` decided whether to read the contract again when the deadline passes by comparing the
+  deadline with the browser's clock. It reads the escrow's own `now` now, and sets no timer if that
+  read fails rather than keeping a page open on a window it could not measure (`staging/track.js`).
+- The countdowns on `/receive` and `/send` counted down to the escrow's deadline on the browser's
+  clock, so the text disagreed with the decision beside it; both add the skew the page already
+  measured against the contract (`staging/receive.js`, `staging/send.js`).
+- `/receive` replaced a failed clock read with the browser's clock and carried on as if that were the
+  answer. It reads the escrow's clock twice now, and if both fail it says so: the request is neither
+  signed nor called expired on a guess, the claim button stays off, and the line beside the request
+  says the read failed and a reload will try again. The three claim-flow comparisons and the request
+  gate use that one read (`staging/receive.js`).
+- The README says the instance bump is maintenance rather than a one-off: run it before a demo and
+  again every three weeks while anyone may open the build, running it more often is harmless because
+  the contract answers "no changes detected", and no action in this repository commits or writes on a
+  timer (`README.md`, `scripts/bump_instance_ttl.sh`).
+- `scripts/error_checks.mjs` holds the three clock changes: both countdowns, the retry, the unknown
+  state gating the signing button, and the track page's own clock read.
+
 ## v1.0.62 - 2026-12-28
 
 - `/pilot` cut the last column off its tables on a 390px screen. The rule under 720px gave the table
