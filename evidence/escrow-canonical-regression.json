@@ -29,7 +29,7 @@
       "tx_hash": "4b35552e95324d5ebe135106ef7031eac1d16dc58822bace03a8c43e2c0e2da4",
       "ledger": 6431701,
       "upload_tx": "1525b01d6726a44f333cc61808876b7a26b2dc6df93e673689be1f5c8bb44c1a",
-      "wasm_hash": "4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67",
+      "wasm_hash": "423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc",
       "wasm_size": 15123,
       "explorer": "https://stellar.expert/explorer/testnet/tx/4b35552e95324d5ebe135106ef7031eac1d16dc58822bace03a8c43e2c0e2da4"
     },
@@ -37,7 +37,7 @@
       "tx_hash": "31752b714363c4e09ba37c44e01ef9795ac4e28b8bc92b9d856552a7699751ee",
       "ledger": 6431705,
       "upload_tx": "250702d9735caf8581602a23282730b69f6c2ef3b4dcdd60d9de660a76dddd7a",
-      "wasm_hash": "834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9",
+      "wasm_hash": "7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6",
       "wasm_size": 14780,
       "explorer": "https://stellar.expert/explorer/testnet/tx/31752b714363c4e09ba37c44e01ef9795ac4e28b8bc92b9d856552a7699751ee"
     }
@@ -49,7 +49,7 @@
         "tx_hash": "bc782133c0d1ed75ff2faca3960ce9fcd5d11079086dbdf80923268d82a6e238",
         "ledger": 6431699,
         "upload_tx": "5f3ea6b61367068e5539c12aa6144b329d69b7c0ef9126db63ff810139ed9002",
-        "wasm_hash": "4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67",
+        "wasm_hash": "423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc",
         "wasm_size": 15123,
         "explorer": "https://stellar.expert/explorer/testnet/tx/bc782133c0d1ed75ff2faca3960ce9fcd5d11079086dbdf80923268d82a6e238"
       },

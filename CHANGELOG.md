@@ -7,7 +7,7 @@
 - The settlement names the token and the payout id and both have to be the ones locked (`Error::TokenMismatch`, `Error::PayoutIdMismatch`); a payout id can be bound to one payment only (`Error::PayoutIdReused`).
 - `/receive` asks the recipient for the least they will accept and signs it with the rest of the quote; `/send` refuses an answer whose floor or payout id does not match the lock it is about (`staging/receive.js`, `staging/pf-peer.js`).
 - Tests: 27 in the escrow and 20 in the account, including the floor refusal, the split below its leg floor, a reused payout id and a claim authorised by someone other than the recipient.
-- Deployed on testnet as `CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV`; the seven proofs are in `evidence/b-net-floor.json`.
+- Deployed on testnet as `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`; the seven proofs are in `evidence/b-net-floor.json`.
 
 ## v1.0.24 — 2026-12-26
 

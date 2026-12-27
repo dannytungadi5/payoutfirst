@@ -2,7 +2,7 @@
   "kind": "payoutfirst.policy-account.v1",
   "network": "testnet",
   "account": "CCL2NG555WC76OIIGR2H6AQ6TPEB3A4AFJ4543X3MAVITDDJ3DNAQNYA",
-  "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+  "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
   "origin": "https://payoutfirst-b-staging.pages.dev",
   "rp_id": "payoutfirst-b-staging.pages.dev",

@@ -6,12 +6,12 @@
   "read_at_ledger": 6439030,
   "escrow_contract": {
     "id": "CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3",
-    "wasm_sha256": "4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67",
+    "wasm_sha256": "423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc",
     "deployed": "the contract the live pages call and the one every receipt and refusal in evidence/ names"
   },
   "account_contract": {
     "id": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
-    "wasm_sha256": "834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9",
+    "wasm_sha256": "7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6",
     "note": "the recipient account contract that holds a passkey signer; it authorises a claim by policy, not by a secret key in a browser"
   },
   "token_contract": {

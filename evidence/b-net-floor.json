@@ -1,7 +1,7 @@
 {
   "build": "jalur B - the recipient's net floor enforced inside the escrow",
   "network": "testnet",
-  "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+  "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
   "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
   "treasury": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR",
@@ -31,23 +31,23 @@
         }
       ],
       "quote_hash": "37183b0dbdafbe995cad7c1d20b7382000b69608278e67c862df0f636bcec523",
-      "deadline": 1798341940,
+      "deadline": 1798349696,
       "lock": {
-        "hash": "5f02061146b412d544550c841b0c62f7e24816c301f1afc9f7dad1af8d845b56",
-        "ledger": 6462937,
+        "hash": "2062f2941235d3826df532fc9f3b79f021cf95ba10b225e24988360b34a0a9e5",
+        "ledger": 6464488,
         "successful": true,
-        "created_at": "2026-12-27T02:25:45Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/5f02061146b412d544550c841b0c62f7e24816c301f1afc9f7dad1af8d845b56"
+        "created_at": "2026-12-27T04:35:00Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/2062f2941235d3826df532fc9f3b79f021cf95ba10b225e24988360b34a0a9e5"
       },
       "lock_ok": true,
       "payment_id": 1,
       "fee": 25000000,
       "claim": {
-        "hash": "fdb85f3d07595549cfc15e6c7566c64e4d6c5009c7d68b3bd33d83788cded824",
-        "ledger": 6462951,
+        "hash": "c5c7d9eae6728b8b8fa6ac4b068f2162ff5c78d6a0a0d1bd8a33d204619a60c5",
+        "ledger": 6464489,
         "successful": true,
-        "created_at": "2026-12-27T02:26:55Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/fdb85f3d07595549cfc15e6c7566c64e4d6c5009c7d68b3bd33d83788cded824"
+        "created_at": "2026-12-27T04:35:05Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/c5c7d9eae6728b8b8fa6ac4b068f2162ff5c78d6a0a0d1bd8a33d204619a60c5"
       },
       "claim_ok": true
     },
@@ -69,23 +69,23 @@
         }
       ],
       "quote_hash": "20d51a0df6f4d4e0758701bc55a1783a0fa19c318c8981700af5c2b9a0b7f044",
-      "deadline": 1798341946,
+      "deadline": 1798349705,
       "lock": {
-        "hash": "6c87a86949ab2c3d4daca0af54cca71a46ead746820a53a446ade5857589a057",
-        "ledger": 6462938,
+        "hash": "07339f5df5b334e8ee2abc27b6978bb26e735fac722fdf64747e509fb1152afd",
+        "ledger": 6464490,
         "successful": true,
-        "created_at": "2026-12-27T02:25:50Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/6c87a86949ab2c3d4daca0af54cca71a46ead746820a53a446ade5857589a057"
+        "created_at": "2026-12-27T04:35:10Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/07339f5df5b334e8ee2abc27b6978bb26e735fac722fdf64747e509fb1152afd"
       },
       "lock_ok": true,
       "payment_id": 2,
       "fee": 25000000,
       "claim": {
-        "hash": "353886e0cb428da5cb22cdd88fc9b6c4ad2fdbcfbc98ca515f438a5811066fbc",
-        "ledger": 6462952,
+        "hash": "d0535da4d1ae291da2acd49679866d1a2c6bebb9973a7259c3b84da76fcfd73c",
+        "ledger": 6464491,
         "successful": true,
-        "created_at": "2026-12-27T02:27:00Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/353886e0cb428da5cb22cdd88fc9b6c4ad2fdbcfbc98ca515f438a5811066fbc"
+        "created_at": "2026-12-27T04:35:15Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/d0535da4d1ae291da2acd49679866d1a2c6bebb9973a7259c3b84da76fcfd73c"
       },
       "claim_ok": true
     },
@@ -102,23 +102,23 @@
         }
       ],
       "quote_hash": "57ee315ac152714f7193d55cd41ec317251b7b02e36530e5566262993e3a1da0",
-      "deadline": 1798341951,
+      "deadline": 1798349716,
       "lock": {
-        "hash": "b78824f55c80e0819ab8369f9aa783f7cd8772c4adbe03172397abbd1dc86e84",
-        "ledger": 6462939,
+        "hash": "7bbd2239f74ae2da3c6ed6a0060e782701a5bb94c16cf2db26c36c316401cb96",
+        "ledger": 6464492,
         "successful": true,
-        "created_at": "2026-12-27T02:25:55Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/b78824f55c80e0819ab8369f9aa783f7cd8772c4adbe03172397abbd1dc86e84"
+        "created_at": "2026-12-27T04:35:20Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/7bbd2239f74ae2da3c6ed6a0060e782701a5bb94c16cf2db26c36c316401cb96"
       },
       "lock_ok": true,
       "payment_id": 3,
       "fee": 11250000,
       "claim": {
-        "hash": "75e95f1845628c57ff51d00f7b3c7fe32bd7e0f2f455bf3d2fa206001d43e0bc",
-        "ledger": 6462953,
+        "hash": "ba7d3d97d9277f3768fa18c783f3236cd08e16c5471c380770d9a69af73ed4ac",
+        "ledger": 6464493,
         "successful": true,
-        "created_at": "2026-12-27T02:27:05Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/75e95f1845628c57ff51d00f7b3c7fe32bd7e0f2f455bf3d2fa206001d43e0bc"
+        "created_at": "2026-12-27T04:35:25Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/ba7d3d97d9277f3768fa18c783f3236cd08e16c5471c380770d9a69af73ed4ac"
       },
       "claim_ok": true
     },
@@ -135,25 +135,49 @@
         }
       ],
       "quote_hash": "ad5bd510ac4f0f5dacb0321909b10b0234d435331912ba99ef6f55af7001f38e",
-      "deadline": 1798341956,
+      "deadline": 1798349726,
       "lock": {
-        "hash": "5962ccbb4febe403000fd9a2d853cc9fb8386dd119c8b6519755a45fd0ae7b87",
-        "ledger": 6462940,
+        "hash": "c9c3242af9e84aa5796c9c63d0047364f1c660f2a4feadf85034a706440a76aa",
+        "ledger": 6464494,
         "successful": true,
-        "created_at": "2026-12-27T02:26:00Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/5962ccbb4febe403000fd9a2d853cc9fb8386dd119c8b6519755a45fd0ae7b87"
+        "created_at": "2026-12-27T04:35:30Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/c9c3242af9e84aa5796c9c63d0047364f1c660f2a4feadf85034a706440a76aa"
       },
       "lock_ok": true,
       "payment_id": 4,
       "fee": 625000,
       "claim": {
-        "hash": "51152142201597d3ca3b08c08611ff1c2695d5f8667509b3d831ffeba8a292af",
-        "ledger": 6462954,
+        "hash": "cfe93fb29316c9d9959fc3583de226ff646f908dafbf22723370ef6468be1da4",
+        "ledger": 6464495,
         "successful": true,
-        "created_at": "2026-12-27T02:27:10Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/51152142201597d3ca3b08c08611ff1c2695d5f8667509b3d831ffeba8a292af"
+        "created_at": "2026-12-27T04:35:35Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/cfe93fb29316c9d9959fc3583de226ff646f908dafbf22723370ef6468be1da4"
       },
       "claim_ok": true
+    },
+    "reclaim": {
+      "channel": "bank",
+      "net": 400000000,
+      "floor": 0,
+      "payout_id": 104,
+      "legs": [
+        {
+          "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+          "bps": 10000,
+          "min_net": 0
+        }
+      ],
+      "quote_hash": "5fa6afb09e08ea310b1052e15d0ee7cac96ee9f4d44b5f59a4242e81ff789852",
+      "deadline": 1798346211,
+      "lock": {
+        "hash": "fb1aef5dcec4500c6d50fc03f3541fd23ae1abe513a1ef25413976d9b43f6ff5",
+        "ledger": 6464496,
+        "successful": true,
+        "created_at": "2026-12-27T04:35:40Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/fb1aef5dcec4500c6d50fc03f3541fd23ae1abe513a1ef25413976d9b43f6ff5"
+      },
+      "lock_ok": true,
+      "payment_id": 5
     },
     "floor_refusal": {
       "net": 100000000,
@@ -164,48 +188,23 @@
       "contract_error": "HostError: Error(Contract, #18)",
       "note": "a lock whose net is below the floor the recipient set; refused before any money moves, so no transaction was submitted"
     },
-    "reclaim2": {
-      "channel": "bank",
-      "net": 400000000,
-      "floor": 0,
-      "payout_id": 114,
-      "quote_hash": "2301d96e6aab008fe787d60256e59010b2ac48af76ca73b325303434daa2e4aa",
-      "deadline": 1798338591,
-      "payment_id": 7,
-      "lock": {
-        "hash": "d69bedcd0c16da66b7bc298d97665de45a3f8fa4d3c16f271dacd8f14e22bc68",
-        "ledger": 6462973,
-        "successful": true,
-        "created_at": "2026-12-27T02:28:45Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/d69bedcd0c16da66b7bc298d97665de45a3f8fa4d3c16f271dacd8f14e22bc68"
-      },
-      "lock_ok": true,
-      "reclaim": {
-        "hash": "49379703cefe2039b178ed569f966a10a5016e679d95f67b9c58ef4a7e0251fa",
-        "ledger": 6462995,
-        "successful": true,
-        "created_at": "2026-12-27T02:30:35Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/49379703cefe2039b178ed569f966a10a5016e679d95f67b9c58ef4a7e0251fa"
-      },
-      "reclaim_ok": true
-    },
     "cosign_refusal": {
-      "payment_id": 8,
+      "payment_id": 6,
       "payout_id": 108,
       "net": 300000000,
       "lock": {
-        "hash": "ee456ddb50f5bf5baa19bb6c998dc3af81cde134882effe3057955cd2aa9ebfa",
-        "ledger": 6462976,
+        "hash": "1b9eeeb8761db381306c83081fd87ea761bfd8b0b6c3496780119ee00a40c22f",
+        "ledger": 6464500,
         "successful": true,
-        "created_at": "2026-12-27T02:29:00Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/ee456ddb50f5bf5baa19bb6c998dc3af81cde134882effe3057955cd2aa9ebfa"
+        "created_at": "2026-12-27T04:36:00Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/1b9eeeb8761db381306c83081fd87ea761bfd8b0b6c3496780119ee00a40c22f"
       },
       "claim": {
-        "hash": "1f07cbe363f1ecd28b114ff94f22e76af0e0ee1fd82e2e5bcce9f0cbca790236",
-        "ledger": 6462977,
+        "hash": "faa70a28103e7dfdfefba8537cd3cd58e98d4facf8b1c5e67857641b846045c2",
+        "ledger": 6464501,
         "successful": false,
-        "created_at": "2026-12-27T02:29:05Z",
-        "explorer": "https://stellar.expert/explorer/testnet/tx/1f07cbe363f1ecd28b114ff94f22e76af0e0ee1fd82e2e5bcce9f0cbca790236"
+        "created_at": "2026-12-27T04:36:05Z",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/faa70a28103e7dfdfefba8537cd3cd58e98d4facf8b1c5e67857641b846045c2"
       },
       "accepted": false,
       "contract_error": "{\"fee_charged\":\"14227\",\"result\":{\"tx_failed\":[{\"op_inner\":{\"invoke_host_function\":\"trapped\"}}]},\"ext\":\"v0\"}",
@@ -214,10 +213,10 @@
   },
   "wasm_hash": "518211f170cebeebb969da36c8fa61012be04ed981511666162469cdb3411ab8",
   "policy_account": {
-    "account": "CDH4OGH7VIZKPSFBZF66MTCYFTZDVZAIBBH4X2YKZSXXR2RH2KNCHO7J",
+    "account": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
     "deploy_tx": null,
     "wasm_hash": "1d1515d96b3898a7c34d0865459ead6f134cf682d5e8d0fa3d1369d76b167496",
-    "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+    "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
     "allowlist": [
       "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW"
     ],

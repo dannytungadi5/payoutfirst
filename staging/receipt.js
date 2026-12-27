@@ -1,22 +1,23 @@
-// The receipt the judge page walks: payment 1, copied from the link that page prints, which the
+// The receipt the judge page walks: payment 8, the one this build locked and claimed through the
+// page itself, copied from the link that page prints, which the
 // page itself builds by reading the escrow contract and both transactions. It is the default here so
 // a reader who opens this page with no receipt in the URL starts from the payment the route names.
 const JUDGE_RECEIPT = {
   "kind": "payoutfirst.receipt.chain.v1",
   "network": "testnet",
-  "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
-  "payment_id": 1,
-  "quote_hash": "37183b0dbdafbe995cad7c1d20b7382000b69608278e67c862df0f636bcec523",
-  "sender": "GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN",
-  "recipient": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
-  "account": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
-  "net": "2000000000",
-  "fee": "25000000",
-  "deadline": "1798341940",
-  "payout_address": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+  "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
+  "payment_id": 8,
+  "quote_hash": "b165a576dad766281d2311b59f403e30468fb7782a69f2ec7adc8319e08282c5",
+  "sender": "GA5NK63CNWWKTJVFHQ4GXYCG24SXJPAFSJKTTQCNVH3IUSMPOOUVQ67R",
+  "recipient": "GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P",
+  "account": "GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P",
+  "net": "400000",
+  "fee": "5000",
+  "deadline": "1798348150",
+  "payout_address": "GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P",
   "legs": [
     {
-      "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+      "to": "GBZUWEKVKWQ5WBLIZT3ZNUJ4JQZ7QKDBF2ZQMOYT7S3BDTTGL3LSF35P",
       "bps": 10000
     }
   ],
@@ -24,18 +25,18 @@ const JUDGE_RECEIPT = {
   "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
   "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
   "settlement_kind": "claim",
-  "settlement_tx": "fdb85f3d07595549cfc15e6c7566c64e4d6c5009c7d68b3bd33d83788cded824",
-  "settlement_ledger": 6462951,
-  "claim_closed_at": "2026-12-27T02:26:55Z",
-  "lock_tx": "5f02061146b412d544550c841b0c62f7e24816c301f1afc9f7dad1af8d845b56",
-  "lock_ledger": 6462937
+  "settlement_tx": "bcda4a676f8150770f0cf2eaf28bb03702849172ac0f64a7ca3e007ab0106988",
+  "settlement_ledger": 6464556,
+  "claim_closed_at": "2026-12-27T04:40:40Z",
+  "lock_tx": "984c0b2ce9da5fd22033f9b07f1fc3a503bc9b35eeb7b6335a267782f860d6d8",
+  "lock_ledger": 6464546
 };
 
 const V1_RECEIPT = {
   "payload": {
     "kind": "payoutfirst.receipt.v1",
     "network": "testnet",
-    "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+    "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
     "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
     "payment_id": 8,
     "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
@@ -64,7 +65,7 @@ const V1_RECEIPT = {
 const CHAIN_SAMPLE = {
   "kind": "payoutfirst.receipt.chain.v1",
   "network": "testnet",
-  "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+  "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   "payment_id": 94,
   "quote_hash": "c19b933644797488122031377d5c955c2042b2cbfd5d24f756115af95d850d45",
   "sender": "GBDMSHOXTMP7EQDVXAHO6DXYCCMHNFJAOBMLP4ORRBNGGED5J2SSV6DR",
@@ -100,7 +101,7 @@ const VALID_RECEIPT = {
   "payload": {
     "kind": "payoutfirst.receipt.v2",
     "network": "testnet",
-    "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+    "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
     "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
     "payment_id": 8,
     "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
@@ -132,7 +133,7 @@ const TAMPERED_RECEIPT = {
   "payload": {
     "kind": "payoutfirst.receipt.v1",
     "network": "testnet",
-    "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+    "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
     "account": "CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN",
     "payment_id": 8,
     "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
@@ -159,7 +160,7 @@ const TAMPERED_RECEIPT = {
 
 const RPC = "https://soroban-testnet.stellar.org";
 const HORIZON = "https://horizon-testnet.stellar.org";
-const KNOWN_ESCROW = "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV";
+const KNOWN_ESCROW = "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP";
 const CHAIN_KIND = "payoutfirst.receipt.chain.v1";
 
 const $ = (id) => document.getElementById(id);

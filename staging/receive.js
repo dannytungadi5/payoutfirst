@@ -344,7 +344,7 @@ async function renderChoice() {
 
 /* ------------------------------------------------------------------- sign */
 
-async function signLock() {
+async function signLock(sendAnyway) {
   if (state.busy || !state.wallet || !state.request) return;
   if (!state.routePicked) {
     say($("answer-log"), "no channel is picked yet, so there is no fee to sign. Pick one above; the channel and its fee are part of what your signature covers.", "bad");
@@ -403,7 +403,15 @@ async function signLock() {
         throw new Error("the floor has to be a number of PFT, zero or more. Nothing was signed and nothing was sent.");
       }
       floor = Math.floor(asNumber * 1e7);
-      if (floor > Number(state.request.net)) {
+      if (floor > Number(state.request.net) && !sendAnyway) {
+        // The warning comes first, and the way to see the contract's own refusal is a separate,
+        // deliberate step: signing a floor above the net can only end one way, and the reader
+        // should see that ending rather than take this page's word for it.
+        const anyway = $("sign-anyway");
+        if (anyway) {
+          anyway.hidden = false;
+          throw new Error("your floor is more than the " + PF.pft(Number(state.request.net)) + " " + PF.CFG.tokenCode + " being sent, so the contract will refuse this lock. Lower the floor, ask for a larger payment, or sign it anyway and let the contract say no: nothing has been signed or sent yet.");
+        }
         throw new Error("your floor is more than the " + PF.pft(Number(state.request.net)) + " " + PF.CFG.tokenCode + " being sent, so the contract would refuse this lock. Lower the floor or ask for a larger payment; nothing was signed and nothing was sent.");
       }
     }
@@ -753,7 +761,8 @@ async function boot() {
   $("create").addEventListener("click", createWallet);
   $("fund").addEventListener("click", createWallet);
   $("req-read").addEventListener("click", readRequest);
-  $("sign").addEventListener("click", signLock);
+  $("sign").addEventListener("click", () => signLock(false));
+  if ($("sign-anyway")) $("sign-anyway").addEventListener("click", () => signLock(true));
   // the page prints ids as "#116", so a reader types what they see: strip everything that is not a
   // digit rather than handing BigInt a string it cannot convert
   $("claim-read").addEventListener("click", () => readClaimById(String($("claim-id").value).replace(/\D/g, "")));

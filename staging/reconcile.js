@@ -4,7 +4,7 @@ const RPC = "https://soroban-testnet.stellar.org";
 // earliest event it actually found and says so when that sits at the very start of the scan.
 const SCAN_FLOOR = 6430000;
 const DEFAULTS = {
-  escrow: "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+  escrow: "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
   token: "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
 };
 const $ = (id) => document.getElementById(id);
