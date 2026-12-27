@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.0.47 - 2026-12-27
+
+- v1.0.46 answered a lost lock race by simulating again and sending a second transaction on its own.
+  That second transaction is a signature and a send nobody pressed: v1.0.47 removes it. A lock that
+  loses the race now stops there, says that another payment landed first and moved the escrow's
+  payment number, shows the transaction that failed, and offers a "Simulate and sign again" button;
+  nothing is simulated, signed or sent again until the reader presses it, and then it runs once
+  (`staging/pf-peer.js`, `staging/send.js`, `staging/send.html`).
+- `scripts/lock_race.mjs` proves it: two locks prepared together and sent in order leave the second
+  one stopped with that sentence and no second transaction, and it lands only after the button is
+  pressed.
+
 ## v1.0.46 - 2026-12-27
 
 - A lock could lose a race it could not see, and the page reported it as a plain failure. The escrow
@@ -8,8 +20,8 @@
   earlier, and when another lock landed in between, the host refused the write ("trying to access
   contract data key outside of the footprint", escalated to a trap). The footprint now comes from a
   simulation of the envelope that will be signed, run after the auth entries are placed and immediately
-  before the signature, and a lock that still loses the race is simulated again once and told to the
-  reader rather than retried in silence. Nothing pads the footprint with payment keys it hopes to write
+  before the signature, and a lock that still lost the race was simulated again once, automatically,
+  and told to the reader. Nothing pads the footprint with payment keys it hopes to write
   (`staging/pf-peer.js`, `staging/send.js`, `scripts/lock_race.mjs`).
 - The request button offered a request while the payment it was carrying was still being read from the
   chain. It now has three states - not known yet, allowed, not allowed - and starts off until the

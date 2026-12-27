@@ -527,15 +527,14 @@ async function lock() {
     // refusal names nothing a reader can act on, and the sender still pays the fee for the attempt.
     const destProblem = await PF.destinationProblem(state.answer.terms.dest || state.answer.terms.recipient);
     if (destProblem) throw new Error(destProblem.reason);
-    const res = await PF.submitLock({
-      args: state.answer.terms.args,
-      recipientEntry: state.answer.entry,
-      senderKeypair: kp,
-      // A lock can lose a race it cannot see: the escrow numbers the payment as it executes, so a
-      // lock that lands first moves the number this one was simulated against. The page says so and
-      // tries once more rather than retrying in silence.
-      onRetry: () => say($("ans-log"), "another payment landed while this lock was being simulated, so the escrow's payment number moved: this page is simulating again and sending once more. Nothing has been locked twice."),
-    });
+    // A lock can lose a race it cannot see: the escrow numbers the payment as it executes, so a lock
+    // that lands first moves the number this one was simulated against. That second attempt is a
+    // signature and a send, so it is the reader's to press, never this page's to repeat: the first
+    // attempt stops, says what happened, and the button below is what runs it again.
+    const send = state.lockAgain ? PF.signLockAgain : PF.submitLock;
+    const res = await send({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
+    state.lockAgain = false;
+    $("lock-again").hidden = true;
     const id = String(res.returned);
     state.payment = { id };
     // the id is the only way back to this payment, so it is written down before anything else can
@@ -561,6 +560,9 @@ async function lock() {
     // The lock is this escrow's call, so the number in a refusal is the escrow's to explain: without
     // the origin the page can only say "a contract refused with error 18", which names nothing.
     say($("ans-log"), lockFailure(e), "bad");
+    // only a lost race has a second attempt to offer, and it is offered rather than taken
+    state.lockAgain = !!(e && e.footprintRace);
+    $("lock-again").hidden = !state.lockAgain;
     $("lock").disabled = false;
   }
   state.busy = false;
@@ -571,6 +573,10 @@ async function lock() {
  * before anything was built sent nothing at all; and a payment that does not exist is not a failure
  * of anything. Each sentence below names which one it is and what the safe next step is. */
 function lockFailure(e) {
+  if (e && e.footprintRace) {
+    return "another payment landed first, so the escrow's payment number moved after this lock was simulated, and the host refused the write. Nothing was locked, and this page did not send a second transaction on its own: the failed attempt spent its network fee and nothing else. Press Simulate and sign again to simulate this lock once more and sign it once. Transaction: "
+      + PF.txLink(e.hash);
+  }
   if (e && e.landed) {
     const why = e.detail || "the ledger's own reason for it could not be read";
     return "the lock transaction landed on chain and failed, so nothing was locked and the money did not move: " + why
@@ -900,6 +906,11 @@ function unlockFlow() {
 
 async function boot() {
   $("create").addEventListener("click", createWallet);
+  // the second attempt is a press of its own: nothing is simulated, signed or sent before it
+  if ($("lock-again")) $("lock-again").addEventListener("click", () => {
+    $("lock-again").hidden = true;
+    lock();
+  });
   $("fund").addEventListener("click", createWallet);
   // the two things this page asks a person to hand over are a link and an address, and both are long
   // enough that selecting them by hand is where a copy goes wrong

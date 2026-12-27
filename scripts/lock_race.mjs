@@ -271,27 +271,30 @@ async function phaseNew(secondKp, rounds) {
   const PF = await loadPageModule();
   for (let round = 1; round <= rounds; round++) {
     const senders = [keypair("sender"), secondKp];
-    const retries = [0, 0];
     const locks = senders.map((kp, i) => {
       const args = lockArgs({ senderPk: kp.publicKey(), net: NET, payoutId: 9_300_000 + (Date.now() % 100_000) + round * 10 + i, seed: `new-${round}-${i}-` + Date.now() });
       return (async () => {
         const entry = await recipientEntryFor(args, kp);
-        try {
-          const res = await PF.submitLock({
-            args, recipientEntry: entry, senderKeypair: kp,
-            onRetry: () => { retries[i] += 1; },
-          });
-          return { ok: true, hash: res.hash, retried: retries[i] };
-        } catch (e) {
-          return { ok: false, error: String(e.message || e).slice(0, 300), retried: retries[i] };
-        }
+        const first = await PF.submitLock({ args, recipientEntry: entry, senderKeypair: kp })
+          .then((res) => ({ ok: true, hash: res.hash }))
+          .catch((e) => ({ ok: false, race: !!e.footprintRace, error: String(e.message || e).slice(0, 200), hash: e.hash || null }));
+        if (first.ok) return { landed: "first attempt", hash: first.hash };
+        if (!first.race) return { landed: null, stopped: "failed, not a race", error: first.error };
+        // the reader presses "simulate and sign again": nothing above sent a second transaction
+        const second = await PF.signLockAgain({ args, recipientEntry: entry, senderKeypair: kp })
+          .then((res) => ({ ok: true, hash: res.hash }))
+          .catch((e) => ({ ok: false, error: String(e.message || e).slice(0, 200) }));
+        return second.ok
+          ? { landed: "after the button", hash: second.hash, stopped: "stopped with the race message and sent nothing", failedTx: first.hash }
+          : { landed: null, stopped: "stopped, and the button press also failed", error: second.error };
       })();
     });
     const out = await Promise.all(locks);
     for (const [i, o] of out.entries()) {
-      console.log(`   round ${round} lock ${i + 1}: ${o.ok ? "SUCCESS" : "FAILED"}${o.retried ? " (simulated again once)" : ""} ${o.hash || o.error}`);
+      if (o.landed) console.log(`   round ${round} lock ${i + 1}: SUCCESS ${o.hash} (${o.landed})${o.stopped ? " · " + o.stopped : ""}`);
+      else console.log(`   round ${round} lock ${i + 1}: NOT LANDED · ${o.stopped}${o.error ? " · " + o.error : ""}`);
     }
-    results.push({ phase: "after fix", round, locks: out.map((o) => ({ ok: o.ok, retried: o.retried, hash: o.hash || null, error: o.error || null })) });
+    results.push({ phase: "after fix", round, locks: out });
   }
 }
 

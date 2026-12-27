@@ -945,7 +945,8 @@ export async function destinationProblem(dest) {
  * So the simulation that decides the footprint runs last. The auth entries are placed first (they
  * touch no storage of their own beyond their signature nonce), then the envelope that will be signed
  * is simulated, and the signature and the send follow straight after. Nothing pads the footprint with
- * the next few payment keys: that would hide the reason instead of removing it. */
+ * the next few payment keys: that would hide the reason instead of removing it, and nothing is resent
+ * automatically when the race is lost: the reader is told, and the second attempt is theirs to press. */
 async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress }) {
   const S = sdkSync();
   const server = rpcServer();
@@ -990,25 +991,22 @@ async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddre
   return sendSigned(covered);
 }
 
-export async function submitLock({ args, recipientEntry, senderKeypair, onRetry }) {
+export async function submitLock({ args, recipientEntry, senderKeypair }) {
   const recipientAddress = entryAddress(recipientEntry);
   if (!recipientAddress) throw new Error("that code carries no address signature");
-  try {
-    return await lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress });
-  } catch (e) {
-    if (!e || !e.footprintRace) throw e;
-    // Not a silent retry: the reader is told what happened, and that the page is trying once more.
-    if (typeof onRetry === "function") onRetry(e);
-    try {
-      return await lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress });
-    } catch (again) {
-      if (!again || !again.footprintRace) throw again;
-      const err = new Error("another payment landed first, twice: this lock was simulated again and still lost the race for its payment number, so nothing was locked. Each attempt that reached the ledger cost its network fee" + (again.hash ? ", the last one " + txLink(again.hash) : ""));
-      err.hash = again.hash;
-      err.footprintRace = true;
-      throw err;
-    }
-  }
+  return lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress });
+}
+
+/* The reader's own second attempt.
+ *
+ * A lock that lost the race stops without sending anything: no second transaction is built, signed or
+ * sent on the reader's behalf, because a signature and a send are theirs to approve. The page says
+ * what happened, shows the transaction that failed, and offers this function behind a button. Nothing
+ * runs until that button is pressed, and then it runs once. */
+export async function signLockAgain({ args, recipientEntry, senderKeypair }) {
+  const recipientAddress = entryAddress(recipientEntry);
+  if (!recipientAddress) throw new Error("that code carries no address signature");
+  return lockAttempt({ args, recipientEntry, senderKeypair, recipientAddress });
 }
 
 export async function claimPayment({ id, keypair }) {
