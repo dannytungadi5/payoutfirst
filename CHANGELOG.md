@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.68 - 2026-12-28
+
+- `/policy` and `/judge` described `/account` as settling a payment in the browser. It does not: steps
+  01 to 03 run there and steps 04 and 05 run from `scripts/account_e2e.py`, with the page linking the
+  two transactions that already settled payment 110. Both sentences now say that, and nothing else
+  changed in this release.
+
 ## v1.0.67 - 2026-12-28
 
 - `/account.html` is new: the recipient side in five steps. Steps 01 to 03 run in the browser - a
