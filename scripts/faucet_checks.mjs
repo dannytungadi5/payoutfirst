@@ -10,13 +10,41 @@
  *
  * This is a code-level proof of the ordering, not a live one.
  */
-import { Keypair } from "@stellar/stellar-sdk";
+import { randomBytes } from "node:crypto";
 import { onRequestPost } from "../functions/api/faucet.js";
 
-// A keypair made for this run, not a key kept in the repository. The handler only has to sign a
-// transaction the fake Horizon accepts, so nothing here needs a fixed key, and a private key
-// committed to a public repository is a finding even when it is a throwaway.
-const SEED = Keypair.random().secret();
+/* A seed made for this run, not a key kept in the repository.
+ *
+ * The handler only has to sign a transaction the fake Horizon accepts, so nothing here needs a fixed
+ * key, and a private key committed to a public repository is a finding even when it is a throwaway.
+ * The encoding is written out rather than imported: this check runs in the lint job, which installs
+ * no packages, and a check that needs one is a check that fails for a reason of its own making.
+ * A Stellar secret seed is strkey: version byte 18 << 3, the 32-byte seed, and a CRC16-XModem
+ * checksum, all in RFC 4648 base32 without padding. */
+const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function base32(buf) {
+  let bits = 0, value = 0, out = "";
+  for (const byte of buf) {
+    value = (value << 8) | byte; bits += 8;
+    while (bits >= 5) { out += BASE32[(value >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31];
+  return out;
+}
+function crc16xmodem(buf) {
+  let crc = 0;
+  for (const byte of buf) {
+    crc ^= byte << 8;
+    for (let i = 0; i < 8; i += 1) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc;
+}
+function randomSeed() {
+  const payload = Buffer.concat([Buffer.from([18 << 3]), randomBytes(32)]);
+  const crc = crc16xmodem(payload);
+  return base32(Buffer.concat([payload, Buffer.from([crc & 0xff, (crc >> 8) & 0xff])]));
+}
+const SEED = randomSeed();
 const DEST = "GAQCCIRDEQSSMJZIFEVCWLBNFYXTAMJSGM2DKNRXHA4TUOZ4HU7D6R3A";
 const ISSUER = "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC";
 // The faucet the handler pays from, copied from functions/api/faucet.js: the fake Horizon has to
