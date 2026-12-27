@@ -53,8 +53,10 @@
   <p class="lede">Paste a receipt and this page proves it on its own. It reads the escrow contract, the
   transaction that locked the money and the transaction that settled it from the public Stellar network,
   then compares every value in the receipt with what the chain says. A signed receipt is also checked
-  against its signature; a chain receipt carries none, and the page says so. It checks the payout legs
-  too, because the settlement pays each leg separately. No PayoutFirst server is involved in the answer.</p>
+  against its signature; a chain receipt carries none, and the page says so. It checks where the money
+  actually went, which depends on how the payment closed: a claim pays each payout leg separately, and a
+  reclaim returns the net and the channel fee to the sender. A payment that has settled has nothing left
+  to claim or reclaim, and the page says that too. No PayoutFirst server is involved in the answer.</p>
 
   <textarea id="box" spellcheck="false" placeholder="Paste the receipt JSON here"></textarea>
   <div class="row">

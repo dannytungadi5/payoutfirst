@@ -84,7 +84,7 @@ The contract accepts exactly `bank`, `ewallet`, `cash` and `usdc`. Any other cha
 
 | What | Address | Notes |
 | --- | --- | --- |
-| Escrow | `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP` | wasm `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc`, 19,150 bytes, built from this tree |
+| Escrow | `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP` | wasm `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc`, 19,150 bytes, read from the chain. That is the artifact the network runs; whether it can be rebuilt byte for byte from this tree is **not proven** — see [PROVENANCE.md](PROVENANCE.md) and [docs/contract-provenance.md](docs/contract-provenance.md) |
 | Recipient policy account | `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU` | wasm `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6`; its P-256 signer is backed up outside the repository |
 | Treasury | `GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR` | holds the fee token on its own trustline |
 | Test asset | `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C` | `PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC`, issued on testnet for this build |
@@ -164,7 +164,7 @@ Six figures, one argument: the flow into Indonesia is large, most of it starts i
 
 ## Verify it yourself
 
-- Read the code the network is running. `stellar contract fetch` does not return a contract's wasm in CLI 30.1.0, so the read is two RPC calls against `https://soroban-testnet.stellar.org`: `getLedgerEntries` for the contract's instance entry, whose executable names the wasm hash, then `getLedgerEntries` for the `contractCode` entry carrying that hash, and `sha256` over the bytes it returns. The escrow answers `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc` over 19,150 bytes, and the account contract `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6` over 15,159 bytes. What that proves is that the network is running those bytes; it does not prove they were built from this tree, because CI runs `cargo test` and not a hashed build.
+- Read the code the network is running. `stellar contract fetch --id <contract> --network testnet -o escrow.wasm` writes the deployed wasm with Stellar CLI 30.1.0; `sha256sum` on that file is the hash the network records (the escrow answers `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc` over 19,150 bytes, the policy account `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6` over 15,159 bytes). The same bytes can be read without the CLI, in two RPC calls against `https://soroban-testnet.stellar.org`: `getLedgerEntries` for the contract's instance entry, whose executable names the wasm hash, then `getLedgerEntries` for the `contractCode` entry carrying that hash. Either way, what that proves is that the network is running those bytes; it does not prove they were built from this tree, because CI runs `cargo test` and not a hashed build.
 - Read any payment with `payment_view(id)` on the escrow. The quote hash, net, fee, expiry, destination, payout id and legs are contract state, not a screenshot.
 - Open any transaction hash above on a testnet explorer. A refusal is listed as a refusal, without a hash, because it never reached the ledger.
 
@@ -178,13 +178,19 @@ Prerequisites, in the versions this was run with:
 - Stellar CLI 30.1.0. A plain `cargo build --target wasm32v1-none --release` stops with "soroban-sdk requires stellar-cli v30.0.0+ to build a contract", so build with `stellar contract build`.
 - Python 3.10 with `python3 -m pip install -r requirements.txt` (stellar-sdk 17.1.0). The verifier also imports `cryptography` (51.0.1 here) for the P-256 check.
 
-Clone the repository and check out the tag this branch is built on, `v1.0.56`. The branch
-`feat/net-floor-contract-v1.0.28` is pushed and carries this tag, so the tag is the tree below:
+Clone the repository and check out the release by its annotated tag, `v1.0.58`. The tag, and the
+commit it points at, are the only release reference: the commit the tag names is the source of truth
+for what was released, and this README does not repeat that commit's hash because a commit cannot
+name itself.
+
+The branch `feat/net-floor-contract-v1.0.28` is not a release reference: its tip is still
+`4696794834ef2bf18b2f783ccae7e40619057da7`, which is v1.0.55, so a checkout of that branch gives you
+an older pin rather than the release.
 
 ```
 git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
-git checkout v1.0.56
+git checkout v1.0.58
 ```
 
 Build both contracts:
@@ -194,7 +200,12 @@ cd contracts/escrow && stellar contract build
 cd ../account && stellar contract build
 ```
 
-That writes `contracts/escrow/target/wasm32v1-none/release/payoutfirst_escrow.wasm`, 19,150 bytes, sha256 `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc`, and `contracts/account/target/wasm32v1-none/release/payoutfirst_account.wasm`, 15,159 bytes, sha256 `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6`. With this toolchain the bytes are identical to the code deployed on testnet, so `sha256sum` on your own build is a second way to check the deployed wasm.
+That writes `contracts/escrow/target/wasm32v1-none/release/payoutfirst_escrow.wasm` and `contracts/account/target/wasm32v1-none/release/payoutfirst_account.wasm`. Two different facts are worth keeping apart here:
+
+- **What the network runs.** The deployed escrow is `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc` over 19,150 bytes, and the deployed policy account is `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6` over 15,159 bytes. Those are read from the chain, not from a build log.
+- **Whether this tree builds them.** It does not, as far as anyone has shown. The sanctioned build from this tree, with Stellar CLI 30.1.0, produces 19,178 bytes with sha256 `9af8283aa66bd186799a709321d48ac8a1cc2c3940f0c2dbb1af6ddbad97d48c`. The two artifacts differ in one `FeeTooHigh` doc string and the interface hash that follows from it: the deployed artifact carries an older sentence, so it was built from a working tree that was never committed. `sha256sum` on your own build is therefore not a check of the deployed wasm.
+
+The details, including the section-by-section comparison and the rules the artifact is shown to enforce, are in [PROVENANCE.md](PROVENANCE.md) and [docs/contract-provenance.md](docs/contract-provenance.md).
 
 Run the unit tests:
 

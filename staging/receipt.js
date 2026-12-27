@@ -365,6 +365,40 @@ function writeVerdict(ok, headline, why, tone) {
 // tamper click or a second sample while the chain is still being read - must not land its answer on
 // top of the newer one: the last click wins, not the last reply.
 let runToken = 0;
+/* Where the money actually went, which is not always the address the payment was aimed at. A claim
+ * pays the legs the payment names; a reclaim sends the net and the fee back to the sender. A sentence
+ * that says "paid X to <the payout address>" about a reclaim describes a payment that never happened. */
+function settlementSentence(p, view) {
+  const short = (a) => String(a || "").slice(0, 8) + "\u2026";
+  const net = Number(p.net) / 1e7;
+  const token = String(p.asset || "").split(":")[0];
+  const feeRaw = view && view.fee !== undefined ? view.fee : p.fee;
+  const fee = Number(feeRaw) / 1e7;
+  const feeText = Number.isFinite(fee) && fee > 0 ? " and the " + fee + (token ? " " + token : "") + " channel fee" : "";
+  const kind = String(p.settlement_kind || "claim");
+  if (kind === "reclaim") {
+    const sender = view && view.sender ? view.sender : p.sender;
+    return "returned " + net + (token ? " " + token : "") + feeText
+      + " to the sender " + short(sender) + ", so a reclaim sent the money back instead of paying the recipient";
+  }
+  // a claim pays each leg to the address that leg names, so naming one address for the whole net
+  // would be wrong the moment a payment has two legs: the receipt lists them, and the verdict does
+  // not repeat a single address for all of it
+  return "paid " + net + (token ? " " + token : "") + " to the legs the payment names";
+}
+
+/* The destination the receipt records, said in a way that cannot be read as "this is who was paid".
+ * A claim pays the legs; a reclaim pays nobody but the sender, so the address in the receipt is the
+ * one the payment was aimed at and not the one the money reached. */
+function destinationPhrase(p) {
+  const short = String(p.payout_address || "").slice(0, 8) + "\u2026";
+  const kind = String(p.settlement_kind || "claim");
+  if (kind === "reclaim") {
+    return ", and the destination this receipt records, which a reclaim does not pay, was " + short;
+  }
+  return ", and the destination address it records was " + short;
+}
+
 const verdict = (...a) => writeVerdict(...a);
 const line = (...a) => writeLine(...a);
 
@@ -700,7 +734,7 @@ async function run() {
         ? `This is the page's own sample receipt, payment ${p.payment_id}, checked to show what a verdict looks like. It is not a receipt you opened. To check your own, open the receipt link you were sent, or paste its JSON into the box above and press Verify. `
         : "";
       verdict(true, "CHAIN-VERIFIED",
-        sample + `Every value in this receipt was read again from the chain and agreed: payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} to ${String(p.payout_address).slice(0, 8)}…, the lock transaction ${String(p.lock_tx).slice(0, 10)}… locked those terms in ledger ${p.lock_ledger}, and the ${String(p.settlement_kind || "claim")} transaction ${String(p.settlement_tx).slice(0, 10)}… settled it in ledger ${p.settlement_ledger}. This receipt is checked directly against the Stellar testnet ledger and the escrow contract. It carries no attestor signature, unlike the signed sample receipt. Read from the chain at ${new Date().toLocaleTimeString()}: a payment can be claimed after this check, so reload to check again.`);
+        sample + `Every value in this receipt was read again from the chain and agreed: payment ${p.payment_id} on the escrow contract ${settlementSentence(p, view)}${destinationPhrase(p)}, the lock transaction ${String(p.lock_tx).slice(0, 10)}… locked those terms in ledger ${p.lock_ledger}, and the ${String(p.settlement_kind || "claim")} transaction ${String(p.settlement_tx).slice(0, 10)}… settled it in ledger ${p.settlement_ledger}. This receipt is checked directly against the Stellar testnet ledger and the escrow contract. It carries no attestor signature, unlike the signed sample receipt. Read from the chain at ${new Date().toLocaleTimeString()}. This payment is settled, so there is nothing left to claim or reclaim.`);
     } else if (unreadable) {
       verdict(false, "COULD NOT FINISH",
         "Part of the chain could not be read from this browser, so the receipt could not be fully checked. Nothing here says the receipt is wrong - it says the check could not finish. The lines below name what could not be read.", "unknown");
@@ -715,7 +749,7 @@ async function run() {
   }
   if (matches && txOk && bindOk) {
     verdict(true, "VALID",
-      `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} ${String(p.asset || "").split(":")[0]} to ${String(p.payout_address).slice(0, 8)}…, the contract records it as ${p.settlement_kind === "reclaim" ? "RECLAIMED" : "CLAIMED"}, and the ${p.settlement_kind} transaction ${String(p.settlement_tx).slice(0, 10)}… succeeded in ledger ${p.settlement_ledger}.`);
+      `This receipt is real. Payment ${p.payment_id} on the escrow contract ${settlementSentence(p, null)}${destinationPhrase(p)}, the contract records it as ${p.settlement_kind === "reclaim" ? "RECLAIMED" : "CLAIMED"}, and the ${p.settlement_kind} transaction ${String(p.settlement_tx).slice(0, 10)}… succeeded in ledger ${p.settlement_ledger}.`);
   } else {
     verdict(false, "INVALID",
       "The signature is genuine, but the receipt does not agree with the chain. One of the lines below shows where it differs, so treat the receipt as wrong.");

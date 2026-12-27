@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `/receipt`'s verdict said the escrow "paid X to <payout address>" for every settlement, and it still
+  told the reader a payment could be claimed after the check. For a reclaim both are wrong: the net
+  and the fee go back to the sender, and nothing is left to claim. The sentence is built in one place
+  now and says where the money actually went, names the sender for a reclaim, and says a settled
+  payment has nothing left to claim or reclaim (`staging/receipt.js`).
+- `scripts/receipt_checks.mjs` drives that sentence with a claim and a reclaim, and fails if a reclaim
+  is ever described as paying the recipient.
+
 ## v1.0.56 - 2026-12-27
 
 - On `/send`, a send whose answer never came raised a flag that held the lock button, and nothing
