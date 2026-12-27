@@ -167,7 +167,7 @@ h1 .marker {
   grid-template-columns: minmax(0, 1fr) minmax(118px, 208px) minmax(0, 1fr);
   gap: clamp(10px, 1.6vw, 22px);
   align-items: stretch;
-  padding: clamp(4px, 0.6vw, 6px) 0 clamp(24px, 3vw, 40px);
+  padding: 0 0 clamp(24px, 3vw, 40px);
 }
 
 .phone {
@@ -195,7 +195,7 @@ h1 .marker {
 .phone-bar .role { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; font-weight: 500; }
 .phone-bar .addr { font-size: 10px; letter-spacing: .06em; color: #b9b6ac; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.phone-screen { padding: 12px 14px 18px; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; }
+.phone-screen { padding: 8px 14px 18px; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; }
 
 .cap {
   margin: 0;
