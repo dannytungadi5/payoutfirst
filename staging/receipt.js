@@ -507,7 +507,14 @@ async function run() {
     const noId = (v) => v === undefined || v === null || String(v) === "0";
     const chainPayoutId = noId(view.payout_id) ? (noId(view.dest_muxed_id) ? null : view.dest_muxed_id) : view.payout_id;
     const receiptPayoutId = noId(p.payout_id) ? null : p.payout_id;
-    matches = compare("Payout id (or the muxed id an older build folded into the destination)", receiptPayoutId, chainPayoutId) && matches;
+    if (receiptPayoutId === null && chain) {
+      // a chain receipt is built from the contract and carries only the fields it shows, so one
+      // that names no payout id is not claiming one. A signed receipt has to carry it: there the
+      // payout id is part of what was signed, and its absence is a disagreement.
+      line("info", "Payout id", "this chain receipt names none; the contract records " + (chainPayoutId === null ? "none" : chainPayoutId));
+    } else {
+      matches = compare("Payout id (or the muxed id an older build folded into the destination)", receiptPayoutId, chainPayoutId) && matches;
+    }
     const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
     matches = compare("Payout legs (the whole split, compared as a list; the destination above is the separate top-level field)", legsKey(p.legs), legsKey(view.legs)) && matches;
     matches = compare("Recipient account", p.account, view.recipient) && matches;

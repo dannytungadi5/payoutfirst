@@ -2,6 +2,11 @@
 
 # Changelog
 
+## v1.0.38 - 2026-12-27
+
+- With the payout id read from the right field, the chain receipt on this page had one line left to fix: it carries no payout id, while the contract records one, so comparing the two failed a receipt that claims nothing. A chain receipt is built from the contract and carries only the fields it shows, so one that names no payout id now says what the contract records instead of failing; a signed receipt still has to carry it, because there it is part of what was signed (`staging/receipt.js`).
+- `scripts/samples_checks.mjs` asserts the signed sample carries the payout id it was signed over.
+
 ## v1.0.37 - 2026-12-27
 
 - The "Try a real chain receipt" button could not finish either, for the same reason as the v2 one: its sample was payment 94 with a settlement in ledger 6438764, both from the earlier deployment, under this escrow's id. The contract has no such payment, so the read failed. The button now loads payment 9, the receipt on this escrow that the judge page walks and that this page can actually prove (`staging/receipt.js`).

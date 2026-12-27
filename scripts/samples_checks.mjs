@@ -86,6 +86,7 @@ check(signatureVerifies(valid),
   "button: Try a valid v2 receipt");
 check(!!(valid.payload && valid.payload.asset && valid.payload.token && valid.payload.settlement_kind && valid.payload.settlement_tx),
   "the valid sample binds the asset, the token and the settlement");
+check(!!(valid.payload && valid.payload.payout_id), "the valid sample carries the payout id it was signed over");
 
 // 2. the button that promises a tampered receipt
 const changed = Object.keys(valid.payload).filter((k) => canonical(valid.payload[k]) !== canonical(tampered.payload && tampered.payload[k]));
