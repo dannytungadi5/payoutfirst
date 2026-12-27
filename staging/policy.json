@@ -5,24 +5,16 @@
   ],
   "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
   "how_to_recompute": "python3 scripts/policy_read.py CCHMB4D6KJQGVUYEJESCZZY3J5ND7D4SB4AZMCOUJ6QBX7NXSWXJ7X2H",
-  "last_receipt": {
-    "destination": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
-    "expiry": 1798341940,
-    "fee": 25000000,
-    "ledger_time": "2026-12-27T02:26:55Z",
-    "net": 2000000000,
-    "payment_id": 1,
-    "quote_hash": "37183b0dbdafbe995cad7c1d20b7382000b69608278e67c862df0f636bcec523"
-  },
-  "limit": 2500000000,
-  "origin": "https://payoutfirst.pages.dev",
+  "last_receipt": null,
+  "limit": 2000000000,
+  "origin": "https://payoutfirst-b-staging.pages.dev",
   "period": {
-    "spent": 30000000,
-    "started_at": 1798182184
+    "spent": 0,
+    "started_at": 1798339085
   },
-  "period_len": 600,
-  "read_at_ledger": 6439414,
-  "read_at_utc": "2026-12-25T17:45:29Z",
-  "rp_id_hash": "5a162ce6e7ff3575275af3a673a70172622ae48a21422dfc255c32f7a86d054f",
-  "signer": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87"
+  "period_len": 86400,
+  "read_at_ledger": 6463124,
+  "read_at_utc": "2026-12-27T02:41:20Z",
+  "rp_id_hash": "45cd62dc551a26a2d764c535a4e7525552b53f7d0626a93499b42eab5aa98a29",
+  "signer": "04918d8781853201032e6c7e48f5bc69aa886885edd21232bf462c2503e9477dbf5ff6ae4e51a80fe7533933be022f36893350027b226e818d464e7277f4c21ca4"
 }
