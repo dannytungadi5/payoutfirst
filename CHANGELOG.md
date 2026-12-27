@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.66 - 2026-12-28
+
+- `staging/policy.json` names payment 110 as the last settlement the new policy account authorised, and
+  the receipt file it names was not in the tree, so `check_deployment` stopped with
+  "evidence/receipt-110-v2.json could not be fetched after 4 tries" and the release was not verified.
+  The receipt is here now: the canonical v2 payload for payment 110 with the settlement and lock
+  transactions and their ledgers read from Horizon, signed by the account's signer key
+  (`evidence/receipt-110-v2.json`).
+
 ## v1.0.65 - 2026-12-28
 
 - The policy account the pages described was deployed for the staging host. Its constructor stored that
