@@ -9,7 +9,6 @@
 - The widget starts with no channel picked, as `/receive` does: an unpicked card shows that channel's rate, not a fee for a choice nobody made, and the lock hint says why it is shut until one is picked (`staging/payoutfirst-embed.js`, `staging/pf-view.js`).
 - A settled payment clears the widget's stale state instead of leaving it: the next round starts at the default amount with no channel picked and the fee cards read again, so they cannot sit on "reading..." after the money has moved. A claim now says what landed, in which wallet, and what that wallet holds afterwards, and the recipient side shows its balance (`staging/payoutfirst-embed.js`, `claim()`; `staging/pf-view.js`; `staging/index.html`).
 - A read that stalls instead of failing has a deadline: the balance cells and the wallet setup that wait on Horizon end in a sentence and give the button back, instead of leaving three cells on "reading..." and the wallet button disabled with no way forward (`staging/pf-peer.js`, `withDeadline()`; `scripts/guard_checks.mjs` covers it).
-- CI runs on a `v*` tag as well as on `main`, so the build that ships is the build the guard checks ran on (`.github/workflows/ci.yml`).
 
 ## v1.0.26 — 2026-12-27
 
