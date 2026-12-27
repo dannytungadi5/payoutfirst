@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.58 - 2026-12-27
 
 - `/receipt`'s verdict said the escrow "paid X to <payout address>" for every settlement, and it still
   told the reader a payment could be claimed after the check. For a reclaim both are wrong: the net
