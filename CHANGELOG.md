@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.76 - 2026-12-28
+
+- A ledger printed in a policy table cell broke across lines at 390px ("ledger 64747 / 34"), which reads
+  as two numbers on the page that asks a judge to match a ledger. Every "ledger N" in `policy.html` and
+  `index.html` is now wrapped in a span with `white-space: nowrap` (`staging/app.css`), the transaction
+  hash beside it still wraps, and nothing else in the cell is held on one line.
+- `check_deployment.py` strips tags before it reads the ledger a page prints, so the new span left a space
+  where the number used to follow "ledger" directly; its pattern now accepts that space. With a
+  deliberately wrong ledger in the page it still reports which page and which ledger disagree.
+
 ## v1.0.75 - 2026-12-28
 
 - `/policy` showed the SDK's own printing of an address where an address belongs: `staging/policy.json`
