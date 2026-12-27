@@ -15,6 +15,7 @@
  * file drives it in place.
  */
 import { stroopsFromAmount } from "./pf-units.js";
+import * as PF from "./pf-peer.js";
 
 import { createView, claimSentence } from "./pf-view.js";
 
@@ -153,6 +154,7 @@ const state = {
   wallet: { sender: null, recipient: null },
   amount: 0.1,
   amountText: "0.1",
+  lockAgain: false,
   // no channel is picked here: the reader picks one, and until then the page shows no fee for a
   // choice that has not been made
   route: null,
@@ -263,6 +265,7 @@ function paint() {
     walletsReady: walletsReady(),
     busy: !!state.busy,
     settled: settled(),
+    lockAgain: !!state.lockAgain,
     canLock,
     canClaim,
     payment: state.payment,
@@ -833,7 +836,7 @@ async function lock() {
     // One hash for the lock and for the payout id derived from it: the two must not disagree.
     const quoteBytes = freshHash();
     const quoteHex = Array.from(quoteBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
-    const res = await submit("lock", [
+    const lockArgs = [
       addr(state.wallet.sender.publicKey),
       addr(state.wallet.recipient.publicKey),
       addr(cfg.token),
@@ -845,7 +848,17 @@ async function lock() {
       addr(dest),
       i128(state.floor || 0),
       u64(payoutIdFor(quoteHex)),
-    ], [S.Keypair.fromSecret(state.wallet.sender.secret), S.Keypair.fromSecret(state.wallet.recipient.secret)]);
+    ];
+    // The same lock path /send uses: the recipient's own authorization entry, the footprint taken
+    // from a simulation of the envelope that is signed, and the race handled the same way. A surface
+    // that shipped its own copy of this drifted from the page the judge reads, and that is what this
+    // call removes.
+    const senderKp = S.Keypair.fromSecret(state.wallet.sender.secret);
+    const recipientKp = S.Keypair.fromSecret(state.wallet.recipient.secret);
+    const recipientEntry = await recipientEntryFor(lockArgs, recipientKp, senderKp);
+    const sendLock = state.lockAgain ? PF.signLockAgain : PF.submitLock;
+    const res = await sendLock({ args: lockArgs, recipientEntry, senderKeypair: senderKp });
+    state.lockAgain = false;
     state.payment = { id: String(res.returned) };
     localStorage.setItem(LS.payment, JSON.stringify({ id: String(res.returned) }));
     addTx("lock", res.hash);
@@ -854,10 +867,43 @@ async function lock() {
     await refreshBalances();
     state.claimLog = "payment #" + res.returned + " is held; the recipient can claim it before the deadline";
   } catch (e) {
-    state.log = "lock refused: " + readableError(e);
+    if (e && e.footprintRace) {
+      // a lost race is not a refusal to report and forget: the second attempt is the reader's press
+      state.lockAgain = true;
+      state.log = "another payment landed first, so the escrow's payment number moved after this lock was simulated and the host refused the write. Nothing was locked, and this page sent nothing a second time. Press Lock again to simulate this lock once more and sign it once.";
+    } else if (e && e.writeFailed) {
+      state.log = "the lock transaction landed on chain and failed: the escrow's storage refused a write, and this page will not claim to know why. Nothing was locked. The ledger's own record is " + txLink(e.hash);
+    } else if (e && e.landed) {
+      state.log = "the lock transaction landed on chain and failed, so nothing was locked: " + (e.detail || "the ledger's own reason could not be read") + ". The network fee for that attempt was spent. " + txLink(e.hash);
+    } else {
+      state.log = "lock refused: " + readableError(e);
+    }
   }
   state.busy = null;
   paint();
+}
+
+/* The recipient's authorization entry for a lock, signed by the recipient key this demo holds. It is
+ * the same thing the receive page hands the sender, so the embed and the two-browser flow go through
+ * one lock path. */
+async function recipientEntryFor(args, recipientKp, senderKp) {
+  const S = await sdk();
+  const server = rpcServer();
+  const source = await server.getAccount(senderKp.publicKey());
+  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: cfg.passphrase })
+    .addOperation(new S.Contract(cfg.escrow).call("lock", ...args)).setTimeout(180).build();
+  const sim = await server.simulateTransaction(tx);
+  if (S.rpc.Api.isSimulationError(sim)) throw new Error(readableError(sim.error));
+  const wanted = (sim.result && sim.result.auth) || [];
+  const mine = wanted.find((entry) => {
+    try {
+      const node = entry.credentials.address || entry.credentials.addressV2;
+      return node && node.address && S.Address.fromScAddress(node.address).toString() === recipientKp.publicKey();
+    } catch (err) { return false; }
+  });
+  if (!mine) throw new Error("the lock does not ask for the recipient's signature, so this page cannot sign it");
+  const head = await server.getLatestLedger();
+  return S.authorizeEntry(mine, recipientKp, head.sequence + 720, cfg.passphrase);
 }
 
 async function claim() {
@@ -1021,12 +1067,10 @@ async function boot() {
     let stroops = 0;
     try {
       stroops = stroopsFromAmount(String(raw == null ? "" : raw).trim());
-      state.amountProblem = null;
       // the line this reader wrote about the previous amount is not about this one: a valid amount
       // typed after an invalid one must not keep the old sentence on screen
       if (String(state.log || "").indexOf("this amount cannot be signed:") === 0) state.log = "";
     } catch (e) {
-      state.amountProblem = e.message;
       state.log = "this amount cannot be signed: " + e.message;
     }
     state.amount = stroops > 0 ? stroops / 1e7 : 0;

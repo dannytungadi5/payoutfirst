@@ -83,8 +83,11 @@ for (const clause of [
   check(embed.includes(clause), "the widget says: " + clause.slice(0, 48));
 }
 const guardAt = embed.indexOf("const destReason = await destProblemFor(dest);");
-const submitAt = embed.indexOf('submit("lock"');
+// the widget now goes through the page's own lock path, so the submit it must be guarded before is
+// the shared one, not a copy of its own
+const submitAt = embed.indexOf("PF.submitLock");
 check(guardAt > 0 && submitAt > guardAt, "the widget checks the destination before it submits the lock");
+check(!/submit\("lock"/.test(embed), "the widget no longer submits a lock through its own copy of the path");
 check(/PF\.destinationProblem\(state\.answer\.terms\.dest/.test(send) && send.indexOf("PF.destinationProblem") < send.indexOf("PF.submitLock"),
   "the sender page checks the destination before it submits the lock");
 check(peer.includes("export async function destinationProblem"), "the guard lives in the shared module");

@@ -212,10 +212,59 @@ function xdrText(blob) {
   } catch (e) { return ""; }
 }
 
+/* What the host said, read as data rather than as a sentence.
+ *
+ * A trap carries no contract number, so the reason lives in the diagnostic events. Those events are
+ * XDR, and a page that searched their bytes for a phrase would tell a reader "another payment landed
+ * first" about any storage failure that happened to mention the same words. This reads the events
+ * structurally instead: an error event, its SCE_STORAGE type, and the ledger key the host refused. A
+ * write to the escrow's own payment key is the race, because that key is numbered as the transaction
+ * executes. Anything else is reported as a failed write with the evidence, and no cause is claimed. */
+export function readHostFailure(got) {
+  const S = sdkSync();
+  const out = { storage: false, escrowKey: null, reason: null };
+  for (const blob of (got.diagnosticEventsXdr || [])) {
+    let event = null;
+    try { event = S.xdr.DiagnosticEvent.fromXDR(String(blob), "base64"); } catch (e) { continue; }
+    const body = event && event.event && event.event.body && event.event.body.v0;
+    const topics = (body && body.topics) || [];
+    if (!topics.length) continue;
+    let head = null;
+    try { head = S.scValToNative(topics[0]); } catch (e) { continue; }
+    if (head !== "error") continue;
+    const errorTopic = topics[1];
+    const type = errorTopic && errorTopic.error && errorTopic.error.type;
+    // the SDK spells this enum member "sceStorage" and the protocol calls it SCE_STORAGE, so the
+    // comparison is on the letters alone rather than on one spelling of them
+    const typeName = String((type && (type.name || type.value || type)) || "").replace(/[^a-z]/gi, "").toLowerCase();
+    if (typeName !== "scestorage") continue;
+    out.storage = true;
+    let detail = null;
+    try { detail = S.scValToNative(body.data); } catch (e) { detail = null; }
+    if (Array.isArray(detail)) {
+      if (typeof detail[0] === "string") out.reason = detail[0];
+      const key = detail[2];
+      if (Array.isArray(key) && key.length >= 2 && String(key[0]) === "Escrow") out.escrowKey = String(key[1]);
+    }
+  }
+  return out;
+}
+
 export async function sendSigned(prepared) {
   const S = sdkSync();
   const server = rpcServer();
-  const sent = await server.sendTransaction(prepared);
+  // The one call whose failure is ambiguous. If the request never reached the network nothing was
+  // sent; if it did, the transaction may be on its way, so this page must not tell the reader to try
+  // again. It says which of the two it cannot tell apart, and points at the payment's status.
+  let sent = null;
+  try {
+    sent = await server.sendTransaction(prepared);
+  } catch (e) {
+    const err = new Error("this page could not tell whether the transaction reached the network: " + horizonErrorText(e)
+      + ". It may have been submitted. Check the payment's status first, and send again only if the ledger does not show it.");
+    err.unknown = true;
+    throw err;
+  }
   if (sent.status === "ERROR") {
     const error = new Error(readableError(JSON.stringify(sent.errorResult || sent.status)));
     // a duplicate of a transaction this session already sent is not a new send: say so, and let the
@@ -245,18 +294,26 @@ export async function sendSigned(prepared) {
     // A trap carries no contract number: the reason is in the diagnostic events, where the host
     // names the storage key it refused. The text sits verbatim inside those XDR blobs, so it can be
     // read without a decoder.
+    const host = readHostFailure(got);
     const diagnostics = (got.diagnosticEventsXdr || []).map(xdrText).join(" ");
-    const race = /outside of the footprint/i.test(diagnostics) || /put_contract_data/i.test(diagnostics);
+    // the race is one specific thing: a write to the escrow's numbered payment key that the footprint
+    // did not declare. Every other storage failure is a failed write, and this page does not guess at
+    // its cause; a failure that is not a storage error at all keeps the contract's own reason.
+    const race = host.storage && host.escrowKey !== null;
+    const writeFailed = host.storage && host.escrowKey === null;
     const err = new Error(race
       ? "another payment landed between this page's simulation and this lock, so the escrow numbered it differently than the footprint promised and the host refused the write. Nothing was locked" + " " + txLink(sent.hash)
-      : (reason
-        ? "the transaction landed on chain and the contract refused it: " + reason
-        : cause
-          ? "the transaction landed on chain and failed: " + cause
-          : "the transaction landed on chain and failed, and this page could not read the cause from the ledger") + " " + txLink(sent.hash));
+      : writeFailed
+        ? "the transaction landed on chain and failed: the escrow's storage refused a write, and this page will not claim why. Nothing was locked. The ledger's own record of the attempt is " + txLink(sent.hash)
+        : (reason
+          ? "the transaction landed on chain and the contract refused it: " + reason
+          : cause
+            ? "the transaction landed on chain and failed: " + cause
+            : "the transaction landed on chain and failed, and this page could not read the cause from the ledger") + " " + txLink(sent.hash));
     err.hash = sent.hash;
     err.diagnostics = diagnostics;
     err.footprintRace = race;
+    err.writeFailed = writeFailed;
     // the page has to be able to say which kind of failure this is: this one landed and failed, and
     // the sentence it can offer the reader is the reason, without the transaction link twice
     err.landed = true;
@@ -410,6 +467,21 @@ export async function balanceOf(publicKey) {
  * a refusal is reported as a refusal and never retried in a loop. */
 const WALLET_WAIT_MS = 25000;
 
+/* What Horizon said when it refused a transaction, in words a reader can act on. A Horizon error
+ * carries the operation codes in its body; anything else is reported with its status, never with the
+ * raw exception text alone. */
+function horizonErrorText(e) {
+  const body = e && e.response && e.response.data;
+  if (body && body.extras && body.extras.result_codes) {
+    const codes = body.extras.result_codes;
+    const ops = Array.isArray(codes.operations) && codes.operations.length ? " (" + codes.operations.join(", ") + ")" : "";
+    return (body.title || "the network refused it") + ops;
+  }
+  const status = e && e.response && e.response.status;
+  const said = (e && e.message) ? String(e.message) : "the network refused it";
+  return said + (status ? " (HTTP " + status + ")" : "");
+}
+
 export async function ensureFunded(keypair, { withPft = false, say = () => {} } = {}) {
   const S = sdkSync();
   const publicKey = keypair.publicKey();
@@ -436,8 +508,20 @@ export async function ensureFunded(keypair, { withPft = false, say = () => {} } 
       .addOperation(S.Operation.changeTrust({ asset: new S.Asset(CFG.tokenCode, CFG.tokenIssuer), limit: "1000000" }))
       .setTimeout(60).build();
     tx.sign(keypair);
-    const sent = await horizon().submitTransaction(tx);
-    say("trustline for " + CFG.tokenCode + " - tx " + sent.hash.slice(0, 10) + "...");
+    // A response this page cannot read is a status, not a crash. The hash is checked before anything
+    // is built from it, and a trustline whose acceptance cannot be confirmed stops the flow here:
+    // the faucet is not asked, and the page says what it knows instead of throwing a TypeError.
+    let sent = null;
+    try {
+      sent = await horizon().submitTransaction(tx);
+    } catch (e) {
+      throw new Error("the " + CFG.tokenCode + " trustline transaction was not accepted: " + horizonErrorText(e) + ". The wallet exists and is saved in this browser; no token was requested. Press Retry funding in a moment.");
+    }
+    const trustHash = sent && typeof sent.hash === "string" && /^[0-9a-f]{64}$/i.test(sent.hash) ? sent.hash : "";
+    if (!trustHash) {
+      throw new Error("the " + CFG.tokenCode + " trustline was sent but the ledger's answer carried no transaction hash, so this page cannot confirm it was accepted. The wallet exists and is saved in this browser; the faucet has not been asked and no token has moved. Press Retry funding in a moment; if it happens again, the Horizon endpoint is answering something this page cannot read.");
+    }
+    say("trustline for " + CFG.tokenCode + " - tx " + trustHash.slice(0, 10) + "...");
     const lineUntil = Date.now() + WALLET_WAIT_MS;
     while (Date.now() < lineUntil) {
       await sleep(1500);

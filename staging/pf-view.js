@@ -47,7 +47,21 @@ const THREAD_WORD = {
 
 export function createView(root) {
   const $ = (sel) => root.querySelector(sel);
-  const set = (sel, text) => { const el = $(sel); if (el && el.textContent !== text) el.textContent = text; };
+  /* A raw RPC status is not a sentence for a reader: "NOT_FOUND" is the ledger saying it has not seen
+ * this yet, which is a state of its own, not an error. Every label that paints a status goes through
+ * here, so a raw value cannot leak onto the page. */
+const STATUS_SENTENCE = {
+  NOT_FOUND: "not seen on the ledger yet",
+  SUCCESS: "on the ledger",
+  FAILED: "failed on the ledger",
+};
+const statusLabel = (value) => {
+  const key = String(value == null ? "" : value).toUpperCase();
+  if (STATUS_SENTENCE[key]) return STATUS_SENTENCE[key];
+  return value == null || value === "" ? "-" : String(value);
+};
+
+const set = (sel, text) => { const el = $(sel); if (el && el.textContent !== text) el.textContent = text; };
   const stage = $("#stage");
   const amountInput = $("[data-amount]");
   const routeEls = Array.from(root.querySelectorAll("[data-route]"));
@@ -181,7 +195,11 @@ export function createView(root) {
     startBtn.textContent = state.busy && state.phase === "funding" ? "Creating and funding..." : "Create two testnet wallets";
 
     lockBtn.hidden = !wallets;
-    lockBtn.textContent = "Lock " + fmt(net) + " PFT" + (state.quote ? " + " + fmt(fee) + " fee" : "");
+    // the label says what the press will do. After a lost race the same button simulates and signs
+    // again, so it says that instead of the amount: one control, and it never hides its action.
+    lockBtn.textContent = state.lockAgain
+      ? "Simulate and sign again"
+      : "Lock " + fmt(net) + " PFT" + (state.quote ? " + " + fmt(fee) + " fee" : "");
     lockBtn.disabled = state.busy || !state.canLock;
 
     // a dead button with no reason is the worst state on this screen: say which condition
@@ -227,7 +245,7 @@ export function createView(root) {
       const link = $("[data-lock-link]");
       link.hidden = false;
       link.href = "./track.html?id=" + encodeURIComponent(pay.id);
-      set("[data-lock-status]", payRead ? (pay.status || "-") : "reading...");
+      set("[data-lock-status]", payRead ? statusLabel(pay.status) : "reading...");
       set("[data-lock-clock]", !payRead ? "-"
         : pay.status === "CLAIMED" ? "settled before the deadline"
         : pay.status === "RECLAIMED" ? "passed before a claim"
@@ -267,7 +285,7 @@ export function createView(root) {
 
     /* ----------------------------------------------------------------- tape */
     set("[data-tape-id]", pay ? "#" + pay.id : "-");
-    set("[data-tape-status]", payRead ? pay.status : pay ? "reading..." : "no payment yet");
+    set("[data-tape-status]", payRead ? statusLabel(pay.status) : pay ? "reading..." : "no payment yet");
     set("[data-tape-hash]", payRead ? pay.quoteHash : "-");
     set("[data-tape-legs]", payRead
       ? pay.legs.map((l) => (l.bps / 100) + "% -> " + short(l.to)).join("  -  ")
@@ -291,7 +309,9 @@ export function createView(root) {
     /* ------------------------------------------------------------------ log */
     // never "idle" once there is a payment: the line says what state the money is in
     const stateLine = pay
-      ? "payment #" + pay.id + (payRead ? " is " + pay.status + " on the ledger" : " is being read from the contract")
+      // statusLabel already carries the whole sentence ("on the ledger", "not seen on the ledger
+      // yet"): appending "on the ledger" here printed it twice, which is what the render caught
+      ? "payment #" + pay.id + (payRead ? " is " + statusLabel(pay.status) : " is being read from the contract")
       : wallets
         ? "no payment yet: both wallets are ready, the recipient picks a route first"
         : "no payment yet: create the two wallets, then the recipient picks a route";

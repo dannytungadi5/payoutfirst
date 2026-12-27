@@ -4,6 +4,7 @@
 // 20.999999999999996, and the rounding then signed 20 stroops for an amount of 21: the page showed one
 // number and the signature covered another. Only some amounts do this (0.0000003 survives), so the
 // check below runs the values that do as well as the round trip back to what the page prints.
+import fs from "node:fs";
 import { stroopsFromDecimal, stroopsFromAmount, decimalFromStroops } from "../staging/pf-units.js";
 
 let failures = 0;
@@ -82,6 +83,16 @@ for (const bad of ["", ".", "abc", "-1", 1e14, -0.5]) {
   let threw = false;
   try { stroopsFromAmount(bad); } catch (e) { threw = true; }
   check(threw, `stroopsFromAmount refuses "${bad}"`);
+}
+
+/* Every surface that can start a lock or a request has to read the amount through this one function.
+ * A path that read it with a lenient helper would turn an eight-decimal amount into NaN, refuse it
+ * with "the amount must be greater than zero", and never say what was actually wrong. These two
+ * checks read the pages themselves, so a new path that skips the gate fails here. */
+for (const [file, what] of [["staging/send.js", "the request path"], ["staging/payoutfirst-embed.js", "the embed's lock"]]) {
+  const source = fs.readFileSync(new URL("../" + file, import.meta.url).pathname, "utf8");
+  check(source.includes("stroopsFromAmount"), `${what} reads its amount through stroopsFromAmount (${file})`);
+  check(!/PF\.stroops\(/.test(source), `${what} no longer reads an amount through the lenient PF.stroops (${file})`);
 }
 
 if (failures) {

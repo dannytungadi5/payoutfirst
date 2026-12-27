@@ -1,5 +1,6 @@
 import * as PF from "./pf-peer.js";
 import { shortfall } from "./pf-guard.js";
+import { stroopsFromAmount } from "./pf-units.js";
 
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
@@ -276,7 +277,12 @@ async function makeRequest() {
     say($("req-log"), "payment #" + state.payment.id + " is " + state.payment.status + ", so this round is finished: press Start a new round before making another request.", "bad");
     return;
   }
-  const net = PF.stroops(String($("amount").value).replace(",", "."));
+  // The same strict parser every other surface uses, and its own reason when it refuses: a request
+  // for an amount the token cannot hold is refused here with that reason, not with "greater than
+  // zero", which named the wrong problem and let a rounded number through.
+  let net = 0;
+  try { net = stroopsFromAmount(String($("amount").value).replace(",", ".")); }
+  catch (e) { say($("req-log"), "this amount cannot be requested: " + e.message, "bad"); return; }
   if (!(net > 0)) { say($("req-log"), "the amount must be greater than zero", "bad"); return; }
   state.busy = true;
   $("make").disabled = true;
@@ -451,10 +457,17 @@ async function readAnswer() {
     const lockable = !feeStops && problems.length === 0 && !!state.wallet && !short;
     $("ans-paste-wrap").hidden = lockable;
     $("ans-read").hidden = lockable;
-    $("lock").hidden = false;
     // a request that is open in this browser is the check that matters; without one the terms are
     // shown and the sender decides, because nothing here can prove what they asked for
-    $("lock").disabled = !state.wallet || !!feeStops || !!short || settledHere || (!!state.request && problems.length > 0);
+    const blocked = !state.wallet || !!feeStops || !!short || settledHere || (!!state.request && problems.length > 0);
+    // repainting the answer must not bring the general button back while a retry is waiting: that is
+    // the one screen where two controls could both start a lock
+    if (state.lockAgain) {
+      paintLockControls();
+    } else {
+      $("lock").hidden = false;
+      $("lock").disabled = blocked;
+    }
     card("c-answer", "done");
     if (!state.wallet) {
       say($("ans-log"), "create a wallet first: the lock is signed by it. The terms above are what the recipient signed.", "bad");
@@ -532,9 +545,12 @@ async function lock() {
     // signature and a send, so it is the reader's to press, never this page's to repeat: the first
     // attempt stops, says what happened, and the button below is what runs it again.
     const send = state.lockAgain ? PF.signLockAgain : PF.submitLock;
+    // the press that got here owns the one send; the other control cannot start a second
+    if ($("lock")) $("lock").disabled = true;
+    if ($("lock-again")) $("lock-again").disabled = true;
     const res = await send({ args: state.answer.terms.args, recipientEntry: state.answer.entry, senderKeypair: kp });
     state.lockAgain = false;
-    $("lock-again").hidden = true;
+    paintLockControls();
     const id = String(res.returned);
     state.payment = { id };
     // the id is the only way back to this payment, so it is written down before anything else can
@@ -560,12 +576,28 @@ async function lock() {
     // The lock is this escrow's call, so the number in a refusal is the escrow's to explain: without
     // the origin the page can only say "a contract refused with error 18", which names nothing.
     say($("ans-log"), lockFailure(e), "bad");
-    // only a lost race has a second attempt to offer, and it is offered rather than taken
+    // Only a lost race has a second attempt to offer, and it is offered rather than taken. Two
+    // controls that can both start a lock would let the label hide what the press will do, so while
+    // the retry is on screen the general button is off it: one action, one button, one send.
     state.lockAgain = !!(e && e.footprintRace);
-    $("lock-again").hidden = !state.lockAgain;
-    $("lock").disabled = false;
+    paintLockControls();
   }
   state.busy = false;
+}
+
+/* Which control can start a lock, in one place. Normally it is "Lock and pay". After a lost race it is
+ * the retry alone, labelled with exactly what it does, and the general button is hidden and disabled so
+ * no second press can start a lock from the same screen. */
+function paintLockControls() {
+  const again = $("lock-again");
+  const normal = $("lock");
+  if (state.lockAgain) {
+    if (normal) { normal.hidden = true; normal.disabled = true; }
+    if (again) { again.hidden = false; again.disabled = false; again.textContent = "Simulate and sign again"; }
+    return;
+  }
+  if (again) { again.hidden = true; again.disabled = true; }
+  if (normal) { normal.hidden = false; normal.disabled = false; }
 }
 
 /* A lock can fail in three different ways, and a reader who is told only "failed" cannot tell them
@@ -575,6 +607,10 @@ async function lock() {
 function lockFailure(e) {
   if (e && e.footprintRace) {
     return "another payment landed first, so the escrow's payment number moved after this lock was simulated, and the host refused the write. Nothing was locked, and this page did not send a second transaction on its own: the failed attempt spent its network fee and nothing else. Press Simulate and sign again to simulate this lock once more and sign it once. Transaction: "
+      + PF.txLink(e.hash);
+  }
+  if (e && e.writeFailed) {
+    return "the lock transaction landed on chain and failed: the escrow's storage refused a write, and this page will not claim to know why. Nothing was locked and the money did not move; the network fee for that attempt was spent. Next step: check the ledger's own record of the attempt, then press Lock and pay again if the terms still stand. Transaction: "
       + PF.txLink(e.hash);
   }
   if (e && e.landed) {
@@ -908,7 +944,11 @@ async function boot() {
   $("create").addEventListener("click", createWallet);
   // the second attempt is a press of its own: nothing is simulated, signed or sent before it
   if ($("lock-again")) $("lock-again").addEventListener("click", () => {
+    if (state.busy) return;                       // a press that arrives during a send is not a second send
+    // this press owns the one send it starts: both controls go off before the flow begins
     $("lock-again").hidden = true;
+    $("lock-again").disabled = true;
+    if ($("lock")) { $("lock").hidden = true; $("lock").disabled = true; }
     lock();
   });
   $("fund").addEventListener("click", createWallet);

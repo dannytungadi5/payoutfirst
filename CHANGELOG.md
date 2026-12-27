@@ -1,5 +1,41 @@
 # Changelog
 
+## v1.0.48 - 2026-12-27
+
+- The embed page had its own lock path, so every fix the sender page gained stopped at its door. It
+  now calls the same two entry points (`PF.submitLock` and `PF.signLockAgain`), and a lost race there
+  behaves like the sender page: one control, hidden while the race is pending, labelled "Simulate and
+  sign again" when the next press is a second attempt, and a sentence that says another payment landed
+  first and that this page sent nothing twice (`staging/payoutfirst-embed.js`, `staging/pf-view.js`).
+- The embed's amount gate is the shared one: `makeRequest` parses the amount with `stroopsFromAmount`
+  and carries its own reason for a refusal, instead of the float multiply and the generic sentence it
+  had (`staging/payoutfirst-embed.js`, `staging/send.js`).
+- A claim whose send never answered used to show the network's own words - "Request failed with status
+  code 503" - which tells a reader nothing they can act on. It now says the claim may or may not have
+  been sent, that the page is reading the payment again before they decide anything, and that they
+  should not press Claim again until that read answers. The raw transport text is not printed for this
+  case, and if the read fails too the page says so and points at the track page rather than at a second
+  press (`staging/receive.js`).
+- A host failure is classified from the diagnostic's structure, not from its text: a race only when the
+  error is SCE_STORAGE and the key is this escrow's own payment key, and any other refused storage write
+  is reported as a write the page will not explain rather than guessed at (`staging/pf-peer.js`).
+- Horizon errors, the trustline submit, and the hash a link is built from are each handled on their own:
+  a submit that throws no longer leaves the page claiming a state it never saw, a hash is checked before
+  any explorer link is written, and the faucet is not called when the trustline's state is unknown
+  (`staging/pf-peer.js`).
+- A status read now reaches the reader as a sentence in all three places it is painted: "not seen on the
+  ledger yet", "on the ledger", "failed on the ledger". The payment line had been appending "on the
+  ledger" to a label that already carried it, which a render of the three states caught
+  (`staging/pf-view.js`).
+- `scripts/check_deployment.py` exits non-zero when anything could not be checked, and its final line
+  names how many checks were not run. A deployment that verified 19 of 39 files used to print a green
+  verdict and exit 0 (`scripts/check_deployment.py`).
+- `scripts/lock_race.mjs` no longer depends on an account file outside the repository: it makes and
+  funds its own wallets and copies the modules it imports into a temporary directory
+  (`scripts/lock_race.mjs`). `scripts/amount_checks.mjs` and `scripts/guard_checks.mjs` assert the
+  embed's single lock path, the shared amount parser, and that the destination guard runs before the
+  lock is submitted.
+
 ## v1.0.47 - 2026-12-27
 
 - v1.0.46 answered a lost lock race by simulating again and sending a second transaction on its own.

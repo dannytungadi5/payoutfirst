@@ -660,7 +660,17 @@ async function claim() {
     // a duplicate of a transaction this session already sent is not a new send: the hash is the one
     // this session recorded earlier, and the page says so instead of implying this click produced it
     const already = e && e.alreadySent ? "This session already submitted that exact transaction, so nothing new was sent: the hash is the one it recorded earlier. " : "";
-    const why = already + PF.readableError(e);
+    // A send whose answer never came is not a send that failed: the claim may be on its way. The
+    // sentence says that, and the payment is read again below so the card answers it rather than
+    // leaving the reader to guess whether pressing again would claim twice.
+    // the network's own words for a send whose answer never came ("Request failed with status code
+    // 503") tell a reader nothing they can act on, so this case carries the sentence and no
+    // technical tail. It also never says "press again": until the payment is read, a second press
+    // could claim a payment this click already claimed.
+    const unknown = e && e.unknown
+      ? "the claim may or may not have been sent, so this page is reading the payment again before you decide anything. Do not press Claim again until that read answers. "
+      : "";
+    const why = already + unknown + (e && e.unknown ? "" : PF.readableError(e));
     let handled = false;
     try {
       const now = await PF.readPayment(state.payment.id);
@@ -678,7 +688,11 @@ async function claim() {
         renderPayment(now);
         say($("claim-log"), ($("claim-log").textContent || "") + " The escrow's answer to this click: " + why, "bad");
       }
-    } catch (readErr) { /* the payment could not be read; the original message stands */ }
+    } catch (readErr) {
+      // the read that was meant to answer the unknown send failed too: the reader is told that
+      // plainly, and pointed at the page that reads the payment without claiming it
+      if (e && e.unknown) why += "The payment could not be read either, so open the track page for #" + state.payment.id + " and read its status there before pressing anything. ";
+    }
     if (!handled) say($("claim-log"), why, "bad");
     $("claim-do").disabled = false;
   }

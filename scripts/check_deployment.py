@@ -744,6 +744,15 @@ def main():
     if wasm_failures:
         print("%d wasm check(s) failed." % wasm_failures)
         return 1
+    # A check this run could not perform is not a check that passed. The verdict names it, and the
+    # exit code says the release is not verified rather than green.
+    print()
+    if NOT_CHECKED:
+        print("VERDICT: %d check(s) could not be performed, so this release is NOT verified:" % len(NOT_CHECKED))
+        for line in NOT_CHECKED:
+            print("  - " + line)
+        return 3
+    print("VERDICT: every check ran; nothing was left unchecked.")
     return 0
 
 

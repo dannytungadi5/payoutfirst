@@ -19,28 +19,106 @@
  *   node scripts/lock_race.mjs
  */
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import crypto from "node:crypto";
 import * as S from "@stellar/stellar-sdk";
 
 const RPC = "https://soroban-testnet.stellar.org";
 const HORIZON = "https://horizon-testnet.stellar.org";
 const PASS = S.Networks.TESTNET;
-const KEYS = process.env.PAYOUTFIRST_KEYS || "/downloads/payoutfirst-escrow-accounts-25dec2026.json";
-const STATE = process.env.PAYOUTFIRST_B_STATE || "/tmp/payoutfirst-b-state.json";
-const SECOND = "/tmp/lock-race-sender.json";
+const SITE = process.env.PAYOUTFIRST_SITE || "https://payoutfirst-b-staging.pages.dev";
+const WALLETS = "/tmp/lock-race-wallets.json";
 const server = new S.rpc.Server(RPC);
 
-const keys = Object.fromEntries(JSON.parse(fs.readFileSync(KEYS)).accounts.map((a) => [a.name, a]));
-const keypair = (name) => S.Keypair.fromSecret(keys[name].secret_key);
-const state = JSON.parse(fs.readFileSync(STATE));
-// the escrow this build ships is the one the manifest records, not whichever one a scratch state file
-// happens to name: a race proven against the wrong contract proves nothing about the pages.
+/* This script needs no account file, so it runs in a clean clone: it makes three wallets of its own
+ * (two senders and one recipient) and funds each one the way the pages fund a wallet - friendbot for
+ * XLM, a trustline for the token, then this build's own faucet for the token itself. The wallets are
+ * kept in /tmp so a second run reuses them instead of asking the faucet again, which pays each address
+ * once. Nothing here holds a secret that matters: they are testnet demo keys. */
 const manifest = JSON.parse(fs.readFileSync(new URL("../evidence/testnet-state-manifest.json", import.meta.url).pathname));
 const escrow = manifest.escrow_contract.id;
 const token = manifest.token_contract.id;
-const issuer = keypair("issuer-token");
-const recipient = keypair("recipient");
-const dest = keys["payout-destination"].public_key;
+const issuerPublic = (manifest.token_contract && manifest.token_contract.issuer)
+  || "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC";
+const PFT = new S.Asset("PFT", issuerPublic);
+
+const made = {};
+const keypair = (name) => {
+  if (!made[name]) throw new Error("no wallet named " + name + " yet: run ensureWallets() first");
+  return made[name];
+};
+
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+async function horizonAccount(pk) {
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(`${HORIZON}/accounts/${pk}`);
+    if (res.ok) return res.json();
+    if (i === 19) return null;
+    await sleepMs(1500);
+  }
+  return null;
+}
+
+async function submitClassic(tx, signer) {
+  tx.sign(signer);
+  const sent = await server.sendTransaction(tx);
+  if (sent.status === "ERROR") throw new Error("the network refused a funding transaction: " + JSON.stringify(sent.errorResult || {}));
+  for (let i = 0; i < 30; i++) {
+    const got = await server.getTransaction(sent.hash);
+    if (got.status !== "NOT_FOUND") {
+      if (got.status !== "SUCCESS") throw new Error("a funding transaction failed: " + sent.hash);
+      return sent.hash;
+    }
+    await sleepMs(1000);
+  }
+  throw new Error("a funding transaction never came back: " + sent.hash);
+}
+
+async function fundWallet(kp) {
+  const pk = kp.publicKey();
+  let acct = await horizonAccount(pk);
+  if (!acct) {
+    await fetch(`https://friendbot.stellar.org/?addr=${pk}`);
+    acct = await horizonAccount(pk);
+    if (!acct) throw new Error("friendbot did not fund " + pk);
+  }
+  if (!(acct.balances || []).some((b) => b.asset_code === "PFT")) {
+    const source = await server.getAccount(pk);
+    const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: PASS })
+      .addOperation(S.Operation.changeTrust({ asset: PFT, limit: "1000000" })).setTimeout(180).build();
+    await submitClassic(tx, kp);
+  }
+  const held = (await horizonAccount(pk)).balances.find((b) => b.asset_code === "PFT");
+  if (!held || Number(held.balance) < 0.2) {
+    // the site's own faucet: one drip per address, so a wallet that already had one is not asked again
+    const res = await fetch(`${SITE}/api/faucet`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address: pk }),
+    });
+    const body = await res.text();
+    if (!res.ok) throw new Error(`the faucet refused ${pk}: ${res.status} ${body.slice(0, 200)}`);
+    await sleepMs(4000);
+  }
+  const after = (await horizonAccount(pk)).balances.find((b) => b.asset_code === "PFT");
+  if (!after || Number(after.balance) < 0.15) throw new Error("wallet " + pk + " holds no token after funding");
+  return kp;
+}
+
+async function ensureWallets() {
+  let held = null;
+  try { held = JSON.parse(fs.readFileSync(WALLETS, "utf8")); } catch (e) { held = null; }
+  for (const name of ["sender", "second", "recipient"]) {
+    const secret = held && held[name];
+    made[name] = secret ? S.Keypair.fromSecret(secret) : S.Keypair.random();
+  }
+  fs.writeFileSync(WALLETS, JSON.stringify(Object.fromEntries(Object.entries(made).map(([k, v]) => [k, v.secret()])), null, 2), { mode: 0o600 });
+  for (const name of ["sender", "second", "recipient"]) await fundWallet(made[name]);
+  return made;
+}
+
+const recipient = () => made.recipient;
+const dest = () => made.recipient.publicKey();
 
 const addr = (a) => S.nativeToScVal(String(a), { type: "address" });
 const i128 = (v) => S.nativeToScVal(BigInt(v), { type: "i128" });
@@ -95,70 +173,19 @@ async function sendAndRead(tx) {
 
 async function nextId() {
   const contract = new S.Contract(escrow);
-  const account = await server.getAccount(keys.sender.public_key);
+  const account = await server.getAccount(keypair("sender").publicKey());
   const tx = new S.TransactionBuilder(account, { fee: S.BASE_FEE, networkPassphrase: PASS })
     .addOperation(contract.call("count")).setTimeout(60).build();
   const sim = await server.simulateTransaction(tx);
   return Number(S.scValToNative(sim.result.retval));
 }
 
-/* --------------------------------------------------------------- the wallets */
-
-async function ensureSecondSender() {
-  let held = null;
-  try { held = JSON.parse(fs.readFileSync(SECOND)); } catch (e) { /* first run */ }
-  const kp = held ? S.Keypair.fromSecret(held.secret) : S.Keypair.random();
-  if (!held) fs.writeFileSync(SECOND, JSON.stringify({ secret: kp.secret(), public: kp.publicKey() }), { mode: 0o600 });
-  const pk = kp.publicKey();
-  let acct = null;
-  try {
-    const r = await fetch(`${HORIZON}/accounts/${pk}`);
-    if (r.ok) acct = await r.json();
-  } catch (e) { /* treated as missing */ }
-  if (!acct) {
-    await fetch(`https://friendbot.stellar.org/?addr=${pk}`);
-    for (let i = 0; i < 20 && !acct; i++) {
-      await sleep(1500);
-      const r = await fetch(`${HORIZON}/accounts/${pk}`);
-      if (r.ok) acct = await r.json();
-    }
-  }
-  const holdsPft = (acct.balances || []).some((b) => (b.asset_code || "XLM") === "PFT");
-  if (!holdsPft) {
-    // the trustline belongs to the second sender, so that account is the source and the signer
-    const own = await server.getAccount(pk);
-    const tx = new S.TransactionBuilder(own, { fee: S.BASE_FEE, networkPassphrase: PASS })
-      .addOperation(S.Operation.changeTrust({ asset: new S.Asset("PFT", keys["issuer-token"].public_key), limit: "1000000" }))
-      .setTimeout(180).build();
-    tx.sign(kp);
-    const sent = await server.sendTransaction(tx);
-    const done = await waitTx(sent.hash);
-    if (!done || done.status !== "SUCCESS") throw new Error("could not add the PFT trustline to " + pk + ": " + JSON.stringify(sent.errorResult || {}));
-  }
-  const bal = (await (await fetch(`${HORIZON}/accounts/${pk}`)).json()).balances
-    .find((b) => b.asset_code === "PFT");
-  if (!bal || Number(bal.balance) < 3) {
-    const payer = keypair("sender");
-    const source = await server.getAccount(payer.publicKey());
-    const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: PASS })
-      .addOperation(S.Operation.payment({ destination: pk, asset: new S.Asset("PFT", keys["issuer-token"].public_key), amount: "5" }))
-      .setTimeout(180).build();
-    tx.sign(payer);
-    const sent = await server.sendTransaction(tx);
-    const done = await waitTx(sent.hash);
-    if (!done || done.status !== "SUCCESS") throw new Error("could not send PFT to " + pk + ": " + JSON.stringify(sent.errorResult || {}));
-  }
-  const after = (await (await fetch(`${HORIZON}/accounts/${pk}`)).json()).balances.find((b) => b.asset_code === "PFT");
-  if (!after || Number(after.balance) < 3) throw new Error("the second sender holds no PFT after funding, so it cannot lock");
-  return kp;
-}
-
 /* ------------------------------------------------------------------- the locks */
 
 function lockArgs({ senderPk, net, payoutId, seed }) {
   return [
-    addr(senderPk), addr(recipient.publicKey()), addr(token), i128(net), sym("bank"), b32(qhash(seed)),
-    u64(Math.floor(Date.now() / 1000) + 1800), legsVal([[dest, 10000, 0]]), addr(dest), i128(0), u64(payoutId),
+    addr(senderPk), addr(recipient().publicKey()), addr(token), i128(net), sym("bank"), b32(qhash(seed)),
+    u64(Math.floor(Date.now() / 1000) + 1800), legsVal([[dest(), 10000, 0]]), addr(dest()), i128(0), u64(payoutId),
   ];
 }
 
@@ -171,10 +198,10 @@ async function recipientEntryFor(args, senderKp) {
     .addOperation(contract.call("lock", ...args)).setTimeout(180).build();
   const sim = await server.simulateTransaction(tx);
   const wanted = (sim.result && sim.result.auth) || [];
-  const mine = wanted.find((e) => entryAddress(e) === recipient.publicKey());
+  const mine = wanted.find((e) => entryAddress(e) === recipient().publicKey());
   if (!mine) throw new Error("the simulation did not ask for the recipient's signature: " + String(sim.error || "no error given").slice(0, 200));
   const head = await server.getLatestLedger();
-  return S.authorizeEntry(mine, recipient, head.sequence + 720, PASS);
+  return S.authorizeEntry(mine, recipient(), head.sequence + 720, PASS);
 }
 
 /* Exactly the sequence the page used before this round: prepare (simulate) first, sign afterwards. */
@@ -216,10 +243,10 @@ async function finishOld(prepared, senderKp, recipientEntry) {
   const op = prepared.operations[0];
   for (let i = 0; i < (op.auth || []).length; i++) {
     const who = entryAddress(op.auth[i]);
-    if (who === recipient.publicKey()) op.auth[i] = recipientEntry;
+    if (who === recipient().publicKey()) op.auth[i] = recipientEntry;
     else if (who === senderKp.publicKey()) op.auth[i] = await S.authorizeEntry(op.auth[i], senderKp, head.sequence + 720, PASS);
   }
-  const covered = coverNonce(prepared, recipient.publicKey(), entryNonce(recipientEntry));
+  const covered = coverNonce(prepared, recipient().publicKey(), entryNonce(recipientEntry));
   const out = covered || prepared;
   out.sign(senderKp);
   return sendAndRead(out);
@@ -228,8 +255,9 @@ async function finishOld(prepared, senderKp, recipientEntry) {
 /* The page's own function, imported from staging/pf-peer.js so this is the shipped code and not a
  * second copy of it. */
 async function loadPageModule() {
-  const dir = "/tmp/pf-race-module";
-  fs.mkdirSync(dir, { recursive: true });
+  // the modules are copied into a temporary directory of this machine's own, not into a fixed /tmp
+  // path: a checkout on any machine, and any OS, can run this without a directory that already exists
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pf-race-"));
   const rewrite = (from, to) => {
     let src = fs.readFileSync(`/tmp/pf-check/staging/${from}`, "utf8");
     src = src.replace(/from "\.\/pf-errors\.js"/g, 'from "./pf-errors.mjs"')
@@ -298,7 +326,8 @@ async function phaseNew(secondKp, rounds) {
   }
 }
 
-const secondKp = await ensureSecondSender();
+await ensureWallets();
+const secondKp = made.second;
 console.log("escrow", escrow, "· token", token);
 console.log("second sender", secondKp.publicKey(), "(funded, PFT held)");
 const phases = (process.env.RACE_PHASES || "old,new").split(",");
