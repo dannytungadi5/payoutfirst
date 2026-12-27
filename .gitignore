@@ -5,3 +5,6 @@ __pycache__/
 .DS_Store
 target/
 test_snapshots/
+node_modules/
+package-lock.json
+package.json
