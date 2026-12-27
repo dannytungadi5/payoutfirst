@@ -1,0 +1,19 @@
+{
+  "build": "jalur B - the recipient's net floor enforced inside the escrow",
+  "network": "testnet",
+  "escrow": "CDP4VXZKEDTRJAYQZM3XI2QVWCG3PQ7IMLZIUJECWH7IVEA6IXM2MNNK",
+  "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
+  "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
+  "treasury": "GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR",
+  "parties": {
+    "sender": "GAZ5HYD6KNJENLJXG5FAMHCHMB6GQ6IFINEJ7PWJZYL7A6OZZHHADZLN",
+    "recipient": "GBWTP26TS3CBF7D7QLQNXAQQUHMVOTDDCLRSLCGESLR57SKG7T7YBBN5",
+    "payout_destination": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW"
+  },
+  "wasm_hash": "b05778b1d50db0d1527730799f2f9c01255846725dfa206825e6a33871653e4f",
+  "wasm_upload_tx": "b2592b5373b740ee9b80b5390fabec498c9ea498783801e1bf6a2d6e84bfd55f",
+  "asset_contract_deploy_tx": "0997b1d6bdd7c673bfe19b73c8581be9bbd0015547e0006304e24e69e21698b6",
+  "issue_tx": "ffdf64dcb422720a4ea677b598a2bb5bd032d402e82dcf081d3673ae8d604ab1",
+  "flows": {},
+  "status": "contract deployed; the seven flows are not yet recorded - the CLI cannot sign a lock that two parties sign, so they are being driven through the same authorization-entry path the pages use"
+}
