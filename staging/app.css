@@ -96,10 +96,10 @@ main { width: min(1240px, 100% - var(--gut) * 2); margin: 0 auto; }
 /* ------------------------------------------------------------------- intro */
 
 /* tightened so the three proof links clear a 720 px viewport height, not only 900 */
-.intro { padding: clamp(16px, 2.6vw, 28px) 0 clamp(14px, 2.2vw, 24px); }
+.intro { padding: clamp(10px, 1.2vw, 12px) 0 clamp(8px, 1vw, 10px); }
 
 .eyebrow {
-  margin: 0 0 14px;
+  margin: 0 0 8px;
   font-size: 10px;
   letter-spacing: .2em;
   text-transform: uppercase;
@@ -127,10 +127,10 @@ h1 .marker {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: clamp(18px, 3vw, 48px);
   align-items: end;
-  margin-top: clamp(12px, 1.8vw, 20px);
+  margin-top: clamp(8px, 1vw, 10px);
 }
 
-.lede { margin: 0; font-size: clamp(14px, 1.3vw, 16px); line-height: 1.62; max-width: 54ch; }
+.lede { margin: 0; font-size: clamp(14px, 1.3vw, 16px); line-height: 1.62; max-width: 70ch; }
 
 
 .steps {
@@ -167,7 +167,7 @@ h1 .marker {
   grid-template-columns: minmax(0, 1fr) minmax(118px, 208px) minmax(0, 1fr);
   gap: clamp(10px, 1.6vw, 22px);
   align-items: stretch;
-  padding: clamp(18px, 2.6vw, 30px) 0 clamp(24px, 3vw, 40px);
+  padding: clamp(8px, 1vw, 12px) 0 clamp(24px, 3vw, 40px);
 }
 
 .phone {
@@ -195,7 +195,7 @@ h1 .marker {
 .phone-bar .role { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; font-weight: 500; }
 .phone-bar .addr { font-size: 10px; letter-spacing: .06em; color: #b9b6ac; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.phone-screen { padding: 16px 14px 18px; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; }
+.phone-screen { padding: 12px 14px 18px; display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto; }
 
 .cap {
   margin: 0;
