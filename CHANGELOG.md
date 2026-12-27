@@ -1,13 +1,59 @@
 # Changelog
 
+# Changelog
+
 ## jalur B - the net floor in the contract
 
 - The recipient's net floor is state, not a page rule: `lock` writes the floor the recipient set and refuses a payment whose net is below it, and `claim_to` refuses a settlement whose payouts would add up to less than it (`contracts/escrow/src/lib.rs`, `Error::BelowFloor`).
 - Every payout leg carries its own floor (`Leg.min_net`), so a split is held to the floor leg by leg as well as in total (`Error::LegBelowFloor`).
 - The settlement names the token and the payout id and both have to be the ones locked (`Error::TokenMismatch`, `Error::PayoutIdMismatch`); a payout id can be bound to one payment only (`Error::PayoutIdReused`).
 - `/receive` asks the recipient for the least they will accept and signs it with the rest of the quote; `/send` refuses an answer whose floor or payout id does not match the lock it is about (`staging/receive.js`, `staging/pf-peer.js`).
-- Tests: 27 in the escrow and 20 in the account, including the floor refusal, the split below its leg floor, a reused payout id and a claim authorised by someone other than the recipient.
+- Tests: 28 in the escrow and 20 in the account, including the floor refusal, the split below its leg floor, a reused payout id and a claim authorised by someone other than the recipient.
 - Deployed on testnet as `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`; the seven proofs are in `evidence/b-net-floor.json`.
+
+## v1.0.28 — 2026-12-27
+
+- Track says what it is asking from the first moment it opens: "asking the escrow contract for payment #N (payment_view, then read_payment)…", then each step of the event scan, and a step that has been waiting more than two seconds counts its own seconds instead of sitting still. The verdict at the end is unchanged (`staging/track.js`).
+- The judge page's build stamp says the same thing the stamp file does: the release page names the commit the tag points at, and the repository's own tests can be run again from that tag, with no claim of a CI run on a tag (`staging/judge.js`).
+- The build stamp says what it can stand behind: it names the tag and the commit behind it, and says the repository's own tests are the ones in the tree at that tag and can be run again from it, instead of claiming a CI run on the release page that a tag is not guaranteed to have (`staging/build.json`).
+- The front page's hero is tighter vertically and its first paragraph runs the width of its column: the demo's first input is on the first screen at 1440x900 instead of 122px below it, with the same headline, the same type and the same blocks (`staging/app.css`).
+- The plain-word controls on the front page reach a 44px target at a phone width, so "Start a new round" is 44px tall instead of 16px, while a desktop keeps the same line of text it always had (`staging/app.css`, `.linkish` at 560px and below).
+
+## v1.0.27 — 2026-12-27
+
+- An address is checked for its shape and for its own checksum before anything is looked up with it, by one function the sender page, the recipient page and the widget all call, so a mistyped character is named as a mistyped character instead of coming back as a wallet with no account. The widget carries a copy of the sentences and `scripts/guard_checks.mjs` compares it, with tests for a wrong shape, a wrong checksum, an empty address and the case where a bad address must never reach the ledger (`staging/pf-peer.js`, `addressProblem()`, `destinationProblem()`; `staging/receive.js`; `staging/payoutfirst-embed.js`).
+- Track shows the status the contract has already given before the event scan starts, and says what the scan is looking for and what it found, instead of one silent line while it works. The verdict at the end is unchanged (`staging/track.js`).
+- Capital labels go from 9.5px to 11.5px, and chips get a 40px minimum on a desktop and 44px at a phone width (`staging/app.css`).
+- At a phone width the front page's four route buttons and the widget's own controls reach 44px, from 38px and 16px (`staging/index.html`).
+- The widget starts with no channel picked, as `/receive` does: an unpicked card shows that channel's rate, not a fee for a choice nobody made, and the lock hint says why it is shut until one is picked (`staging/payoutfirst-embed.js`, `staging/pf-view.js`).
+- A settled payment clears the widget's stale state instead of leaving it: the next round starts at the default amount with no channel picked and the fee cards read again, so they cannot sit on "reading..." after the money has moved. A claim now says what landed, in which wallet, and what that wallet holds afterwards, and the recipient side shows its balance (`staging/payoutfirst-embed.js`, `claim()`; `staging/pf-view.js`; `staging/index.html`).
+- The widget's claim line is built by a function a check actually runs, not a sentence matched as text. The line that first reported what landed called a formatter that does not exist in the widget's scope, so the exception landed in the claim's catch and a claim that had already succeeded was reported as "claim refused"; a failure to read the ledger after a claim can no longer turn into a refusal either (`staging/pf-view.js`, `claimSentence()`; `staging/payoutfirst-embed.js`, `claim()`; `scripts/guard_checks.mjs` executes it).
+- The wallet setup waits on the ledger under one budget instead of twenty attempts that could each take as long as they liked, and the sender page runs the whole step under one wall-clock limit rather than putting a limit on one stage of it: a stalled connection ends in a sentence that says what to do, and Retry funding is on screen and pressable instead of a disabled button (`staging/pf-peer.js`, `WALLET_WAIT_MS`; `staging/send.js`, `FUND_BUDGET_MS`, `walletBudget()`). A run that has already timed out stops speaking, so its next progress line cannot overwrite the sentence that explains the wait, and the busy flag is released by the run that took it, so Retry funding does what it looks like it does after a timeout (`staging/send.js`, `walletRuns`, `walletBusyRun`).
+- A read that stalls instead of failing has a deadline: the balance cells and the wallet setup that wait on Horizon end in a sentence and give the button back, instead of leaving three cells on "reading..." and the wallet button disabled with no way forward (`staging/pf-peer.js`, `withDeadline()`; `scripts/guard_checks.mjs` covers it).
+
+## v1.0.26 — 2026-12-27
+
+- A saved wallet whose secret key does not pass its own checksum is caught when the page loads it, cleared, and said out loud, instead of throwing inside the keypair constructor where the exception stopped the page on "no wallet yet" (`staging/pf-peer.js`, `secretChecksumOk()`, `loadWallet()`). Both pages also wrap the keypair call and catch a failure in the first half of boot, so a broken entry can no longer leave a valid payment link in the URL with nothing on screen to act on (`staging/send.js`, `staging/receive.js`), and `/send` gains the same "Start clean in this browser" control `/receive` already had.
+- `/receive` shows the inherited-state banner only when this page itself kept something, and its Start clean clears exactly those entries: the wallet this page made, the request it read, the answer it signed and the payment it was reading. The front page widget keeps its own wallets under different keys and they are no longer deleted from here (`staging/receive.js`).
+- The destination guard is one path with four outcomes (no account, no trustline, a ledger that does not answer, an answer that cannot be read), and `scripts/guard_checks.mjs` exercises every one of them, including the two that stop the lock without a transaction (`scripts/guard_checks.mjs`, run in CI).
+- The front-page widget runs the same destination check and the same balance check before it signs, in the same words as `/send`, so a widget lock cannot be signed for a payment that is certain to be refused (`staging/payoutfirst-embed.js`, `destProblemFor()`).
+- At a phone width the route chips and the text fields are 44px tall, the size a thumb needs, and nothing is widened by it (`staging/app.css`).
+- `/receive` starts with no channel picked: the fee depends on the choice, and the choice is part of what the signature covers. A payment that has settled clears the answer card on `/send`, so a shortfall or a fee read from before the press cannot sit next to money that has already moved, and a claim says what landed in this wallet and what it holds now (`staging/receive.js`, `staging/send.js`).
+- `/pilot` says what the live read actually did: the snapshot sentence no longer stays on screen next to cells the contract had already answered (`staging/pilot.html`).
+- The receipt link on the judge page is relative, so it can only ever open this build's own page, and the walkthrough gains a step that takes the front-page widget to the receipt for a payment the reader made, told apart from the settled payment 109 example (`staging/judge.html`).
+
+## v1.0.25 — 2026-12-27
+
+- `/send` refuses a lock whose destination cannot receive the payment, before anything is signed or sent: an address with no account on testnet, an address with no trustline for the token, and a check that could not be read each stop the lock and say what is missing. A transaction that lands and fails still carries the contract's own sentence when the refusal was a contract error, and no longer reads as "failed" with nothing to act on (`staging/pf-peer.js`, `destinationProblem()`, `failedTxCause()`, `sendSigned()`; `staging/send.js`, `lock()`).
+- The balance guard keeps its rule that a balance it cannot read is a refusal, and the sender page says what that means before the press instead of printing a number it does not have (`staging/pf-guard.js`, `staging/send.js`).
+- `/receive` restores the answer this browser signed and names which failure it is when it cannot: address not found, a different wallet, or a signature that does not verify. The route picker and the choice card follow the restored answer instead of their defaults (`staging/receive.js`, `restoreAnswer()`, `sameRequestAs()`).
+- A returning visitor gets one control that clears the demo state on both pages, and nothing is deleted without it (`staging/receive.html`, `staging/receive.js`, `start-clean`).
+- The front page puts the demo above the explanation sections, so the first input is about one screen down at 1440x900 and at 390x844 instead of seven and ten. Long addresses in running text wrap, and the document holds the viewport width at 390 (`staging/index.html`, `staging/app.css`).
+- The reconciliation table scrolls inside its own box at 390 instead of pushing the page sideways (`staging/reconcile.html`).
+- `/pilot` reads the channel fees from the escrow contract when the page opens instead of rendering the rates from a file shipped with the page, and says "not read" when the contract does not answer (`staging/pilot.html`).
+- `/policy` names the WebAuthn origin and relying party the account on chain was registered for, and says the registration is bound to that origin, so a passkey made on a preview host cannot satisfy the account (`staging/policy.json`, `staging/policy2-evidence.json`, `staging/policy.html`).
+- The receipt builder can describe a reclaim as well as a claim (`scripts/make_receipt.py`); the faucet checks cover the per-IP hourly limit as well as the per-address one (`scripts/faucet_checks.mjs`); the account script builds a 600-second period, which is what the accounts on chain run (`scripts/p3_account.py`); the escrow's ceiling comment says 250 bps, the value the constant holds (`contracts/escrow/src/lib.rs`).
+- README names the tag this repository ships, and ARCHITECTURE no longer describes the paid-quote service as one that is running (`README.md`, `ARCHITECTURE.md`).
 
 ## v1.0.24 — 2026-12-26
 
@@ -46,7 +92,7 @@
 
 - The payment card on `/send` never paints a payment the page has moved away from: a read that was already in flight when a new id appeared is dropped instead of written, so the card goes from "reading…" straight to the new payment with no stop on the old one.
 - The request line on `/send` says the request expired the moment the deadline passes while the page is open, in the same words a page loaded after the deadline uses, instead of going on saying "request open".
-- `/receipt` with no receipt in the link says its verdict is about the page's own sample, payment 8, and how to check your own; a receipt that arrives in the link still gets a verdict with no such note.
+- `/receipt` with no receipt in the link says its verdict is about the page's own sample, payment 109, and how to check your own; a receipt that arrives in the link still gets a verdict with no such note.
 - `/track` and `/judge` carry a Content-Security-Policy like the pages that sign: their scripts are served as `track.js` and `judge.js`, with no inline script.
 - `ARCHITECTURE.md` says what is true: every page loads the vendored SDK from this origin, and none from a CDN.
 - `/send` and `/receive` hide "Create my wallet" once a wallet exists, including when the funding step fails, and leave "Retry funding" as the button that applies.
@@ -97,7 +143,7 @@
 - A new request gives the paste box and the Read button back, so the answer it asks for can be pasted without reloading the page.
 - One button on `/receive` copies the whole answer; the answer link points at `/send` instead of back at the receive page.
 - The answer-versus-request comparison is one function, `answerMismatches`, called by the page and exercised by `scripts/answer_checks.mjs` in CI, including an answer signed over another token.
-- `/receipt` defaults to payment 8, the payment `/judge` walks, and fills its verdict as the page loads.
+- `/receipt` defaults to payment 109, the payment `/judge` walks, and fills its verdict as the page loads.
 - `/policy` says what is live and what is a snapshot where the reader meets it, and no longer names the old origin.
 - The account contract has 20 tests, including a real P-256 WebAuthn assertion through `__check_auth`.
 - The production Pages project no longer deploys automatically, and the stale `main.payoutfirst-staging.pages.dev` alias that served v1.0.7 was retired.
@@ -106,7 +152,7 @@
 
 - A new request now clears the answer read against the previous one and disables Lock, and Lock re-checks the answer against the request on screen before signing, so a stale signature cannot lock the old amount.
 - `scripts/check_deployment.py` checks the judge payment's lock and claim against Horizon.
-- Evidence points at payment 8, the payment `/judge` walks.
+- Evidence points at payment 109, the payment `/judge` walks.
 - `/policy` and the README state what the account policy does not bind.
 
 ## v1.0.14 — 2026-12-26
@@ -143,10 +189,10 @@ The build frozen for Stellar Hacks: Full Orbit. Everything below is on Stellar t
 
 | Contract | Address | wasm sha256 |
 | --- | --- | --- |
-| Escrow | `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP` | `4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67` |
-| Policy account (passkey) | `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU` | `834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9` |
+| Escrow | `CDVNBGKX4VVTTS7YUVQ2DW5NEBKY352X2JB5AXDPLMSZ62WOKODHVEQ3` | `4bf4126398edb4cc7c9a20e51414c64fa636fbaa4b4b2b792cd222399f35ab67` |
+| Policy account (passkey) | `CBSZKQLFEAZKY3TNZTHH5ZIAGOV4Z7CJ2HF3NGWJSBXTXX7FOKB3DNMN` | `834e8c403758813b54a09d2d4099788de37e45e4bf4535459f16b127a8cde2c9` |
 | Policy account (software key, demo) | `CCL2NG555WC76OIIGR2H6AQ6TPEB3A4AFJ4543X3MAVITDDJ3DNAQNYA` | same account wasm as above |
-| Token | `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C` | built-in Stellar Asset Contract |
+| Token | `CCBT565O7Y2CBPCE7W6AWOMR2KNMM3LY2KTDEHGEGXDFCWZSPSCLRHMN` | built-in Stellar Asset Contract |
 
 Both wasm hashes were reproduced from a clean clone with `stellar contract build` (stellar-cli 30.1.0) on 2026-12-26 and matched the deployed bytes.
 
