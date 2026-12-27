@@ -2,6 +2,21 @@
 
 # Changelog
 
+## v1.0.31 - 2026-12-27
+
+- A verifier read that does not answer is no longer a wrong receipt. `scripts/verify_receipt.py` retries the escrow, account and transaction reads with a short backoff, and the RPC's own overload answer ("preflight queue full; retry later") counts as a busy endpoint rather than a contract saying no. When the retries run out the run ends UNRESOLVED and exits 2, a third outcome beside VALID and INVALID, instead of blaming the receipt for the network.
+- `scripts/test_verify_receipt.py` reports that outcome as a temporary skip that names the endpoint, so a busy minute cannot show up as a failed test, and a new case pins it: a simulated overload must end in no verdict, not in INVALID.
+- The receipt page retries the same reads before it says it could not finish, and keeps its "COULD NOT FINISH" verdict for the case where they still do not answer (`staging/receipt.js`).
+
+## v1.0.30 - 2026-12-27
+
+- The pilot page's evidence table names this build's own payments: payment 12 claimed with its signed receipt and payment 5 reclaimed after the deadline, both on `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`, instead of two payments that settled on the earlier escrow (`staging/pilot.html`).
+- `staging/cost-model.json` is regenerated at a ledger after this escrow existed, so its stamp no longer predates the contract it names; `scripts/cost_model.mjs` resolves its import and writes beside itself instead of into a path from another machine.
+- `scripts/check_deployment.py` prints the judge payment the page and the manifest name, not a number from an earlier payment.
+- The policy snapshot carries the fee of the settlement it records, and the page says "not recorded" instead of NaN when a fee is absent (`staging/policy.json`, `staging/policy.html`).
+- The homepage's gap list no longer claims the contract has no floor, which contradicted the FAQ on the same page (`staging/index.html`).
+- The README and `PAGE-ONE.md` name the tag and the host this build actually serves.
+
 ## jalur B - the net floor in the contract
 
 - The recipient's net floor is state, not a page rule: `lock` writes the floor the recipient set and refuses a payment whose net is below it, and `claim_to` refuses a settlement whose payouts would add up to less than it (`contracts/escrow/src/lib.rs`, `Error::BelowFloor`).

@@ -27,6 +27,8 @@ still proving the recipient binding and the settlement transaction. Nothing is w
 evidence.
 
 Needs the Stellar testnet (read-only RPC and Horizon). No secret, nothing is sent.
+A read that does not answer after its retries is not a wrong receipt: those cases are reported
+as a temporary skip naming the endpoint, never as a mismatch.
 
 Run: python3 scripts/test_verify_receipt.py
 """
@@ -69,12 +71,24 @@ def resign(payload):
     return (r.to_bytes(32, "big") + s.to_bytes(32, "big")).hex(), signer.hex()
 
 
+def checked(testcase, receipt, label=None):
+    """Run the verifier and turn "no verdict" into a temporary skip that names the endpoint.
+
+    A busy RPC endpoint is not a wrong receipt, so it must not show up as one: the run says the
+    check could not finish, and it says why.
+    """
+    ok, reason = verifier.verify(receipt)
+    if ok is None:
+        raise unittest.SkipTest("temporary: " + reason)
+    if label:
+        print("%s: %s - %s" % (label, "VALID" if ok else "INVALID", reason))
+    return ok, reason
+
 class V1ReceiptTest(unittest.TestCase):
     """A v1 receipt carries neither the asset nor the settlement, so it cannot be proven."""
 
     def check_refused(self, name):
-        ok, reason = verifier.verify(evidence(name))
-        print("%s: %s - %s" % (name, "VALID" if ok else "INVALID", reason))
+        ok, reason = checked(self, evidence(name), name)
         self.assertFalse(ok, reason)
         self.assertIn("payoutfirst.receipt.v2", reason)
         self.assertIn("payoutfirst.receipt.v1", reason)
@@ -102,14 +116,37 @@ class CanonicalReceiptTest(unittest.TestCase):
         self.view = verifier.payment_view(self.payload["escrow"], int(self.payload["payment_id"]))
 
     def check(self, receipt, want_valid):
-        ok, reason = verifier.verify(receipt)
-        print("case: %s - %s" % ("VALID" if ok else "INVALID", reason))
+        ok, reason = checked(self, receipt, "case")
         self.assertEqual(ok, want_valid, reason)
         return reason
 
     def test_canonical_v2_receipt_is_valid(self):
         reason = self.check(self.receipt, True)
         self.assertIn("signature, escrow record and settlement transaction all agree", reason)
+
+    def test_a_busy_endpoint_is_not_a_wrong_receipt(self):
+        """The RPC's own overload error must end in no verdict, not in INVALID.
+
+        This is the failure the second audit hit: "preflight queue full; retry later" came back
+        from the endpoint and the run called the receipt INVALID. The read is replaced here, so
+        the case is tested without waiting for the network to be busy.
+        """
+        real = verifier.sim_read
+
+        def busy(*args, **kwargs):
+            raise verifier.UpstreamError(
+                "soroban-testnet (simulate transaction) did not answer after 4 attempts: "
+                "preflight queue full; retry later")
+
+        verifier.sim_read = busy
+        try:
+            ok, reason = verifier.verify(self.receipt)
+        finally:
+            verifier.sim_read = real
+        print("busy endpoint: %s - %s" % ("no verdict" if ok is None else ("VALID" if ok else "INVALID"), reason))
+        self.assertIsNone(ok, reason)
+        self.assertIn("no verdict", reason)
+        self.assertIn("preflight queue full", reason)
 
     def test_resigned_payload_is_refused(self):
         signature, signer = resign(self.payload)
@@ -214,8 +251,7 @@ class ClassicAccountTest(unittest.TestCase):
         account = receipt["payload"]["account"]
         self.assertTrue(account.startswith("G"), account)
 
-        ok, reason = verifier.verify(receipt)
-        print("classic recipient %s: %s - %s" % (account, "VALID" if ok else "INVALID", reason))
+        ok, reason = checked(self, receipt, "classic recipient %s" % account)
         self.assertFalse(ok, reason)
         self.assertIn("is a classic Stellar account", reason)
         # the recipient binding and the settlement transaction still hold for a classic account

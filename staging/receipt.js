@@ -247,6 +247,25 @@ async function verifySignature(receipt) {
 }
 
 // read-only contract call: simulate the method, take the contract's own answer
+// A read that fails because the endpoint is busy is not a wrong receipt: it is tried again before
+// the page says the check could not finish. The text is the only signal a busy RPC leaves behind.
+const TRANSIENT_READ = /preflight queue full|queue (is )?full|retry later|try again|timed out|timeout|overloaded|rate limit|too many requests|temporarily unavailable|internal error|bad gateway|service unavailable|failed to fetch|network ?error|\b(408|429|500|502|503|504|520|521|522|523|524)\b/i;
+async function withRetry(read, attempts, waitMs) {
+  attempts = attempts || 3;
+  waitMs = waitMs || 700;
+  let last = null;
+  for (let i = 0; i < attempts; i += 1) {
+    try { return await read(); }
+    catch (e) {
+      last = e;
+      const text = String((e && (e.message || e)) || "");
+      if (i + 1 >= attempts || !TRANSIENT_READ.test(text)) throw e;
+      await new Promise((r) => setTimeout(r, waitMs * (i + 1)));
+    }
+  }
+  throw last;
+}
+
 async function readPayment(escrow, id) {
   const S = window.StellarSdk;                       // loaded by the script tag above
   if (!S || !S.rpc) throw new Error("the Stellar SDK did not load, so the contract cannot be read");
@@ -432,7 +451,7 @@ async function run() {
   // receipt carries: a receipt cannot vouch for its own signer.
   let chainSigner = null;
   try {
-    chainSigner = await readSigner(p.account);
+    chainSigner = await withRetry(() => readSigner(p.account));
     const same = bytesToHex(chainSigner) === String(receipt.signer_public_key).toLowerCase();
     line(same ? "pass" : "fail", "Signer recorded by the account contract",
       `account ${String(p.account).slice(0, 12)}… says ${bytesToHex(chainSigner).slice(0, 24)}… · receipt carries ${String(receipt.signer_public_key).slice(0, 24)}…`);
@@ -474,7 +493,7 @@ async function run() {
 
   let view = null;
   try {
-    view = await readPayment(p.escrow, p.payment_id);
+    view = await withRetry(() => readPayment(p.escrow, p.payment_id));
     line("pass", "Contract answered", `payment ${p.payment_id} on ${p.escrow.slice(0, 12)}…`);
   } catch (e) {
     unreadable = true;
@@ -516,7 +535,7 @@ async function run() {
     // the asset: the token contract the escrow recorded is the chain fact, and the code the
     // receipt names has to be the name that token contract answers with
     if (!legacy) try {
-      const record = await readEscrowRecord(p.escrow, p.payment_id);
+      const record = await withRetry(() => readEscrowRecord(p.escrow, p.payment_id));
       const token = record && record.token ? String(record.token) : null;
       if (!token) {
         line("fail", "Asset contract", "the escrow record did not name a token contract");
@@ -526,7 +545,7 @@ async function run() {
         const assetFull = String(p.asset || "");
         const parts = (v) => { const [code, issuer] = String(v).split(":"); return { code, issuer: issuer || null }; };
         try {
-          const onChainName = String(await readTokenName(token));
+          const onChainName = String(await withRetry(() => readTokenName(token)));
           const a = parts(assetFull), b = parts(onChainName);
           // a token contract may answer with the bare code or with code:issuer; both are the same
           // asset only when the codes match and any issuer either side names matches too
@@ -554,7 +573,7 @@ async function run() {
   const txLedger = legacy ? p.claim_ledger : p.settlement_ledger;
   let txOk = false;
   try {
-    const res = await fetch(`${HORIZON}/transactions/${txHash}`);
+    const res = await withRetry(() => fetch(`${HORIZON}/transactions/${txHash}`));
     if (!res.ok) throw new Error("Horizon answered " + res.status);
     const tx = await res.json();
     txOk = tx.successful === true && Number(tx.ledger) === Number(txLedger);
@@ -572,7 +591,7 @@ async function run() {
   let bindOk = false;
   if (txOk) {
     try {
-      const res = await fetch(`${HORIZON}/transactions/${txHash}/operations?limit=50`);
+      const res = await withRetry(() => fetch(`${HORIZON}/transactions/${txHash}/operations?limit=50`));
       if (!res.ok) throw new Error("Horizon answered " + res.status);
       const ops = await res.json();
       const want = String(p.payment_id);
@@ -611,7 +630,7 @@ async function run() {
       matches = false;
     } else {
       try {
-        const res = await fetch(`${HORIZON}/transactions/${p.lock_tx}`);
+        const res = await withRetry(() => fetch(`${HORIZON}/transactions/${p.lock_tx}`));
         if (!res.ok) throw new Error("Horizon answered " + res.status);
         const tx = await res.json();
         const okLedger = p.lock_ledger === undefined || Number(tx.ledger) === Number(p.lock_ledger);
@@ -619,7 +638,7 @@ async function run() {
           `tx ${String(p.lock_tx).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${p.lock_ledger}`);
         if (tx.successful !== true || !okLedger) matches = false;
         else {
-          const opsRes = await fetch(`${HORIZON}/transactions/${p.lock_tx}/operations?limit=50`);
+          const opsRes = await withRetry(() => fetch(`${HORIZON}/transactions/${p.lock_tx}/operations?limit=50`));
           if (!opsRes.ok) throw new Error("Horizon answered " + opsRes.status);
           const ops = await opsRes.json();
           const S = window.StellarSdk;

@@ -20,6 +20,8 @@ chain, not from the file:
      (a lock, a transfer, someone else's claim) does not pass.
 
 Anything that cannot be proven ends in INVALID with the reason, never in a quiet pass.
+A public read that does not answer after its retries is not a verdict: the run ends UNRESOLVED
+and exits 2, so a busy RPC endpoint cannot be reported as a wrong receipt.
 Public data only: no secret is used, nothing is signed, nothing is sent.
 
 Usage: python3 scripts/verify_receipt.py evidence/receipt-9.json
@@ -78,11 +80,28 @@ class UpstreamError(RuntimeError):
     """A public network read failed after every retry."""
 
 
+# The RPC answers some overloads with a JSON-RPC error rather than an HTTP one, so the text is the
+# only thing left to judge: "preflight queue full; retry later" is a busy endpoint, not a receipt.
+RETRYABLE_RPC_MARKERS = (
+    "preflight queue full", "queue full", "queue is full", "retry later", "try again",
+    "temporarily unavailable", "temporarily busy", "timed out", "timeout", "overloaded",
+    "rate limit", "too many requests", "internal error", "server error", "connection reset",
+    "connection refused", "bad gateway", "service unavailable",
+)
+
+
+def _text_is_transient(exc):
+    text = str(exc).lower()
+    return any(marker in text for marker in RETRYABLE_RPC_MARKERS)
+
+
 def _is_transient(exc):
     import urllib.error
     if isinstance(exc, urllib.error.HTTPError):
         return 500 <= int(exc.code) < 600 or exc.code in (408, 429)
-    return isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, OSError))
+    if isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, OSError)):
+        return True
+    return _text_is_transient(exc)
 
 
 def with_retry(call, label, *args, **kwargs):
@@ -160,9 +179,15 @@ def sim_read(contract, function_name, args):
     account = with_retry(server.load_account, "soroban-testnet (load account)", SIM_SOURCE)
     tx = (TransactionBuilder(account, base_fee=1000, network_passphrase=NPASS)
           .append_operation(op).set_timeout(60).build())
-    sim = with_retry(server.simulate_transaction, "soroban-testnet (simulate transaction)", tx)
-    if getattr(sim, "error", None):
-        raise RuntimeError(short(sim.error))
+    def once():
+        sim = server.simulate_transaction(tx)
+        # An overload can arrive as an error inside a 200 response, so the retry has to see it too:
+        # "preflight queue full; retry later" is a busy endpoint, not a contract saying no.
+        if getattr(sim, "error", None):
+            raise RuntimeError(short(sim.error))
+        return sim
+
+    sim = with_retry(once, "soroban-testnet (simulate transaction)")
     return sc.to_native(X.SCVal.from_xdr(sim.results[0].xdr))
 
 
@@ -200,6 +225,9 @@ def read_payment(escrow, payment_id):
             raw = sim_read(escrow, fn,
                            [X.SCVal(X.SCValType.SCV_U64, u64=X.Uint64(int(payment_id)))])
             return plain_contract_value(raw)
+        except UpstreamError:
+            # the endpoint never answered: that is not this contract refusing the function name
+            raise
         except Exception:
             continue
     raise RuntimeError("the escrow answered neither payment_view nor read_payment")
@@ -423,6 +451,17 @@ def claim_tx_check(payload, view):
 
 
 def verify(receipt):
+    """True for VALID, False for INVALID, None when the public network gave no verdict."""
+    try:
+        return _verify_chain(receipt)
+    except UpstreamError as exc:
+        # A read that never answered is not a wrong receipt. Saying INVALID here would blame the
+        # receipt for a busy endpoint, which is the same mistake in the other direction.
+        return None, ("the public network did not answer, so this receipt has no verdict yet: %s"
+                      % short(exc))
+
+
+def _verify_chain(receipt):
     payload = receipt.get("payload") or {}
     if payload.get("kind") != "payoutfirst.receipt.v2":
         return False, (
@@ -446,6 +485,8 @@ def verify(receipt):
     kind = None
     try:
         kind = account_kind(payload["account"])
+    except UpstreamError:
+        raise
     except Exception as exc:
         failures.append(short(exc))
     if kind == "classic":
@@ -461,6 +502,8 @@ def verify(receipt):
     elif kind == "contract":
         try:
             signer = account_signer(payload["account"])
+        except UpstreamError:
+            raise
         except Exception as exc:
             failures.append("cannot read the signer from account contract %s (%s)" % (
                 payload["account"], short(exc)))
@@ -486,6 +529,8 @@ def verify(receipt):
     view = None
     try:
         view = payment_view(payload["escrow"], int(payload["payment_id"]))
+    except UpstreamError:
+        raise
     except Exception as exc:
         failures.append("cannot read payment %s from escrow %s (%s)" % (
             payload["payment_id"], payload["escrow"], short(exc)))
@@ -548,6 +593,8 @@ def verify(receipt):
                 except Exception as exc:
                     print("note: the token contract did not answer name() (%s), so only its address "
                           "was checked" % short(exc), file=sys.stderr)
+        except UpstreamError:
+            raise
         except Exception as exc:
             failures.append("cannot read the token the escrow recorded (%s)" % short(exc))
 
@@ -555,6 +602,8 @@ def verify(receipt):
     if view is not None:
         try:
             settled, reason = claim_tx_check(payload, view)
+        except UpstreamError:
+            raise
         except Exception as exc:
             settled, reason = False, "cannot check the transaction named in the receipt (%s)" % short(exc)
         if not settled:
@@ -580,6 +629,9 @@ def main():
     with open(path) as fh:
         receipt = json.load(fh)
     ok, reason = verify(receipt)
+    if ok is None:
+        print("UNRESOLVED: " + reason)
+        return 2
     print(("VALID: " if ok else "INVALID: ") + reason)
     return 0 if ok else 1
 
