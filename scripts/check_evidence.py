@@ -20,6 +20,7 @@ import check_deployment as deployment
 def main():
     failures = (deployment.check_pft_figures()
                 + deployment.check_policy_values()
+                + deployment.check_stamp_footer()
                 + deployment.check_manifest_amounts()
                 + deployment.check_evidence_manifest())
     if failures:

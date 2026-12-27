@@ -312,5 +312,94 @@ class ClassicAccountTest(unittest.TestCase):
         self.assertIn("claim_to()", reason)
 
 
+class ExitCodeTest(unittest.TestCase):
+    """Only a concluded INVALID may leave this verifier as exit code 1.
+
+    The second audit hit the opposite: http.client.IncompleteRead is not an OSError, its text
+    matches none of the retryable markers, so it escaped the retry and reached the top of the
+    script, which exited 1 - the code the site tells a reader means INVALID. A connection that
+    closed mid-body would have called a valid receipt wrong.
+    """
+
+    def test_incomplete_read_is_transient_and_ends_without_a_verdict(self):
+        import http.client
+        self.assertTrue(verifier._is_transient(http.client.IncompleteRead(b"x" * 10, 50)))
+        self.assertTrue(verifier._is_transient(http.client.RemoteDisconnected("closed")))
+        self.assertTrue(verifier._is_transient(http.client.BadStatusLine("garbage")))
+        real = verifier.RETRY_BACKOFF
+        verifier.RETRY_BACKOFF = (0,)
+        try:
+            with self.assertRaises(verifier.UpstreamError) as caught:
+                verifier.with_retry(
+                    lambda: (_ for _ in ()).throw(http.client.IncompleteRead(b"x" * 10, 50)),
+                    "a read that closed mid-body")
+        finally:
+            verifier.RETRY_BACKOFF = real
+        self.assertIn("IncompleteRead", str(caught.exception))
+        self.assertIn("did not answer", str(caught.exception))
+
+    def test_an_incomplete_read_inside_verify_is_no_verdict(self):
+        import http.client
+        real = verifier.sim_read
+        verifier.sim_read = lambda *a, **k: (_ for _ in ()).throw(
+            verifier.UpstreamError("the endpoint closed mid-body: IncompleteRead(10 bytes read)"))
+        try:
+            ok, reason = verifier.verify(evidence(CANONICAL_RECEIPT))
+        finally:
+            verifier.sim_read = real
+        self.assertIsNone(ok, reason)
+        self.assertIn("no verdict", reason)
+
+    def run_main(self, argv):
+        import io
+        import contextlib
+        real = sys.argv
+        sys.argv = argv
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out):
+                code = verifier.main()
+        finally:
+            sys.argv = real
+        return code, out.getvalue()
+
+    def test_an_unexpected_failure_exits_two_not_one(self):
+        real = verifier.verify
+        verifier.verify = lambda receipt: (_ for _ in ()).throw(RuntimeError("a bug in the verifier"))
+        try:
+            code, out = self.run_main(["verify_receipt.py", os.path.join(ROOT, "evidence", CANONICAL_RECEIPT)])
+        finally:
+            verifier.verify = real
+        print("unexpected failure: exit %d - %s" % (code, out.strip()))
+        self.assertEqual(code, 2, out)
+        self.assertIn("UNRESOLVED", out)
+        self.assertIn("did not reach a verdict", out)
+
+    def test_a_missing_file_exits_two_not_one(self):
+        code, out = self.run_main(["verify_receipt.py", os.path.join(ROOT, "evidence", "no-such-receipt.json")])
+        print("missing file: exit %d - %s" % (code, out.strip()))
+        self.assertEqual(code, 2, out)
+        self.assertIn("UNRESOLVED", out)
+
+    def test_a_broken_json_file_exits_two_not_one(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            handle.write("{ this is not json")
+            path = handle.name
+        try:
+            code, out = self.run_main(["verify_receipt.py", path])
+        finally:
+            os.unlink(path)
+        print("broken json: exit %d - %s" % (code, out.strip()))
+        self.assertEqual(code, 2, out)
+        self.assertIn("not JSON", out)
+
+    def test_two_arguments_exit_two_not_one(self):
+        code, out = self.run_main(["verify_receipt.py", "one.json", "two.json"])
+        print("two arguments: exit %d - %s" % (code, out.strip()))
+        self.assertEqual(code, 2, out)
+        self.assertIn("one receipt at a time", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -262,6 +262,8 @@ python3 scripts/verify_receipt.py evidence/receipt-8.json
 
 Expected output: `VALID: signature, escrow record and settlement transaction all agree, and the settlement binds this payment` for the first. For the second, `INVALID: this verifier reads payoutfirst.receipt.v2 ... this receipt says 'payoutfirst.receipt.v1'`: it predates the v2 format, so the verifier cannot tie it to the escrow's token or to the settlement, and says that instead of guessing.
 
+The exit code is the verdict: 0 VALID, 1 INVALID, 2 no verdict. A file that cannot be read, an argument that makes no sense, a network that never answered and a failure inside the verifier itself all end as `UNRESOLVED` with exit code 2, so a code of 1 always means the verifier checked the receipt and found it wrong.
+
 The page's own receipt samples are checked offline, without a browser:
 
 ```

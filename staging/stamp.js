@@ -7,7 +7,13 @@ const style = document.createElement("style");
 style.textContent = css;
 document.head.appendChild(style);
 
-fetch("./build.json", { cache: "no-store" })
+// build.json sits beside this script, not beside the page: a page in a subdirectory (/pilot/…)
+// asking for "./build.json" asked for /pilot/build.json and got 404, so the footer was missing
+// there. Resolve it from the script's own URL, which is the same file from every page.
+const scriptEl = document.querySelector('script[src$="stamp.js"]');
+const base = scriptEl ? new URL(".", scriptEl.src) : new URL(".", location.href);
+
+fetch(new URL("build.json", base), { cache: "no-store" })
   .then((r) => (r.ok ? r.json() : null))
   .then((b) => {
     if (!b || !b.tag) return;

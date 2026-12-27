@@ -56,7 +56,7 @@
   <p class="eyebrow">Account contract · read-only</p>
   <h1>The policy one account enforces on a claim</h1>
   <p class="lede">This page shows one account's policy, as that account enforces it: which destinations it will accept, and how much it will receive per period. The account checks the policy inside <code>__check_auth</code>, at the moment it checks the passkey signature, so a quote that would send the money anywhere else is refused before the escrow moves anything. Below it, the three settlements this account authorised, each with the lock and the claim that made it and the receipt that closes it. What the policy refuses is shown as a failed lock in the <a href="./judge.html">judge walkthrough</a>, not as a claim that could not happen.</p>
-  <p class="lede">This page has two kinds of content, and each says which it is where you meet it. The allowance figures are a snapshot: nine read-only simulations of the account contract, taken at the ledger printed directly above them, so a spent figure shows what it was at that ledger and not what it is now. The settlement record below them is a fixed past claim. Nothing here needs a wallet, a key or an authorisation, and nothing here is read live as you look at it.</p>
+  <p class="lede">This page has two kinds of content, and each says which it is where you meet it. The allowance figures are a snapshot: nine read-only simulations of the account contract, taken at the ledger printed under the table, so a spent figure shows what it was at that ledger and not what it is now. The settlement record below them is a fixed past claim. Nothing here needs a wallet, a key or an authorisation, and nothing here is read live as you look at it.</p>
 
   <h2>The passkey account</h2>
   <p class="fine">This is the account the demo's policy was written for. Its signing key is not in this repository, so this block shows its policy and the settlements it authorised, not refusals.</p>
@@ -65,7 +65,7 @@
       <tr><td colspan="2">Reading the policy from the contract...</td></tr>
     </tbody>
   </table>
-  <p class="fine" id="policy-note">Snapshot, not live: these numbers are rendered from read-only calls made at the ledger printed above, and no value here is typed by hand.</p>
+  <p class="fine" id="policy-note">Snapshot, not live: these numbers are rendered from read-only calls made at the ledger printed below, and no value here is typed by hand.</p>
 
   <h2>What the policy guarantees</h2>
   <ol>

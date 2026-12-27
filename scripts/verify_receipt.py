@@ -96,9 +96,20 @@ def _text_is_transient(exc):
 
 
 def _is_transient(exc):
+    """Whether a read is worth trying again: a busy or broken connection, not a wrong receipt.
+
+    http.client's exceptions are not OSErrors. IncompleteRead is what a connection that closed
+    mid-body raises, and RemoteDisconnected is what a server that hung up raises; both are a
+    network that did not answer, and neither is a statement about the receipt. They used to fall
+    through to the text match, which does not know them, so they escaped the retry and reached the
+    top of the script, which exits 1 - the code this verifier reserves for INVALID.
+    """
+    import http.client
     import urllib.error
     if isinstance(exc, urllib.error.HTTPError):
         return 500 <= int(exc.code) < 600 or exc.code in (408, 429)
+    if isinstance(exc, http.client.HTTPException):
+        return True
     if isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, OSError)):
         return True
     return _text_is_transient(exc)
@@ -637,10 +648,34 @@ def _verify_chain(receipt):
 
 
 def main():
+    """0 VALID, 1 INVALID, 2 no verdict. Only a concluded INVALID may leave as 1.
+
+    A receipt that cannot be read, an argument that makes no sense, a network that never answered
+    and a bug in this script are all failures to reach a verdict, and each of them says so and
+    exits 2. Anything that exits 1 has to be this verifier saying the receipt is wrong.
+    """
+    if len(sys.argv) > 2:
+        print("UNRESOLVED: this verifier reads one receipt at a time; %d arguments were given"
+              % (len(sys.argv) - 1))
+        return 2
     path = sys.argv[1] if len(sys.argv) > 1 else "evidence/receipt-9.json"
-    with open(path) as fh:
-        receipt = json.load(fh)
-    ok, reason = verify(receipt)
+    try:
+        with open(path) as fh:
+            receipt = json.load(fh)
+    except FileNotFoundError:
+        print("UNRESOLVED: there is no file at %s, so no receipt was read" % path)
+        return 2
+    except json.JSONDecodeError as exc:
+        print("UNRESOLVED: %s is not JSON (%s), so no receipt was read" % (path, exc))
+        return 2
+    except Exception as exc:  # noqa: BLE001 - an unreadable file is not a wrong receipt
+        print("UNRESOLVED: %s could not be read (%s)" % (path, short(exc)))
+        return 2
+    try:
+        ok, reason = verify(receipt)
+    except Exception as exc:  # noqa: BLE001 - a bug here must not read as INVALID
+        print("UNRESOLVED: the verifier did not reach a verdict (%s)" % short(exc))
+        return 2
     if ok is None:
         print("UNRESOLVED: " + reason)
         return 2

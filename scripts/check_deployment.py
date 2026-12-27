@@ -316,6 +316,50 @@ def served_path(rel):
     return "/" + rel[: -len(".html")]
 
 
+def check_stamp_footer():
+    """Every page loads the version footer, from a path that resolves.
+
+    /account and /pilot/differentiation were served without the stamp at all, and the page in the
+    subdirectory asked for "./stamp.js", which resolves to /pilot/stamp.js and 404s - a script tag
+    that loads nothing. Both are caught here: a page must reference stamp.js, and the reference must
+    point at a file in this tree.
+    """
+    print("Version footer on every page")
+    failures = 0
+    staging = os.path.join(ROOT, "staging")
+    for base, _dirs, names in os.walk(staging):
+        for name in sorted(names):
+            if not name.endswith(".html"):
+                continue
+            full = os.path.join(base, name)
+            rel = os.path.relpath(full, staging).replace(os.sep, "/")
+            try:
+                with open(full, encoding="utf8", errors="replace") as handle:
+                    page = handle.read()
+            except Exception as error:
+                print("  %-26s could not be read: %s" % (rel, error))
+                failures += 1
+                continue
+            found = re.findall(r'<script[^>]+src="([^"]*stamp\.js)"', page)
+            if not found:
+                print("  %-26s does not load stamp.js, so it shows no version footer" % rel)
+                failures += 1
+                continue
+            if "://" in found[0]:
+                print("  %-26s loads stamp.js from %s, which is not a file in this tree" % (rel, found[0]))
+                failures += 1
+                continue
+            target = os.path.normpath(os.path.join(os.path.dirname(full), found[0]))
+            if not os.path.exists(target):
+                print("  %-26s loads %r, which resolves to %s and is not in this tree"
+                      % (rel, found[0], os.path.relpath(target, ROOT)))
+                failures += 1
+    if failures:
+        return failures
+    print("  every page loads stamp.js from a path that resolves")
+    return 0
+
+
 def check_page_csp():
     """Every page the site serves answers with a Content-Security-Policy, and no page needs inline script.
 
@@ -1281,6 +1325,11 @@ def main():
     promised_failures = check_promised_blocks()
     if promised_failures:
         print("%d page(s) describe a block this build does not have." % promised_failures)
+        return 1
+
+    stamp_failures = check_stamp_footer()
+    if stamp_failures:
+        print("%d page(s) have no working version footer." % stamp_failures)
         return 1
 
     csp_failures = check_page_csp()
