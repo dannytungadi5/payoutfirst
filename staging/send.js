@@ -503,7 +503,9 @@ async function lock() {
     await showWallet();
     watch();
   } catch (e) {
-    say($("ans-log"), PF.readableError(e), "bad");
+    // The lock is this escrow's call, so the number in a refusal is the escrow's to explain: without
+    // the origin the page can only say "a contract refused with error 18", which names nothing.
+    say($("ans-log"), PF.readableError(e, "escrow"), "bad");
     $("lock").disabled = false;
   }
   state.busy = false;

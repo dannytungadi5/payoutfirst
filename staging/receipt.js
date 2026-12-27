@@ -485,9 +485,11 @@ async function run() {
   // the label of every value that disagrees, so the verdict can name them instead of pointing at a
   // list the reader has to scan
   const badFields = [];
-  const compare = (label, receiptValue, chainValue) => {
+  const compare = (label, receiptValue, chainValue, show) => {
     const same = normal(receiptValue) === normal(chainValue);
-    line(same ? "pass" : "fail", label, `receipt ${normal(receiptValue)} · chain ${normal(chainValue)}`);
+    // the comparison is on the stored ids; only what is printed goes through the display name
+    const f = show || ((v) => v);
+    line(same ? "pass" : "fail", label, `receipt ${f(normal(receiptValue))} · chain ${f(normal(chainValue))}`);
     if (!same) badFields.push(label);
     return same;
   };
