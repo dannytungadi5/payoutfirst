@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.0.77 - 2026-12-28
+
+- `/account` was served with no Content-Security-Policy while every page that signs had one, and three
+  pages carried inline module scripts, so the comment in `_headers` saying no page allows inline script
+  was not true. The inline scripts are files now: `staging/policy.js`, `staging/pilot-fees.js`,
+  `staging/pilot-live.js` and `staging/pilot/roi.js`, loaded from the same place in each page.
+- `/account`, `/policy`, `/pilot`, `/pilot/differentiation` and the `/differentiation` stub each get a
+  route in `staging/_headers` with `script-src 'self'` and no `'unsafe-inline'` or `'unsafe-eval'`, and
+  the `connect-src` that page actually uses: Horizon, the testnet RPC and the friendbot for `/account`,
+  the RPC alone for `/pilot`, this origin alone for `/policy` and `/pilot/differentiation`. The comment
+  in that file now names the files that were inline, and the not-found page is the one exception,
+  because Pages serves it for any path and a `_headers` rule matches a path.
+- `check_page_csp()` fails when a page in `staging/` has no route, when its `script-src` is not `'self'`
+  or allows inline script or eval, when a page carries an inline `<script>` the policy would block, and,
+  after a deploy, when the live response carries no CSP header. It prints why 404.html is not counted
+  instead of keeping that in a silent list.
+- The policy page's lede promised a second account with three transactions showing one call accepted and
+  two refused, while that block had been removed and the page carries this account's three settlements.
+  The lede now says what is below it, and points at the judge walkthrough for the refusal.
+  `check_promised_blocks()` fails when a page names a second account.
+- `docs/contract-provenance.md` covers the account artifact: 15,159 bytes, sha256 `7de489dc…`, read from
+  chain, with no rebuild from this tree compared against it. The reason is measured, not asserted: the
+  `last_auth_error` comment at `contracts/account/src/lib.rs:207-210` was written after the artifact was
+  built, and none of its sentences are in the deployed bytes.
+- `docs/escrow-status.md` records that `status()` reports the settlement state only and never `EXPIRED`,
+  that the site reads `payment_view()` because it carries the deadline, and why `status()` keeps its
+  behaviour: the escrow wasm on chain was not rebuilt from this tree. On testnet, `status(111)` answers
+  `LOCKED` while `payment_view(111)` answers `EXPIRED`.
+
 ## v1.0.76 - 2026-12-28
 
 - A ledger printed in a policy table cell broke across lines at 390px ("ledger 64747 / 34"), which reads
