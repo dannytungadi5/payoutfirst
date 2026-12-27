@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.0.71 - 2026-12-28
+
+- The policy page said payment 12 was the settlement the passkey account authorised, and the front
+  page, the judge page, the pilot page and the receipt samples each carried part of that claim. The
+  chain says the account this build ships settled three payments: 110 for 20 PFT (`96a82041…`, ledger
+  6474736), 112 for 1 PFT (`5e88b560…`, ledger 6476632) and 113 for 1 PFT (`5ec96c15…`, ledger
+  6476704), 22 PFT in all, which is the period spend the account reports. Payment 111 was locked for
+  1 PFT and expired without a settlement. Payment 12 settled through the account this build replaced
+  (`CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU`).
+- `/policy` lists all three settlements with their lock and claim ledgers and links the receipt for
+  each, and says payment 111 was never settled. `evidence/receipt-112-v2.json` joins the other two,
+  and `scripts/verify_receipt.py` prints VALID for all three.
+- `/judge` names 113 as the last settlement, `/pilot` says which payments have transactions on this
+  escrow instead of leaving its two examples to look like the only ones, `/receipt` says its built-in
+  samples belong to the replaced account, and the front page's policy card links 113 and prints the
+  ledger it landed in.
+- `evidence/manifest.json` now lists the three receipts with their sha256; it had been left with only
+  `receipt-12-v2.json` while the two v2 receipts added in v1.0.69 sat unlisted.
+
 ## v1.0.70 - 2026-12-28
 
 - The countdown beside a deadline was measured on the escrow's clock, but when that clock could not be
