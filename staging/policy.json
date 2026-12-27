@@ -1,20 +1,20 @@
 {
-  "account": "CCHMB4D6KJQGVUYEJESCZZY3J5ND7D4SB4AZMCOUJ6QBX7NXSWXJ7X2H",
+  "account": "CDH4OGH7VIZKPSFBZF66MTCYFTZDVZAIBBH4X2YKZSXXR2RH2KNCHO7J",
   "allowlist": [
     "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW"
   ],
   "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
-  "how_to_recompute": "python3 scripts/policy_read.py CCHMB4D6KJQGVUYEJESCZZY3J5ND7D4SB4AZMCOUJ6QBX7NXSWXJ7X2H",
+  "how_to_recompute": "python3 scripts/policy_read.py CDH4OGH7VIZKPSFBZF66MTCYFTZDVZAIBBH4X2YKZSXXR2RH2KNCHO7J",
   "last_receipt": null,
   "limit": 2000000000,
   "origin": "https://payoutfirst-b-staging.pages.dev",
   "period": {
     "spent": 0,
-    "started_at": 1798339085
+    "started_at": 1798342795
   },
   "period_len": 86400,
-  "read_at_ledger": 6463124,
-  "read_at_utc": "2026-12-27T02:41:20Z",
+  "read_at_ledger": 6463828,
+  "read_at_utc": "2026-12-27T03:40:00Z",
   "rp_id_hash": "45cd62dc551a26a2d764c535a4e7525552b53f7d0626a93499b42eab5aa98a29",
-  "signer": "04918d8781853201032e6c7e48f5bc69aa886885edd21232bf462c2503e9477dbf5ff6ae4e51a80fe7533933be022f36893350027b226e818d464e7277f4c21ca4"
+  "signer": "0410d14f3bf77c709ac7f76aa4b0c4c8482a56cf96bc1543b90fa154981a486ff30b4c87d0661758e75a14fe4b8e8151d817e9a59b1534c546fd481000bccefcaa"
 }
