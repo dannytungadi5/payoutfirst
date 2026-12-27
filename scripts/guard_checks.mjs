@@ -88,5 +88,30 @@ check(/PF\.destinationProblem\(state\.answer\.terms\.dest/.test(send) && send.in
   "the sender page checks the destination before it submits the lock");
 check(peer.includes("export async function destinationProblem"), "the guard lives in the shared module");
 
+/* The widget's stale state, which three separate readers saw: a channel that looked chosen before
+ * anyone chose it, a fee line that kept saying it was still reading after the payment had settled,
+ * and a claim that never said what landed. Each is a sentence or a state the source either has or
+ * does not have, so each is checked here rather than trusted. */
+const view = readFileSync(new URL("../staging/pf-view.js", here), "utf8");
+const index = readFileSync(new URL("../staging/index.html", here), "utf8");
+check(/\broute: null\b/.test(embed) && !/\broute: "bank"/.test(embed),
+  "the widget starts with no channel picked");
+check(/state\.quote = state\.feeKey === state\.amount && state\.route \?/.test(embed),
+  "and publishes no fee for a channel nobody picked");
+check(/no channel is picked yet/.test(view),
+  "the lock hint says why it is shut before a channel is picked");
+check(/data-recipient-balance/.test(view) && /data-recipient-balance/.test(index),
+  "the recipient wallet's balance has a line on the page");
+check(/that wallet now holds/.test(embed),
+  "a claim says what landed and what the wallet holds after it");
+check(embed.indexOf("await readFees();", embed.indexOf("async function claim(")) > 0,
+  "and the fee read runs again for the next round instead of leaving the cards on reading");
+
+/* A stalled connection is not a slow one. The reported screen was three cells on "reading..." and a
+ * disabled button, with no end in sight, because the read they waited on had no deadline. */
+check(/export function withDeadline\(/.test(peer), "the shared module bounds a read that never answers");
+check(/withDeadline\(horizon\(\)\.loadAccount\(publicKey\), 20000/.test(peer), "the balance read has a deadline");
+check((peer.match(/withDeadline\(horizon\(\)\.loadAccount/g) || []).length >= 3, "and so does every account read the wallet setup waits on");
+
 console.log(failures === 0 ? "guard checks: all passed" : `guard checks: ${failures} failed`);
 if (failures) process.exitCode = 1;

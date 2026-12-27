@@ -62,7 +62,13 @@ export function createView(root) {
     const total = quote ? quote.total : net;
 
     set("[data-pay-total]", quote ? fmt(total) : fmt(net));
-    set("[data-pay-net]", quote ? fmt(net) + " PFT" : net > 0 ? fmt(net) + " PFT (fee not read yet)" : "-");
+    // a fee belongs to the channel the reader picked: with no channel picked there is no read
+    // running, so the line carries the amount alone instead of waiting for a fee nobody asked for
+    set("[data-pay-net]", quote
+      ? fmt(net) + " PFT"
+      : !state.route
+        ? (net > 0 ? fmt(net) + " PFT" : "-")
+        : net > 0 ? fmt(net) + " PFT (fee not read yet)" : "-");
     set("[data-pay-fee]", quote ? fmt(fee) + " PFT - " + quote.bps + " bps" : "-");
     // the cap is an absolute number, so it also implies a ceiling on the amount for this route:
     // say it, instead of letting a sender discover it by pressing a dead button
@@ -72,6 +78,7 @@ export function createView(root) {
       ? fmt(net) + " to the recipient, plus " + fmt(fee) + " for the route"
       : "the route fee comes from the contract, so it appears once a route is chosen");
     set("[data-sender-balance]", state.sender && state.sender.pft !== null ? fmt(state.sender.pft) + " PFT - " + fmt(state.sender.xlm, 2) + " XLM" : "-");
+    set("[data-recipient-balance]", state.recipient && typeof state.recipient.pft === "number" ? fmt(state.recipient.pft) + " PFT" : "-");
 
     /* ------------------------------------------------------- recipient side */
     set("[data-net-amount]", fmt(net));
@@ -115,8 +122,17 @@ export function createView(root) {
           : "";
         return;
       }
-      el.querySelector("[data-route-fee]").textContent = fmt(info.fee) + " fee";
+      // an unpicked card shows that channel's own rate, not a fee: the fee is what the reader pays
+      // once they choose, and a fee on every card reads as four choices already made
+      el.querySelector("[data-route-fee]").textContent = pressed
+        ? fmt(info.fee) + " fee"
+        : fmt(info.bps / 100) + "% channel";
       const note = el.querySelector("[data-route-note]");
+      if (!pressed) {
+        el.removeAttribute("data-blocked");
+        note.textContent = "";
+        return;
+      }
       if (info.blocked) {
         el.setAttribute("data-blocked", "true");
         note.textContent = "sender pays " + fmt(info.total) + " - above the sender's " + fmt(state.feeCap) + " cap, so it cannot be locked";
@@ -164,6 +180,7 @@ export function createView(root) {
     let lockWhy = "";
     if (wallets && !state.busy) {
       if (senderPft !== null && senderPft <= 0) lockWhy = "the sender wallet holds no PFT yet, so there is nothing to lock";
+      else if (!state.route) lockWhy = "no channel is picked yet: the fee depends on the channel, and nothing is locked before you choose one";
       else if (!state.quote) lockWhy = "reading the route fee from the contract";
       else if (state.quote.blocked) {
         const ceiling = state.quote.bps ? (state.feeCap * 10000) / state.quote.bps : null;

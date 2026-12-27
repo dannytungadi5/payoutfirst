@@ -6,6 +6,10 @@
 - Track shows the status the contract has already given before the event scan starts, and says what the scan is looking for and what it found, instead of one silent line while it works. The verdict at the end is unchanged (`staging/track.js`).
 - Capital labels go from 9.5px to 11.5px, and chips get a 40px minimum on a desktop and 44px at a phone width (`staging/app.css`).
 - At a phone width the front page's four route buttons and the widget's own controls reach 44px, from 38px and 16px (`staging/index.html`).
+- The widget starts with no channel picked, as `/receive` does: an unpicked card shows that channel's rate, not a fee for a choice nobody made, and the lock hint says why it is shut until one is picked (`staging/payoutfirst-embed.js`, `staging/pf-view.js`).
+- A settled payment clears the widget's stale state instead of leaving it: the next round starts at the default amount with no channel picked and the fee cards read again, so they cannot sit on "reading..." after the money has moved. A claim now says what landed, in which wallet, and what that wallet holds afterwards, and the recipient side shows its balance (`staging/payoutfirst-embed.js`, `claim()`; `staging/pf-view.js`; `staging/index.html`).
+- A read that stalls instead of failing has a deadline: the balance cells and the wallet setup that wait on Horizon end in a sentence and give the button back, instead of leaving three cells on "reading..." and the wallet button disabled with no way forward (`staging/pf-peer.js`, `withDeadline()`; `scripts/guard_checks.mjs` covers it).
+- CI runs on a `v*` tag as well as on `main`, so the build that ships is the build the guard checks ran on (`.github/workflows/ci.yml`).
 
 ## v1.0.26 — 2026-12-27
 

@@ -134,6 +134,9 @@ function defaultAmount() {
   state.quote = null;
   state.fees = {};
   state.feeKey = null;
+  // the next round starts the way the page starts: no channel picked, so no fee on screen that
+  // belongs to a choice the reader has not made yet
+  state.route = null;
 }
 
 const state = {
@@ -141,7 +144,9 @@ const state = {
   wallet: { sender: null, recipient: null },
   amount: 0.1,
   amountText: "0.1",
-  route: "bank",
+  // no channel is picked here: the reader picks one, and until then the page shows no fee for a
+  // choice that has not been made
+  route: null,
   split: "off",
   fees: {},           // route -> {fee, total, bps, blocked}
   feeKey: null,       // the amount the fees above were read for
@@ -524,8 +529,9 @@ async function readFees() {
   }));
   state.fees = out;
   state.feeKey = state.amount;
-  // only publish a quote that was read for the amount on screen right now
-  state.quote = state.feeKey === state.amount ? (out[state.route] || null) : null;
+  // only publish a quote that was read for the amount on screen right now, and only for a channel
+  // the reader has actually picked
+  state.quote = state.feeKey === state.amount && state.route ? (out[state.route] || null) : null;
   paint();
 }
 
@@ -838,13 +844,24 @@ async function claim() {
       legsScVal(legs),
     ], [S.Keypair.fromSecret(state.wallet.recipient.secret)]);
     addTx("claim", res.hash);
-    state.claimLog = "claimed " + units(p.net) + " " + cfg.tokenCode + " - tx " + res.hash.slice(0, 10) + "...";
     state.log = "the recipient claimed payment #" + p.id + " - tx " + res.hash.slice(0, 10) + "...";
     await refreshPayment();
     await refreshBalances();
+    // say what landed and what the wallet holds now, in one line, because "claimed" alone leaves the
+    // reader to work out whether the money arrived
+    const landed = units(p.net);
+    const after = state.wallet.recipient && typeof state.wallet.recipient.pft === "number"
+      ? state.wallet.recipient.pft : null;
+    state.claimLog = "claimed " + landed + " " + cfg.tokenCode + " to " + short(p.dest)
+      + " - tx " + res.hash.slice(0, 10) + "..."
+      + (after === null
+        ? " - the recipient wallet's balance could not be read just now"
+        : " - that wallet now holds " + fmt(after) + " " + cfg.tokenCode);
     // the settled payment's amount is not the next payment's amount: the field goes back to the
     // default the page starts at, so the next round is one press away
     defaultAmount();
+    // and the cards go back to real numbers instead of sitting on "reading..." for the next round
+    await readFees();
   } catch (e) {
     state.claimLog = "claim refused: " + readableError(e);
   }

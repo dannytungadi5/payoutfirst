@@ -50,6 +50,18 @@ export function readableError(e, knownOrigin) {
 /* ------------------------------------------------------------------ basics */
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* A read that never comes back is not a slow read. A connection that stalls instead of failing used
+ * to leave the balance cells on "reading..." and the button that made the wallet disabled, with no
+ * end in sight and nothing to press. Every read that a reader is waiting on goes through here, so a
+ * stall ends in a sentence instead of a screen that never changes. */
+export function withDeadline(promise, ms, what) {
+  let timer = null;
+  const guard = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(what + " did not answer within " + Math.round(ms / 1000) + " seconds, so this is a reading problem and not an empty wallet")), ms);
+  });
+  return Promise.race([promise, guard]).finally(() => { if (timer) clearTimeout(timer); });
+}
 export const units = (stroops) => Number(stroops) / 1e7;
 export const stroops = (amount) => Math.floor(Number(amount) * 1e7);
 export const short = (a) => (a ? String(a).slice(0, 5) + "..." + String(a).slice(-4) : "-");
@@ -353,7 +365,7 @@ export async function createWallet(role) {
 
 export async function balanceOf(publicKey) {
   try {
-    const acct = await horizon().loadAccount(publicKey);
+    const acct = await withDeadline(horizon().loadAccount(publicKey), 20000, "the account's balance");
     const native = acct.balances.find((b) => b.asset_type === "native");
     const line = acct.balances.find((b) => b.asset_code === CFG.tokenCode && b.asset_issuer === CFG.tokenIssuer);
     return { xlm: native ? Number(native.balance) : 0, pft: line ? Number(line.balance) : 0, trustline: !!line };
@@ -373,7 +385,7 @@ export async function ensureFunded(keypair, { withPft = false, say = () => {} } 
   const S = sdkSync();
   const publicKey = keypair.publicKey();
   let acct = null;
-  try { acct = await horizon().loadAccount(publicKey); } catch (e) { acct = null; }
+  try { acct = await withDeadline(horizon().loadAccount(publicKey), 20000, "the account's balance"); } catch (e) { acct = null; }
 
   if (!acct) {
     say("asking the testnet friendbot for XLM...");
@@ -381,7 +393,7 @@ export async function ensureFunded(keypair, { withPft = false, say = () => {} } 
     say("friendbot answered " + res.status);
     for (let i = 0; i < 20 && !acct; i++) {
       await sleep(1500);
-      try { acct = await horizon().loadAccount(publicKey); } catch (e) { acct = null; }
+      try { acct = await withDeadline(horizon().loadAccount(publicKey), 15000, "the new account"); } catch (e) { acct = null; }
     }
     if (!acct) throw new Error("the new account is not visible on Horizon yet; wait a few seconds and press the button again");
   }
@@ -396,7 +408,7 @@ export async function ensureFunded(keypair, { withPft = false, say = () => {} } 
     say("trustline for " + CFG.tokenCode + " - tx " + sent.hash.slice(0, 10) + "...");
     for (let i = 0; i < 20; i++) {
       await sleep(1500);
-      acct = await horizon().loadAccount(publicKey);
+      acct = await withDeadline(horizon().loadAccount(publicKey), 15000, "the account's trustline");
       if (hasLine()) break;
     }
   }
