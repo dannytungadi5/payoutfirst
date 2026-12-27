@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.42 - 2026-12-27
+
+- The judge page opened with a paragraph a reader could take to mean that everything on it has a transaction behind it. It now names the three kinds of evidence it uses and keeps them apart: on chain (payment 9's lock and claim, and the five refusal cases), simulation (the floor refusal, which has no hash), and this page only (the receipt verdicts and the page's own refusals). Each step already said which it was; the opening now says the distinction exists (`staging/judge.html`).
+- The floor field was read with `Number()` and multiplied by 1e7, so "0.0000003" became 2.9999999999999996 and rounded down to two stroops: the page showed one amount and the signature covered another. Amounts are now read from their digits, in a module with no dependencies, and eight decimals are refused rather than rounded (`staging/pf-units.js`, `staging/receive.js`). `scripts/amount_checks.mjs` checks the conversion and the round trip back to what the page prints for seven-decimal amounts, and CI runs it.
+- Step 8 said the note "below" explained the simulation and referred to "the refusal list above" for a transaction linked in its own line. The note is now an anchor the sentence links to, and the bullet says the link is in that line (`staging/judge.html`).
+- `check_repository_links` printed the number of distinct refs while calling them links: two links to the same wrong ref were counted once. It now counts links and says so, and still prints one line per file and ref (`scripts/check_deployment.py`).
+
 ## v1.0.41 - 2026-12-27
 
 - The five refusal links on the judge page were the earlier deployment's transactions: every one of them invoked the earlier escrow, and the page printed their ledgers as if they were this build's. They are now this escrow's five cases from `evidence/refusals.json`, each with the ledger it actually landed in: `9da22a38…` FAILED in 6465446, `3de2d69a…` SUCCESS in 6465447, `0dd55406…` FAILED in 6465448, `4910d29c…` SUCCESS in 6465459, `d48a146e…` FAILED in 6465460. The two links in the hostile-input list were the same stale pair and moved with them (`staging/judge.html`).

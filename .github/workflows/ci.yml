@@ -116,6 +116,9 @@ jobs:
       - name: Guard checks (destination and balance before a lock)
         run: node scripts/guard_checks.mjs
 
+      - name: Decimal amounts to stroops, exactly
+        run: node scripts/amount_checks.mjs
+
       - name: Byte-compile every Python file
         run: python -m compileall -q scripts functions
 

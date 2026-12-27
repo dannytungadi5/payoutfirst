@@ -1,4 +1,5 @@
 import * as PF from "./pf-peer.js";
+import { stroopsFromDecimal } from "./pf-units.js";
 
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
@@ -394,11 +395,13 @@ async function signLock(sendAnyway) {
     const floorField = $("floor") ? $("floor").value.trim() : "";
     let floor = 0;
     if (floorField) {
-      const asNumber = Number(floorField);
-      if (!Number.isFinite(asNumber) || asNumber < 0) {
-        throw new Error("the floor has to be a number of PFT, zero or more. Nothing was signed and nothing was sent.");
+      // Read the digits, not a float: Number("0.0000003") * 1e7 is 2.9999999999999996, and rounding
+      // that down signs a floor one stroop below the one on screen.
+      try {
+        floor = stroopsFromDecimal(floorField);
+      } catch (e) {
+        throw new Error("the floor has to be a plain amount of PFT, zero or more, with at most seven decimals (" + String(e.message) + "). Nothing was signed and nothing was sent.");
       }
-      floor = Math.floor(asNumber * 1e7);
       if (floor > Number(state.request.net) && !sendAnyway) {
         // The warning comes first, and the way to see the contract's own refusal is a separate,
         // deliberate step: signing a floor above the net can only end one way, and the reader

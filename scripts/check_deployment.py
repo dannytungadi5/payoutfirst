@@ -299,14 +299,20 @@ def check_repository_links():
                 print("  %-24s could not be read: %s" % (rel, error))
                 failures += 1
                 continue
-            for ref in sorted(set(pattern.findall(text))):
+            # one count per link, not per distinct ref: two links to the same wrong ref are two dead
+            # links for a reader, and reporting one of them was the label this check got wrong
+            reported = set()
+            for ref in pattern.findall(text):
                 seen += 1
                 if ref == stamp_tag:
                     continue
-                print("  %-24s links to %s, and this clone stamps %s" % (rel, ref, stamp_tag or "no tag"))
                 failures += 1
+                if (rel, ref) in reported:
+                    continue
+                reported.add((rel, ref))
+                print("  %-24s links to %s, and this clone stamps %s" % (rel, ref, stamp_tag or "no tag"))
     if failures == 0:
-        print("  %d repository link(s) name the tag this build stamps (%s)" % (seen, stamp_tag))
+        print("  %d link(s) into the repository, every one naming the tag this build stamps (%s)" % (seen, stamp_tag))
     return failures
 
 
