@@ -1,5 +1,6 @@
 import * as PF from "./pf-peer.js";
 import { stroopsFromDecimal } from "./pf-units.js";
+import { statusLabel } from "./pf-view.js";
 
 const $ = (id) => document.getElementById(id);
 const say = (el, text, tone) => { el.textContent = text; if (tone) el.setAttribute("data-tone", tone); else el.removeAttribute("data-tone"); };
@@ -482,7 +483,7 @@ function renderPayment(p) {
   // the payment-id field stays: a reader who has just read one payment usually has another to
   // read, and hiding it left no way back to a second id without a reload
   $("cl-id").textContent = "#" + p.id;
-  $("cl-status").textContent = p.status;
+  $("cl-status").textContent = statusLabel(p.status);
   $("cl-net").textContent = PF.pft(p.net) + " " + PF.CFG.tokenCode;
   // what lands in this browser's wallet is the leg that names it, which is not the net when the
   // recipient split the payout to a second address: the two numbers have to be labelled apart
@@ -636,7 +637,7 @@ async function claim() {
     say($("claim-log"), "claimed by this browser: tx " + res.hash, "good");
     // the read that follows can take a second or two: the card says what just happened now, and the
     // chain's own value replaces it as soon as it arrives
-    if ($("cl-status")) $("cl-status").textContent = "CLAIMED (this click)";
+    if ($("cl-status")) $("cl-status").textContent = statusLabel("CLAIMED") + " (this claim, this click)";
     $("claim-links").hidden = false;
     const a = document.createElement("a");
     a.href = PF.txLink(res.hash);

@@ -18,6 +18,9 @@ const state = {
   answer: null,
   payment: null,
   busy: false,
+  // set when a lock's send never answered: the payment's status decides what happens next, so both
+  // lock controls stay off until a read of that status comes back
+  lockUnknown: false,
   poll: null,
 };
 
@@ -581,6 +584,10 @@ async function lock() {
     // controls that can both start a lock would let the label hide what the press will do, so while
     // the retry is on screen the general button is off it: one action, one button, one send.
     state.lockAgain = !!(e && e.footprintRace);
+    // a send whose answer never came is the one case where a second press could make a second
+    // payment: the sentence says to read the status first, so the controls are turned off here and
+    // the read that answers it (this page polls every few seconds) is what turns them back on
+    state.lockUnknown = !!(e && e.unknown);
     paintLockControls();
   }
   state.busy = false;
@@ -592,6 +599,14 @@ async function lock() {
 function paintLockControls() {
   const again = $("lock-again");
   const normal = $("lock");
+  // the status is unknown, so nothing on this card may start a lock: both controls are off, and the
+  // label says why rather than looking like a button that forgot to work
+  if (state.lockUnknown) {
+    if (again) { again.hidden = true; again.disabled = true; }
+    if (normal) { normal.hidden = false; normal.disabled = true; normal.textContent = "Waiting for the payment's status"; }
+    return;
+  }
+  if (normal && normal.textContent === "Waiting for the payment's status") normal.textContent = "Lock and pay";
   if (state.lockAgain) {
     if (normal) { normal.hidden = true; normal.disabled = true; }
     if (again) { again.hidden = false; again.disabled = false; again.textContent = "Simulate and sign again"; }
@@ -773,6 +788,10 @@ async function refreshPayment() {
     if (!state.payment || String(state.payment.id) !== wanted) return;
     state.payment = p;
     state.statusUnread = false;
+    // the status came back, so the question an unknown send left open is answered: if a payment
+    // appeared the card now says so and there is nothing to send; if none appeared the reader may
+    // lock again. A read that fails leaves the flag set and the controls off, and the poll retries.
+    if (state.lockUnknown) { state.lockUnknown = false; paintLockControls(); }
     // the status decides whether another request may be made, and the first paint ran before this
     // read landed: apply the gate again here rather than waiting for a second visit
     paintRequestGate();

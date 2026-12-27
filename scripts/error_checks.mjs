@@ -152,5 +152,35 @@ check("the embed never calls an unknown send a refusal",
 check("the embed's unknown sentence says the status is unknown",
   /cannot tell whether it was sent/.test(embedCatch));
 
+
+/* ------------------------------------------------------------- the controls, not just the words
+ * A sentence that says "do not press" beside a button that is still lit is the defect this whole
+ * round is about, and a check that only matches sentences cannot see it. These read the source for
+ * the consequence: the unknown branch has to take the control away, and the read that answers it has
+ * to be what gives it back.
+ */
+const paintAt = sendSrc.indexOf("function paintLockControls() {");
+const paintBlock = paintAt >= 0 ? sendSrc.slice(paintAt, paintAt + 1200) : "";
+check("send.js: the unknown branch sets the flag before it repaints",
+  /state\.lockUnknown = !!\(e && e\.unknown\);/.test(sendSrc)
+  && sendSrc.indexOf("state.lockUnknown = !!(e && e.unknown)") < sendSrc.indexOf("paintLockControls();\n  }\n  state.busy = false;"));
+check("send.js: both lock controls are off while the status is unknown",
+  /if \(state\.lockUnknown\) \{/.test(paintBlock)
+  && /normal\.disabled = true/.test(paintBlock)
+  && /again\.disabled = true/.test(paintBlock));
+check("send.js: the button says what it is waiting for",
+  /Waiting for the payment's status/.test(paintBlock));
+check("send.js: the status read is what reopens the lock",
+  /if \(state\.lockUnknown\) \{ state\.lockUnknown = false; paintLockControls\(\); \}/.test(sendSrc));
+
+check("embed: the lock button is off while the status is unknown",
+  /const canLock = walletsReady\(\)[\s\S]{0,200}&& !state\.lockUnknown/.test(embedSrc));
+check("embed: the unknown branch sets the flag",
+  /\} else if \(e && e\.unknown\) \{\n      state\.lockUnknown = true;/.test(embedSrc));
+check("embed: the status read is what reopens the lock",
+  /if \(state\.lockUnknown\) state\.lockUnknown = false;/.test(embedSrc));
+check("embed: the button label says it is waiting",
+  /lockUnknown[\s\S]{0,200}Waiting for the payment's status/.test(readFileSync(new URL("../staging/pf-view.js", import.meta.url), "utf8")));
+
 console.log(failed ? failed + " check(s) failed" : "all checks passed");
 process.exit(failed ? 1 : 0);

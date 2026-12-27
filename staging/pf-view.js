@@ -220,8 +220,11 @@ const set = (sel, text) => { const el = $(sel); if (el && el.textContent !== tex
 
     lockBtn.hidden = !wallets;
     // the label says what the press will do. After a lost race the same button simulates and signs
-    // again, so it says that instead of the amount: one control, and it never hides its action.
-    lockBtn.textContent = state.lockAgain
+    // again, so it says that instead of the amount: one control, and it never hides its action. A
+    // send whose answer never came disables it outright, and the label says what it is waiting for.
+    lockBtn.textContent = state.lockUnknown
+      ? "Waiting for the payment's status"
+      : state.lockAgain
       ? "Simulate and sign again"
       : "Lock " + fmt(net) + " PFT" + (state.quote ? " + " + fmt(fee) + " fee" : "");
     lockBtn.disabled = state.busy || !state.canLock;

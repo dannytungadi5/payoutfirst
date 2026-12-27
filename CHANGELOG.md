@@ -1,5 +1,25 @@
 # Changelog
 
+## v1.0.50 - 2026-12-27
+
+- A lock whose send never answered said the status was unknown and then left the lock button lit. The
+  sentence told the reader to read the payment's status before pressing anything, and the button beside
+  it invited exactly the press that could make a second payment. Both pages now carry the flag through
+  to the controls: on `/send` the lock and the retry are both disabled and the label reads "Waiting for
+  the payment's status", and in the embed the lock button is off and says the same. The read that
+  answers the question is what reopens them; a read that fails leaves them off and the page's own poll
+  tries again (`staging/send.js`, `staging/payoutfirst-embed.js`, `staging/pf-view.js`).
+- The judge walkthrough told a juror to look for "status LOCKED" and "status CLAIMED", which the pages
+  stopped printing when the statuses became sentences. Steps 5 and 6 now say "held by the escrow" and
+  "paid to the recipient", which is what is on the screen (`staging/judge.html`).
+- Three raw statuses were left: the embed's claim line, the receive page's status cell and the
+  "CLAIMED (this click)" it paints the moment a claim is sent. All three go through the same two
+  exported sentences (`staging/payoutfirst-embed.js`, `staging/receive.js`).
+- `scripts/error_checks.mjs` checks the controls, not only the words: the unknown branch sets the flag
+  before it repaints, both lock controls are disabled while it is set, the label says what it waits for,
+  and the status read is what clears it, on both pages. A sentence that forbids a press beside a lit
+  button is the defect this round is about, and a check that only matched sentences could not see it.
+
 ## v1.0.49 - 2026-12-27
 
 - A send whose answer never came was marked as unknown and nothing read the mark, so three places went
