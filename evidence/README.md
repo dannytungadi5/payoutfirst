@@ -67,7 +67,7 @@ Five files that exist in the earlier build are not in this tree, and their absen
 | --- | --- |
 | `escrow-canonical-regression.json` | It recorded transactions of an earlier escrow and was read as evidence about this one. The regression evidence for this build is `b-net-floor.json`, and the manifest now names this escrow's own transactions. |
 | `judge-run-109.json` | It was the run log of the earlier build's judge payment, 109, on the earlier escrow. This build's judge page walks payment 9 on this escrow, recorded in `b-net-floor.json`; keeping the old log beside it made two runs look like one. |
-| `policy-account.json` | It described the earlier build's policy account and its refusals. This build has one policy account, `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU`, and `policy.json` is its snapshot. |
+| `policy-account.json` | It described the earlier build's policy account and its refusals. This build has one policy account, `CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M`, and `policy.json` is its snapshot. |
 | `policy2.json`, `policy2-evidence.json` | The policy page's second-account block, which presented an account deployed for the earlier build. This build has one policy account, so the block and the two files behind it were removed rather than carried. |
 
 Nothing else was dropped: every other file the earlier build had is here.

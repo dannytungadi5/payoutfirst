@@ -9,7 +9,7 @@ is not known, so nobody has to take a paragraph's word for it.
 | Contract | Id | wasm sha256 the network records | bytes |
 | --- | --- | --- | --- |
 | Escrow | `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP` | `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc` | 19,150 |
-| Recipient policy account | `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU` | `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6` | 15,159 |
+| Recipient policy account | `CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M` | `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6` | 15,159 |
 
 Both hashes are read from the contract instance with `getLedgerEntries`, so they are the code the
 network is actually running, not a local build. `scripts/check_deployment.py` reads them again and

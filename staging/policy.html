@@ -93,7 +93,7 @@
 
   <h2>Read it yourself</h2>
   <p>No key and no setup:</p>
-  <pre><code>python3 scripts/policy_read.py CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU</code></pre>
+  <pre><code>python3 scripts/policy_read.py CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M</code></pre>
   <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>. This build has one policy account, the one named above: its last settlement is payment 12, locked with the account as the recipient and claimed with the account's passkey, and the receipt for it is <a href="./receipt-12-v2.json">receipt-12-v2.json</a>, which <code>scripts/verify_receipt.py</code> reads as VALID.</p>
 </main>
 
@@ -145,7 +145,7 @@ try {
   const tr = document.createElement("tr");
   const td = document.createElement("td");
   td.colSpan = 2;
-  td.textContent = "The policy file could not be read just now (" + e.message + "), so no value is shown. A stale number is not the policy: reload, or read the contract yourself with python3 scripts/policy_read.py CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU.";
+  td.textContent = "The policy file could not be read just now (" + e.message + "), so no value is shown. A stale number is not the policy: reload, or read the contract yourself with python3 scripts/policy_read.py CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M.";
   tr.appendChild(td);
   rows.appendChild(tr);
   note.textContent = "";

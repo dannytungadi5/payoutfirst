@@ -1,29 +1,29 @@
 {
-  "account": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
+  "account": "CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M",
   "allowlist": [
-    "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW"
+    "<Address [type=ACCOUNT, address=GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW]>"
   ],
-  "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
-  "how_to_recompute": "python3 scripts/policy_read.py CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
+  "escrow": "<Address [type=CONTRACT, address=CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP]>",
+  "how_to_recompute": "python3 scripts/policy_read.py CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M",
   "last_receipt": {
-    "payment_id": 12,
+    "payment_id": 110,
     "net": "20000000",
     "fee": "250000",
     "destination": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
-    "settlement_tx": "8fde7c3a70888d514f1379db9c14562fb484bc28ae092488cc573890ff2d5f0a",
-    "lock_tx": "ac4bfc2caadf1faab48d898ff486f108f1ff1d869bc9bcc4198ce77b3bf353fc",
-    "at": "2026-12-27T05:15:04Z",
-    "receipt": "receipt-12-v2.json"
+    "settlement_tx": "96a820411052421bce4aba9a2030bdf1216822761b50cb623ada5242f01c4385",
+    "lock_tx": "fec755f9696f4bd26ac80aabd803f6c4f61693fd8112cd872654baf5cfb05273",
+    "at": "2026-12-27T18:49:00Z",
+    "receipt": "receipt-110-v2.json"
   },
   "limit": 2000000000,
-  "origin": "https://payoutfirst-b-staging.pages.dev",
+  "origin": "https://payoutfirst.pages.dev",
   "period": {
-    "spent": 0,
-    "started_at": 1798342795
+    "spent": 20000000,
+    "started_at": 1798397310
   },
   "period_len": 86400,
-  "read_at_ledger": 6463828,
-  "read_at_utc": "2026-12-27T05:16:00Z",
-  "rp_id_hash": "45cd62dc551a26a2d764c535a4e7525552b53f7d0626a93499b42eab5aa98a29",
-  "signer": "0410d14f3bf77c709ac7f76aa4b0c4c8482a56cf96bc1543b90fa154981a486ff30b4c87d0661758e75a14fe4b8e8151d817e9a59b1534c546fd481000bccefcaa"
+  "read_at_ledger": 6474738,
+  "read_at_utc": "2026-12-27T18:49:10Z",
+  "rp_id_hash": "5a162ce6e7ff3575275af3a673a70172622ae48a21422dfc255c32f7a86d054f",
+  "signer": "049f1cae3fd80a0407f3fec973a92d23b85bf87d72c7563bc598a6660e8d9cee0ebad82c7c46d0b6b9c36f4041ee9e33562a9bd03635d9bf0c4ac55564d4a1c247"
 }

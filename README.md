@@ -85,7 +85,7 @@ The contract accepts exactly `bank`, `ewallet`, `cash` and `usdc`. Any other cha
 | What | Address | Notes |
 | --- | --- | --- |
 | Escrow | `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP` | wasm `423486bd72593a8d8bf393e3b44461465249433ae60630fe22b5e416ec30cedc`, 19,150 bytes, read from the chain. That is the artifact the network runs; whether it can be rebuilt byte for byte from this tree is **not proven** — see [PROVENANCE.md](PROVENANCE.md) and [docs/contract-provenance.md](docs/contract-provenance.md) |
-| Recipient policy account | `CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU` | wasm `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6`; its P-256 signer is backed up outside the repository |
+| Recipient policy account | `CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M` | wasm `7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6`; deployed with the origin `https://payoutfirst.pages.dev`; its P-256 signer is backed up outside the repository |
 | Treasury | `GBF2NC6V4E64LTQPRA6LXIMIJWH7NSCAYJJKWRMEDHK2N3TCXSWRTBZR` | holds the fee token on its own trustline |
 | Test asset | `CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C` | `PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC`, issued on testnet for this build |
 | Faucet account | `GDG6VC3VFKK47JZKEK5RSU5FTIP2VVKJ7XCOQ4QUETAKJCXW56RURHMB` | pays 0.5 PFT once per address through `/api/faucet`, which covers about four 0.1 PFT payments |

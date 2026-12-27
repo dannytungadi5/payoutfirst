@@ -10,9 +10,9 @@
   "deployed": "the contract the live pages call and the one every receipt and refusal in evidence/ names"
  },
  "account_contract": {
-  "id": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
+  "id": "CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M",
   "wasm_sha256": "7de489dc9b3408c1dcb21c1ac75c4d020c4faa4031baf1f881c91e8f185813a6",
-  "note": "the recipient account contract that holds a passkey signer; it authorises a claim by policy, not by a secret key in a browser"
+  "note": "deployed with the origin https://payoutfirst.pages.dev, which its constructor stored and its check_auth compares; the recipient account contract that holds a passkey signer, authorising a claim by policy, not by a secret key in a browser"
  },
  "token_contract": {
   "id": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
@@ -26,7 +26,7 @@
   "note": "receives the channel fee at settlement, read from the contract with treasury()"
  },
  "policy_account": {
-  "address": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
+  "address": "CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M",
   "origin": "https://payoutfirst.pages.dev",
   "note": "see docs/policy-account.md for the signer, the spend limit and the period; read it with scripts/policy_read.py"
  },
