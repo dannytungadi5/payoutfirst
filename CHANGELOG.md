@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.0.62 - 2026-12-28
+
+- `/pilot` cut the last column off its tables on a 390px screen. The rule under 720px gave the table
+  `display: block; overflow-x: auto`, which drops the table layout and lets the rows overflow a box
+  that is already as wide as the page, while the page's own overflow is hidden: the column was not
+  behind a scroll, it was gone. Each table now sits in a `.tablewrap` that scrolls, the table keeps
+  its layout inside it at a 560px minimum, and one line above the first table says a narrow screen
+  scrolls sideways inside the box (`staging/pilot.html`). The pages that already wrap their tables
+  (`staging/reconcile.html`, `staging/pilot/differentiation.html`) and the one whose tables fit at
+  390px (`staging/policy.html`, 302px) are unchanged.
+- `/receive` decided whether it could offer a claim by comparing the payment's expiry with the
+  browser's clock. The window belongs to the escrow, and `/send` already reads the contract's clock
+  for the same reason: a browser a minute fast refused a claim the contract would still take, and one
+  a minute slow offered a button the contract refuses. It reads `PF.contractNow()` now and falls back
+  to the browser clock only if that read fails. The two other comparisons in the same claim flow, the
+  card's "deadline passed" line and the reading that decides whether a refused claim was late, use
+  that same clock, and the sender page checks the answer's deadline against the skew it already
+  measured against the contract (`staging/receive.js`, `staging/send.js`).
+- The lock path read every simulation refusal through the escrow's map, but `lock` moves the token
+  inside that call and the token refuses there when the wallet cannot cover the amount. The
+  simulation text is only `HostError: Error(Contract, #10)` with no address in it, so a balance
+  failure was reported as "the caller is not the sender recorded at lock time", a check the escrow
+  never makes: it authenticates the sender with `require_auth` and raises neither 9 nor 10 anywhere
+  in `contracts/escrow/src/lib.rs`. The lock path chooses the map by the number now, in both the peer
+  pages and the drop-in embed, and `scripts/error_checks.mjs` holds that wiring
+  (`staging/pf-peer.js`, `staging/payoutfirst-embed.js`, `staging/pf-errors.js`,
+  `scripts/error_checks.mjs`).
+- The escrow keeps its counters in instance storage, and no lock, claim or reclaim extends that
+  storage's time to live: only an `ExtendFootprintTTLOp` does. `scripts/bump_instance_ttl.sh` reads
+  the ceiling from the network's own `state_archival.max_entry_ttl`, extends the instance to just
+  under it, and prints the ledger it now lives until. The README says when to run it
+  (`scripts/bump_instance_ttl.sh`, `README.md`).
+
 ## v1.0.61 - 2026-12-28
 
 - The front page's proof block carried the same comment twice, one copy directly above the other. It
