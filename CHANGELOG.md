@@ -2,6 +2,11 @@
 
 # Changelog
 
+## v1.0.37 - 2026-12-27
+
+- The "Try a real chain receipt" button could not finish either, for the same reason as the v2 one: its sample was payment 94 with a settlement in ledger 6438764, both from the earlier deployment, under this escrow's id. The contract has no such payment, so the read failed. The button now loads payment 9, the receipt on this escrow that the judge page walks and that this page can actually prove (`staging/receipt.js`).
+- `scripts/samples_checks.mjs` now also fails a sample whose settlement ledger is older than this escrow, which is the half of the rewrite that a signature check alone does not catch.
+
 ## v1.0.36 - 2026-12-27
 
 - The receipt page compared the receipt's payout id with the destination's muxed id only. This escrow records the payout id as its own field, so payment 12's receipt was failed on that one line while every other value agreed: the "valid v2 receipt" button showed INVALID for a receipt the verifier reads as VALID. The page now reads the field the contract answers and treats zero or absent as "no payout id", so a receipt that names none is not failed by a 0 either (`staging/receipt.js`).

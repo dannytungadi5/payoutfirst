@@ -74,7 +74,6 @@ function signatureVerifies(receipt) {
 const valid = sample("VALID_RECEIPT");
 const tampered = sample("TAMPERED_RECEIPT");
 const v1 = sample("V1_RECEIPT");
-const chainSample = sample("CHAIN_SAMPLE");
 const judge = sample("JUDGE_RECEIPT");
 
 // 1. the button that promises a valid v2 receipt
@@ -102,12 +101,19 @@ check(!v1.payload.asset && !v1.payload.settlement_kind && !v1.payload.settlement
 check(/payoutfirst\.receipt\.v1\\?"\. This page reads payoutfirst\.receipt\.v2/.test(SOURCE),
   "the page refuses a v1 receipt by name, with the verifier's sentence");
 
-// 4. the chain receipts carry no signature and name this escrow
-for (const [name, sampleReceipt] of [["CHAIN_SAMPLE", chainSample], ["JUDGE_RECEIPT", judge]]) {
-  check(sampleReceipt.kind === "payoutfirst.receipt.chain.v1" && !sampleReceipt.signature,
-    `${name} is a chain receipt with no signature`, sampleReceipt.kind);
-  check(sampleReceipt.escrow === CANONICAL_ESCROW, `${name} names this build's escrow`);
-}
+// 4. the chain receipt carries no signature and is a payment this escrow can answer
+check(judge.kind === "payoutfirst.receipt.chain.v1" && !judge.signature,
+  "JUDGE_RECEIPT is a chain receipt with no signature", judge.kind);
+check(judge.escrow === CANONICAL_ESCROW, "JUDGE_RECEIPT names this build's escrow");
+
+// 5. a sample's ledger has to be one this escrow could have written. Both broken samples found on
+// this page were earlier-deployment records with the escrow field rewritten: their signatures and
+// their ledgers gave them away, and this is the ledger half of that check.
+const ESCROW_FIRST_LEDGER = 6464000;
+check(Number(judge.settlement_ledger) >= ESCROW_FIRST_LEDGER,
+  "the chain sample settles after this escrow existed", "ledger " + judge.settlement_ledger);
+check(Number(valid.payload.settlement_ledger) >= ESCROW_FIRST_LEDGER,
+  "the valid sample settles after this escrow existed", "ledger " + valid.payload.settlement_ledger);
 
 if (failures) {
   console.log(`samples checks: ${failures} failed`);

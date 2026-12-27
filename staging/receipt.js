@@ -65,41 +65,6 @@ const V1_RECEIPT = {
   "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
   "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
 };
-// A chain receipt from the two-address split journey: payment 94 on the canonical escrow, claimed,
-// built from the contract and the two transactions it names.
-const CHAIN_SAMPLE = {
-  "kind": "payoutfirst.receipt.chain.v1",
-  "network": "testnet",
-  "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
-  "payment_id": 94,
-  "quote_hash": "c19b933644797488122031377d5c955c2042b2cbfd5d24f756115af95d850d45",
-  "sender": "GBDMSHOXTMP7EQDVXAHO6DXYCCMHNFJAOBMLP4ORRBNGGED5J2SSV6DR",
-  "recipient": "GBXMNIOWUD3OA73TO7UEQ6ZD23AQXHJ44KX23OQ2FTL76CBCUSWVRW2K",
-  "account": "GBXMNIOWUD3OA73TO7UEQ6ZD23AQXHJ44KX23OQ2FTL76CBCUSWVRW2K",
-  "net": "100000",
-  "fee": "1250",
-  "deadline": "1798218908",
-  "payout_address": "GBXMNIOWUD3OA73TO7UEQ6ZD23AQXHJ44KX23OQ2FTL76CBCUSWVRW2K",
-  "legs": [
-    {
-      "to": "GBXMNIOWUD3OA73TO7UEQ6ZD23AQXHJ44KX23OQ2FTL76CBCUSWVRW2K",
-      "bps": 6000
-    },
-    {
-      "to": "GDLHVWDCZ24AVOX7WNBJ2XLQPRXGEALMK2JEW7KHH4T66PEWEWRT4PEP",
-      "bps": 4000
-    }
-  ],
-  "channel": "bank",
-  "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
-  "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
-  "settlement_kind": "claim",
-  "settlement_tx": "81d11d377963ebeac7c87debba89ebeb78b0510e9d5f2c72ad08ac1a131374d1",
-  "settlement_ledger": 6438764,
-  "claim_closed_at": "2026-12-25T16:51:19Z",
-  "lock_tx": "9081756216fdebaa3f1ef1542ea28ad94a39d1fd98d84ef95074f2cfdf9092c7",
-  "lock_ledger": 6438760
-};
 // payoutfirst.receipt.v2 for payment 12, signed by the policy account's passkey: it names the asset,
 // the token contract and the settlement that closed the payment. This is evidence/receipt-12-v2.json,
 // the receipt the verifier reads as VALID, so the button that loads it shows a verdict that holds.
@@ -768,7 +733,10 @@ if (fromHash() === "none") run();
 $("sample-ok").addEventListener("click", () => { $("box").value = JSON.stringify(VALID_RECEIPT, null, 2); fromSample = true; run(); });
 $("sample-v1").addEventListener("click", () => { $("box").value = JSON.stringify(V1_RECEIPT, null, 2); fromSample = true; run(); });
 $("sample-bad").addEventListener("click", () => { $("box").value = JSON.stringify(TAMPERED_RECEIPT, null, 2); fromSample = true; run(); });
-$("sample-chain").addEventListener("click", () => { $("box").value = JSON.stringify(CHAIN_SAMPLE, null, 2); fromSample = true; run(); });
+// the chain receipt this page can prove is payment 9 on this escrow: the one the judge page walks.
+// The two-address sample that used to be here named payment 94 and a settlement in ledger 6438764,
+// both from the earlier deployment, under this escrow's id, so the contract could not answer it.
+$("sample-chain").addEventListener("click", () => { $("box").value = JSON.stringify(JUDGE_RECEIPT, null, 2); fromSample = true; run(); });
 
 /* Change exactly one field of the receipt in the box and verify it again. A chain receipt is not
  * signed, so nothing here is forgery: it is the reader's own experiment, and the page reports which
