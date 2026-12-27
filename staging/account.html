@@ -74,7 +74,9 @@
     <a href="https://stellar.expert/explorer/testnet/tx/96a820411052421bce4aba9a2030bdf1216822761b50cb623ada5242f01c4385" target="_blank" rel="noreferrer">tx 96a82041…</a>,
     with the passkey authorising both. Steps 01 to 03 above run in your browser; 04 and 05 run from the script
     the repository README describes, because the passkey assertion has to be built outside the page while that
-    path is still being finished.</p>
+    path is still being finished. The script does not use the passkey from step 01: a browser passkey cannot be
+    exported, so the script takes its own passkey key file and an account deployed with that passkey, and it
+    stops and says so if the passkey it was given is not the account's signer.</p>
   </section>
 
   <section class="step" id="s5" data-state="off">

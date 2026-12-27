@@ -45,3 +45,18 @@ for CONTRACT in "${CONTRACTS[@]}"; do
     --source-account "$KEY" \
     --network "$NETWORK"
 done
+
+# The account also keeps the last receipt it authorised, in a persistent entry of its own. Extending the
+# instance does not extend that entry, so a receipt could be archived while the account was still live and
+# the audit trail with it. The key below is the XDR of DataKey::Receipt, a unit variant of the account's
+# DataKey enum; it is extended with the same budget as the instances above.
+RECEIPT_KEY_XDR="AAAAEAAAAAEAAAABAAAADwAAAAdSZWNlaXB0AA=="
+ACCOUNT=${CONTRACTS[1]}
+echo "== $ACCOUNT receipt entry (DataKey::Receipt)"
+stellar contract extend \
+  --contract-id "$ACCOUNT" \
+  --key-xdr "$RECEIPT_KEY_XDR" \
+  --durability persistent \
+  --ledgers-to-extend "$LEDGERS" \
+  --source-account "$KEY" \
+  --network "$NETWORK"

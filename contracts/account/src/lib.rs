@@ -204,7 +204,10 @@ impl PayoutAccount {
         env.storage().instance().get(&DataKey::Period).unwrap()
     }
 
-    /// The code the last auth check returned: 0 when it accepted, otherwise the error code.
+    /// The code the last auth check wrote: 0 when it accepted, otherwise the error it returned. A
+    /// refused auth check is rolled back with the rest of its transaction, so a refusal does not
+    /// survive to be read here; what this returns is the last code a settled transaction kept, and
+    /// the reason a call was refused is read from the simulation's diagnostic events instead.
     pub fn last_auth_error(env: Env) -> u32 {
         env.storage()
             .instance()

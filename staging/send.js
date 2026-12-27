@@ -110,8 +110,10 @@ async function readContractClock() {
 }
 
 function countdown(unix) {
-  // the deadline is the escrow's, so the countdown is measured on the same clock: the skew this
-  // page already read from the contract, not the browser's clock
+  // The deadline is the escrow's, so the countdown has to be measured on the escrow's clock. When
+  // that clock could not be read the skew is zero and this arithmetic silently becomes the reader's
+  // own clock, which reads as certainty: say the time is unverified and show no number instead.
+  if (state.clockUnknown) return "time not verified";
   const left = Math.round(unix - (Date.now() / 1000 + (state.clockSkew || 0)));
   if (!isFinite(left)) return "";
   if (left <= 0) return "passed";

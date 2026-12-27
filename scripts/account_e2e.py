@@ -19,10 +19,13 @@ Usage:
       [--net 1000000] [--token C...] [--escrow C...] \
       [--origin https://payoutfirst.pages.dev] [--rp-id payoutfirst.pages.dev]
 
-No key material lives in this file. Every secret is read from a file you point at. The passkey PEM
-is the private key of the credential the account's `signer` already holds; a browser passkey cannot
-be exported, so this script cannot stand in for one - make the account with the page's steps 01-03
-and run this script with a passkey you hold.
+No key material lives in this file. Every secret is read from a file you point at.
+
+This script does not use the passkey a browser makes in /account.html step 01: a browser passkey
+cannot be exported, so its private key is not available to any script. The passkey PEM here is the
+private key of the credential the account's `signer` already holds, which means the account has to
+have been deployed with that same passkey - the script reads the account's signer first and stops,
+before locking anything, if the PEM it was given is not that key.
 
 Requirements: python3 with `stellar-sdk` and `cryptography` installed (the same two the other
 scripts in this directory use), and network access to Soroban RPC testnet.
