@@ -1,13 +1,34 @@
 # Changelog
 
+## v1.0.72 - 2026-12-28
+
+- PFT has seven decimals, and the figures written by hand in v1.0.71 were read off the token units as if
+  it had none: `/policy` said the account had spent 22 PFT and that payment 110 was 20 PFT, while the
+  block above it, rendered from `policy.json` through `money()`, said 2.2. The three settlements are
+  2 PFT, 0.1 PFT and 0.1 PFT, which is the 2.2 PFT the account reports, and payment 111 was locked for
+  0.1 PFT. The front page's payment 1 card said 2 PFT for a payment that paid out 200 PFT. Every figure
+  is now the amount the receipt or the escrow record carries, rendered the way the page renders it.
+- `evidence/manifest.json` recorded `testnet-state-manifest.json` as 7505 bytes and `dadd52d5…` while the
+  file has been 7617 bytes and `ef9d0d51…` since v1.0.65: the manifest said it had read a file it had not
+  re-read since. The entry is recomputed from the file in this tree; nothing is dropped from the manifest.
+- Two checks, so neither can go quiet again. `scripts/check_deployment.py` now recomputes every byte
+  count, sha256 and `names_canonical_escrow` claim in `evidence/manifest.json` from the files in
+  `evidence/`, and fails on a file in that folder the manifest does not list; and it checks that every
+  PFT figure the site prints in the policy page's settlement table and in the front page's payment 1
+  card is the amount the receipt, `policy.json` or `evidence/b-net-floor.json` carries, and that the
+  three receipts add up to the period spend `policy.json` records. `scripts/check_evidence.py` runs
+  those two sections alone, with no network, and CI runs it on every push; the README says how.
+- The v1.0.71 entry below carries the figures as this commit corrects them. Tag v1.0.71 still has them
+  written the old way, and it is not moved: the correction is this release, on top.
+
 ## v1.0.71 - 2026-12-28
 
 - The policy page said payment 12 was the settlement the passkey account authorised, and the front
   page, the judge page, the pilot page and the receipt samples each carried part of that claim. The
-  chain says the account this build ships settled three payments: 110 for 20 PFT (`96a82041…`, ledger
-  6474736), 112 for 1 PFT (`5e88b560…`, ledger 6476632) and 113 for 1 PFT (`5ec96c15…`, ledger
-  6476704), 22 PFT in all, which is the period spend the account reports. Payment 111 was locked for
-  1 PFT and expired without a settlement. Payment 12 settled through the account this build replaced
+  chain says the account this build ships settled three payments: 110 for 2 PFT (`96a82041…`, ledger
+  6474736), 112 for 0.1 PFT (`5e88b560…`, ledger 6476632) and 113 for 0.1 PFT (`5ec96c15…`, ledger
+  6476704), 2.2 PFT in all, which is the period spend the account reports. Payment 111 was locked for
+  0.1 PFT and expired without a settlement. Payment 12 settled through the account this build replaced
   (`CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU`).
 - `/policy` lists all three settlements with their lock and claim ledgers and links the receipt for
   each, and says payment 111 was never settled. `evidence/receipt-112-v2.json` joins the other two,

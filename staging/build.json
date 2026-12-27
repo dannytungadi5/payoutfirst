@@ -1,6 +1,6 @@
 {
-  "tag": "v1.0.71",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.71",
-  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release corrects what the site says about the policy account's settlements: the chain shows three, payments 110, 112 and 113 for 20, 1 and 1 PFT, and payment 111 expired without one. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
-  "commit": "4d27ce0cb2fae5a8b4c9c43ffe75aa36f69f48db"
+  "tag": "v1.0.72",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.72",
+  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release corrects the PFT figures the site printed by hand: PFT has seven decimals, so the account's three settlements are 2 PFT, 0.1 PFT and 0.1 PFT (2.2 PFT in all), not 20, 1 and 1. It also refreshes one stale hash in evidence/manifest.json and adds the checks that keep both from drifting. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
+  "commit": "02c5408f10812acedd4188fc11a66978f587ec57"
 }
