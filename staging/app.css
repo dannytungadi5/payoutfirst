@@ -565,3 +565,10 @@ p code, li code, dd code, td code, h3 code { overflow-wrap: anywhere; word-break
    loose stroke on the canvas is hidden in every phase */
 #stage .w-back,
 #stage .w-tip { display: none !important; }
+
+/* The plain-word controls are links, and a link still has to be a target a thumb can hit. This
+   comes after the base rule so it wins on a phone, and it is scoped to a phone so a desktop keeps
+   the same line of text it always had. */
+@media (max-width: 560px) {
+  .linkish { display: inline-block; min-height: 44px; padding: 12px 0; vertical-align: middle; }
+}

@@ -97,19 +97,40 @@ function showAnswer(text, note, bad) {
 }
 
 let deadlineTimer = null;
+let tickTimer = null;
+
+// A step that takes seconds must look like a step, not like a still page: the line counts the
+// seconds it has been waiting once the wait passes two of them, and stops counting when the step it
+// describes is over.
+function stopTick() { if (tickTimer) { clearInterval(tickTimer); tickTimer = null; } }
+function progress(line) {
+  stopTick();
+  const base = line;
+  $("log").className = "log";
+  $("log").textContent = base;
+  const startedAt = Date.now();
+  tickTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - startedAt) / 1000);
+    if (s >= 2) $("log").textContent = base + " (" + s + "s)";
+  }, 500);
+}
 
 async function look(id) {
   $("go").disabled = true;
   $("card").className = "card hidden";
   $("links").className = "links hidden";
   $("log").className = "log hidden";
-  showAnswer("Reading the escrow contract…", "", false);
+  showAnswer("Asking the escrow contract for payment #" + id + "…", "", false);
+  // the contract can take the better part of ten seconds, so the page says what it is asking and
+  // counts while it waits, from the first moment it opens
+  progress("asking the escrow contract for payment #" + id + " (payment_view, then read_payment)…");
 
   let view, record;
   try {
     view = await readContract("payment_view", id);
     record = await readContract("read_payment", id);
   } catch (e) {
+    stopTick();
     const msg = String(e.message || e);
     if (/Error\(Contract, #5\)|#5\b/.test(msg)) {
       showAnswer(`There is no payment ${id} on this escrow.`, "The escrow answers contract error 5 for an id it never wrote, so there is nothing to track for that number.", true);
@@ -130,7 +151,6 @@ async function look(id) {
   // the contract already gave is shown first, and the scan says what it is looking for, so the page
   // is never one silent line while it works. The verdict at the end is unchanged.
   showAnswer("The contract says payment " + id + " is " + status + ".", "Reading the lock and the settlement from the escrow's own events…", false);
-  const progress = (line) => { $("log").className = "log"; $("log").textContent = line; };
   progress("looking for the lock transaction in the escrow's events…");
 
   // the lock and the settlement, each from the escrow's own event for this payment
@@ -145,6 +165,7 @@ async function look(id) {
   } catch (e) {
     lookupError = String(e.message || e).slice(0, 200);
   }
+  stopTick();
   const notes = [];
   if (lookupError) notes.push("the transaction lookup did not finish: " + lookupError);
   if (lastCoverage) notes.push(lastCoverage);

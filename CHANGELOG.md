@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.0.28 — 2026-12-27
+
+- Track says what it is asking from the first moment it opens: "asking the escrow contract for payment #N (payment_view, then read_payment)…", then each step of the event scan, and a step that has been waiting more than two seconds counts its own seconds instead of sitting still. The verdict at the end is unchanged (`staging/track.js`).
+- The plain-word controls on the front page reach a 44px target at a phone width, so "Start a new round" is 44px tall instead of 16px, while a desktop keeps the same line of text it always had (`staging/app.css`, `.linkish` at 560px and below).
+
 ## v1.0.27 — 2026-12-27
 
 - An address is checked for its shape and for its own checksum before anything is looked up with it, by one function the sender page, the recipient page and the widget all call, so a mistyped character is named as a mistyped character instead of coming back as a wallet with no account. The widget carries a copy of the sentences and `scripts/guard_checks.mjs` compares it, with tests for a wrong shape, a wrong checksum, an empty address and the case where a bad address must never reach the ledger (`staging/pf-peer.js`, `addressProblem()`, `destinationProblem()`; `staging/receive.js`; `staging/payoutfirst-embed.js`).
