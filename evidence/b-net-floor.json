@@ -212,5 +212,23 @@
       "note": "a claim sent by the sender with no signature from the recipient; refused, so no transaction was submitted"
     }
   },
-  "wasm_hash": "518211f170cebeebb969da36c8fa61012be04ed981511666162469cdb3411ab8"
+  "wasm_hash": "518211f170cebeebb969da36c8fa61012be04ed981511666162469cdb3411ab8",
+  "policy_account": {
+    "account": "CCHMB4D6KJQGVUYEJESCZZY3J5ND7D4SB4AZMCOUJ6QBX7NXSWXJ7X2H",
+    "deploy_tx": "5e1cb2292c2b41c005176b53460a4bd598680a92e0e5828498355982c49760fd",
+    "wasm_hash": "1d1515d96b3898a7c34d0865459ead6f134cf682d5e8d0fa3d1369d76b167496",
+    "escrow": "CBLGK43U5MDSZUX5QU7HQAALEICULLR2GEXPK4MIHRQG5PMHPQXDEWUV",
+    "allowlist": [
+      "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW"
+    ],
+    "limit": "2000000000",
+    "period_len": 86400,
+    "origin": "https://payoutfirst-b-staging.pages.dev",
+    "note": "the passkey account the policy page reads; its signer is a P-256 key generated for this build and not stored in the repository"
+  },
+  "staging": {
+    "url": "https://payoutfirst-b-staging.pages.dev",
+    "project": "payoutfirst-b-staging",
+    "note": "deployed by direct upload, so the site is the staging/ folder only: the demo faucet under functions/api/ is not part of a direct upload and is missing there until the project is connected to the repository or the functions are deployed with wrangler"
+  }
 }
