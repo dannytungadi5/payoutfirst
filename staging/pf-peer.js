@@ -1,4 +1,5 @@
 import { explainContractError } from "./pf-errors.js";
+import { stroopsFromAmount } from "./pf-units.js";
 
 /* PayoutFirst - the machinery behind the two peer pages.
  *
@@ -63,7 +64,9 @@ export function withDeadline(promise, ms, what) {
   return Promise.race([promise, guard]).finally(() => { if (timer) clearTimeout(timer); });
 }
 export const units = (stroops) => Number(stroops) / 1e7;
-export const stroops = (amount) => Math.floor(Number(amount) * 1e7);
+// exact, from the digits: the float multiply this replaced signed a stroop less than the amount on
+// screen for values like 0.0000003. Junk still answers NaN here, which is what the callers check.
+export const stroops = (amount) => { try { return stroopsFromAmount(amount); } catch (e) { return NaN; } };
 export const short = (a) => (a ? String(a).slice(0, 5) + "..." + String(a).slice(-4) : "-");
 export const txLink = (hash) => "https://stellar.expert/explorer/testnet/tx/" + hash;
 export const hex = (bytes) => Array.from(bytes || []).map((b) => Number(b).toString(16).padStart(2, "0")).join("");

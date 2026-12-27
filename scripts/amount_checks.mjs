@@ -5,7 +5,7 @@
 // page showed one amount and the signature covered another. This checks the conversion against the
 // digits, including the round trip back to what the page prints, for every place a seven-decimal
 // amount can go wrong.
-import { stroopsFromDecimal, decimalFromStroops } from "../staging/pf-units.js";
+import { stroopsFromDecimal, stroopsFromAmount, decimalFromStroops } from "../staging/pf-units.js";
 
 let failures = 0;
 function check(ok, what, detail) {
@@ -26,6 +26,9 @@ const cases = [
   ["99999999.9999999", 999999999999999],
   ["00012.5", 125000000],
   ["7.0000000", 70000000],
+  [".5", 5000000],
+  [".0000003", 3],
+  ["5.", 50000000],
 ];
 
 for (const [text, expected] of cases) {
@@ -48,6 +51,30 @@ for (const bad of ["0.00000001", "1.23456789", "abc", "", "1e7", "-1", "1,5", "1
   let threw = false;
   try { stroopsFromDecimal(bad); } catch (e) { threw = true; }
   check(threw, `"${bad}" is refused, not rounded`);
+}
+
+// the parser the pages use takes what a field holds: a string someone typed, or a number the page
+// already read back. A number goes through its own shortest decimal form, so 0.04 is 400000 and not
+// 399999.99999999994, which is what the float multiply produced.
+for (const [value, expected] of [[0.04, 400000], [0.1, 1000000], [1.2345678, 12345678], [".5", 5000000], ["1,5", 15000000], ["0.0000003", 3], [3e-7, 3], [1e-6, 10], [0.10125, 1012500]]) {
+  let got = null;
+  try { got = stroopsFromAmount(value); } catch (e) { got = "threw: " + e.message; }
+  check(got === expected, `${JSON.stringify(value)} reads as ${expected} stroops through stroopsFromAmount`, String(got));
+}
+
+// and the round trip for the amounts a payment actually uses
+for (const stroops of [400000, 1000000, 1012500, 12345678, 70000001]) {
+  const text = decimalFromStroops(stroops);
+  let back = null;
+  try { back = stroopsFromAmount(text); } catch (e) { back = "threw: " + e.message; }
+  check(back === stroops, `${stroops} prints as ${text} and reads back the same through stroopsFromAmount`, String(back));
+  check(stroopsFromAmount(Number(text)) === stroops, `${text} as a number reads back the same too`, String(stroopsFromAmount(Number(text))));
+}
+
+for (const bad of ["", ".", "abc", "-1", 1e14, -0.5]) {
+  let threw = false;
+  try { stroopsFromAmount(bad); } catch (e) { threw = true; }
+  check(threw, `stroopsFromAmount refuses "${bad}"`);
 }
 
 if (failures) {

@@ -19,6 +19,14 @@ const state = {
   poll: null,
 };
 
+/* A payment that has settled ends the round. A request made from this wallet afterwards is refused
+ * when its answer comes back, because the payment this page is carrying is already done, and the
+ * reader finds that out after doing the work. The button that makes a request stays off instead, and
+ * the card says what to press. */
+const settledPayment = () => !!state.payment && (state.payment.status === "CLAIMED" || state.payment.status === "RECLAIMED");
+const requestAllowed = () => !!state.wallet && !settledPayment();
+
+
 function card(id, st) {
   const el = $(id);
   if (el) el.setAttribute("data-state", st);
@@ -172,7 +180,7 @@ async function createWalletWork(note, live) {
   // offers a second wallet to someone who already has one
   $("create").hidden = !!state.wallet;
   $("fund").hidden = false;
-  $("make").disabled = !state.wallet;
+  $("make").disabled = !requestAllowed();
 }
 
 async function createWallet() {
@@ -229,6 +237,10 @@ function deadlineProblem(seconds) {
 
 async function makeRequest() {
   if (state.busy || !state.wallet) return;
+  if (settledPayment()) {
+    say($("req-log"), "payment #" + state.payment.id + " is " + state.payment.status + ", so this round is finished: press Start a new round before making another request.", "bad");
+    return;
+  }
   const net = PF.stroops(String($("amount").value).replace(",", "."));
   if (!(net > 0)) { say($("req-log"), "the amount must be greater than zero", "bad"); return; }
   state.busy = true;
@@ -766,8 +778,12 @@ function startNewRound() {
   say($("ans-log"), "no answer open");
   card("c-answer", "off");
   card("c-request", state.wallet ? "waiting" : "off");
-  say($("req-log"), state.wallet ? "ready for a new request" : "waiting for a wallet");
-  $("make").disabled = !state.wallet;
+  say($("req-log"), !state.wallet
+    ? "waiting for a wallet"
+    : (settledPayment()
+      ? "payment #" + state.payment.id + " is " + state.payment.status + ", so this round is finished. Press Start a new round below before making another request: a new request from this wallet would be refused when its answer came back."
+      : "ready for a new request"));
+  $("make").disabled = !requestAllowed();
   card("c-pay", open ? "waiting" : "off");
 
   if (open) {
@@ -779,6 +795,8 @@ function startNewRound() {
     $("carry-links").hidden = false;
   } else if (state.payment && state.payment.status === "LOCKED") {
     say($("pay-log"), "payment #" + state.payment.id + " is locked: the escrow holds it until the deadline, and the recipient can claim it until then", "good");
+  } else if (settledPayment()) {
+    say($("pay-log"), "payment #" + state.payment.id + " is " + state.payment.status + ": the escrow has nothing left for it, and this round is finished. Start a new round to make another request.", "good");
   } else {
     say($("pay-log"), "nothing locked yet");
     $("carry").hidden = true;
@@ -810,7 +828,7 @@ function unlockFlow() {
   card("c-request", hasWallet ? "waiting" : "off");
   card("c-answer", "off");
   card("c-pay", "off");
-  $("make").disabled = !hasWallet;
+  $("make").disabled = !requestAllowed();
   $("create").hidden = hasWallet;
   refreshNewRound();
 }

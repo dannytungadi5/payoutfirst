@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.0.43 - 2026-12-27
+
+- The one-browser demo on `/` had the same float multiply the floor field did, in the two places it turns the typed amount into stroops. It reads the amount through `staging/pf-units.js` now, so a lock signs the amount the field shows; `scripts/amount_checks.mjs` covers the number form too, including `3e-7`, which is how JavaScript writes `0.0000003` (`staging/payoutfirst-embed.js`).
+## Unreleased
+
+- The first refusal bullet on the judge page said its transaction was "linked in this line" and carried no link: the hash was in the hostile-input list further down. The bullet now links `9da22a38…`, FAILED in ledger 6465446, itself (`staging/judge.html`).
+- `/send` let a finished payment make a new request, which was then refused when the answer came back. The request button stays off once the payment is CLAIMED or RECLAIMED, the card says to press Start a new round, and the action refuses too so a stale click cannot get past it (`staging/send.js`).
+- The judge page's opening paragraph could still read as if everything on the path were a transaction. It now says which parts are: the payment and the five refusals are, the floor refusal is a call that is never submitted, and the receipt verdicts are this site's arithmetic over transactions a reader can open (`staging/judge.html`).
+- The third kind of evidence was labelled "This page only" while it covers the receipt verdicts on `/receipt`. It is "This site only", and it names that page (`staging/judge.html`).
+- The amount field on `/send` was read with a float multiply, the same way the floor field was, so an amount like 0.0000003 could sign a stroop less than it showed. `PF.stroops` now reads the digits through `staging/pf-units.js`, still answers NaN for junk so the existing checks behave, and `scripts/amount_checks.mjs` covers the round trip for the amounts a payment uses (`staging/pf-peer.js`).
+- `.5` is an amount. The parser accepted `0.5` and refused `.5`, which was a rule this page made up: both now read as 5000000 stroops, and a bare `.` is still refused (`staging/pf-units.js`).
+
 ## v1.0.42 - 2026-12-27
 
 - The judge page opened with a paragraph a reader could take to mean that everything on it has a transaction behind it. It now names the three kinds of evidence it uses and keeps them apart: on chain (payment 9's lock and claim, and the five refusal cases), simulation (the floor refusal, which has no hash), and this page only (the receipt verdicts and the page's own refusals). Each step already said which it was; the opening now says the distinction exists (`staging/judge.html`).

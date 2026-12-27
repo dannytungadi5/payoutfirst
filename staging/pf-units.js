@@ -14,9 +14,12 @@ const SCALE = 7;
 export function stroopsFromDecimal(text) {
   const raw = String(text == null ? "" : text).trim();
   if (!raw) throw new Error("no amount was given");
-  const match = /^([0-9]+)(?:\.([0-9]*))?$/.exec(raw);
-  if (!match) throw new Error("this is not a plain decimal amount: use digits and at most one dot, with no sign, comma or exponent");
-  const whole = match[1];
+  // ".5" is 0.5: a dot with no digit in front of it is a normal way to type a fraction, and refusing
+  // it was a rule this page made up rather than one the token has. A bare "." or an empty string is
+  // still refused, because there is no number in it.
+  const match = /^([0-9]*)(?:\.([0-9]*))?$/.exec(raw);
+  if (!match || (!match[1] && !match[2])) throw new Error("this is not a plain decimal amount: use digits and at most one dot, with no sign, comma or exponent");
+  const whole = match[1] || "0";
   const fraction = match[2] || "";
   if (fraction.length > SCALE) {
     throw new Error("this amount has more than " + SCALE + " decimals, which is finer than the token can hold: give it with at most " + SCALE + " digits after the dot");
@@ -26,6 +29,21 @@ export function stroopsFromDecimal(text) {
   const value = Number(trimmed);
   if (!Number.isSafeInteger(value)) throw new Error("this amount is larger than the token can count");
   return value;
+}
+
+/* An amount as a page holds it: a number from a parsed field, or the string someone typed. A number
+ * goes through its own shortest decimal form, which is the one the page printed, so nothing is
+ * rounded twice. Junk throws here; the pages that used to get NaN from a float multiply keep their
+ * own handling by wrapping this.
+ */
+export function stroopsFromAmount(value) {
+  if (typeof value === "number") {
+    // A number carries no digits of its own: 3e-7 is how JavaScript writes 0.0000003, and a decimal
+    // regex would refuse it. The page shows seven decimals, so that is what a number means here.
+    if (!Number.isFinite(value) || value < 0 || value >= 1e14) throw new Error("this is not an amount");
+    return stroopsFromDecimal(value.toFixed(7));
+  }
+  return stroopsFromDecimal(String(value == null ? "" : value).replace(",", "."));
 }
 
 export function decimalFromStroops(stroops) {

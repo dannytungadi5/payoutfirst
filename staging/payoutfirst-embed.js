@@ -14,6 +14,7 @@
  * state }`. There is no init(container, options): the page it lives on owns the markup, and this
  * file drives it in place.
  */
+import { stroopsFromAmount } from "./pf-units.js";
 
 import { createView, claimSentence } from "./pf-view.js";
 
@@ -531,7 +532,10 @@ async function fundOne(role, say) {
 
 async function readFees() {
   const S = await sdk();
-  const stroops = Math.floor(state.amount * 1e7);
+  // read from the digits, like every other amount on the site: the float multiply signed a stroop
+  // less than the field showed for values like 0.0000003
+  let stroops = 0;
+  try { stroops = stroopsFromAmount(state.amount); } catch (e) { stroops = 0; }
   if (!(stroops > 0)) { state.fees = {}; state.quote = null; return; }
   const out = {};
   await Promise.all(cfg.routes.map(async (route) => {
@@ -791,7 +795,8 @@ async function quoteSoon() {
 async function lock() {
   if (state.busy) return;
   const S = await sdk();
-  const net = Math.floor(state.amount * 1e7);
+  let net = 0;
+  try { net = stroopsFromAmount(state.amount); } catch (e) { net = 0; }
   if (!(net > 0)) { state.log = "the amount must be greater than zero"; paint(); return; }
   if (!state.quote) { state.log = "the route fee has not been read from the contract yet"; paint(); return; }
   if (state.quote.blocked) { state.log = "this route is above your fee cap, so it cannot be locked"; paint(); return; }
