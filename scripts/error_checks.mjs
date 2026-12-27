@@ -162,6 +162,24 @@ check("the sender page reads the answer's deadline with the escrow's clock",
   /deadlineNow = Math\.floor\(Date\.now\(\) \/ 1000\) \+ \(state\.clockSkew \|\| 0\)/.test(sendSrc)
   && !/terms\.deadline <= Date\.now\(\) \/ 1000/.test(sendSrc));
 check("pf-peer.js marks a send whose answer never came", /err\.unknown = true;/.test(peerSrc));
+// The floor refusal has to end before the sentence the caller puts after it starts.
+const floorSentence = mod.explainContractError("HostError: Error(Contract, #18)", { knownOrigin: "escrow" });
+check("the floor refusal ends with a full stop", /\.$/.test(floorSentence), floorSentence);
+check("the embed ends its refusal sentence the same way", /contract error " \+ n \+ "\)."/.test(embedSrc));
+// A clock the page could not read is reported, never used as an answer, on both pages that decide
+// from a deadline.
+check("send.js retries the contract clock and marks it unknown",
+  /async function readContractClock\(\)/.test(sendSrc) && /for \(let i = 0; i < 2; i\+\+\)/.test(sendSrc)
+  && /state\.clockUnknown = true;/.test(sendSrc));
+check("send.js no longer falls back to the browser clock for a reclaim or an open request",
+  !/try \{ ledgerNow = await PF\.contractNow\(\); \} catch/.test(sendSrc)
+  && !/contractClock === null \? Math\.floor\(Date\.now\(\) \/ 1000\)/.test(sendSrc));
+check("the receive page's sign button says why it is not offered",
+  /Cannot read the escrow's clock: reload to try again/.test(receiveSrc));
+check("send.js will not lock a payment it already locked",
+  /alreadyLocked/.test(sendSrc) && /This payment is already locked/.test(sendSrc));
+check("clearing the wallet asks first and clears the attempt records",
+  /if \(!confirm\(/.test(sendSrc) && /"pf\.attempts\.v1"\]/.test(sendSrc));
 // The deadline belongs to the escrow, so every page that shows or acts on one reads the contract's
 // clock: the countdowns follow the measured skew, and a clock that could not be read is reported
 // instead of being replaced by the browser's.

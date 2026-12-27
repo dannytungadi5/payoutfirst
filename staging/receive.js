@@ -856,7 +856,9 @@ async function unlockFlow() {
   card("c-claim", "waiting");
   $("req-read").disabled = !hasWallet;
   $("sign").disabled = !(hasWallet && hasRequest) || !!state.signed || requestExpired() || state.clockUnknown;
-  $("sign").textContent = hasRequest && requestExpired() ? "Request expired, ask for a new link" : "Sign this lock";
+  $("sign").textContent = hasRequest && requestExpired() ? "Request expired, ask for a new link"
+    : hasRequest && state.clockUnknown ? "Cannot read the escrow's clock: reload to try again"
+    : "Sign this lock";
   $("create").hidden = hasWallet;
   // the card has to catch up with what just happened on this page: once the wallet exists the
   // request is signed by it, and the line that asked for a wallet is no longer true

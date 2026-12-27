@@ -27,8 +27,8 @@ import * as S from "@stellar/stellar-sdk";
 const RPC = "https://soroban-testnet.stellar.org";
 const HORIZON = "https://horizon-testnet.stellar.org";
 const PASS = S.Networks.TESTNET;
-const SITE = process.env.PAYOUTFIRST_SITE || "https://payoutfirst-b-staging.pages.dev";
-const WALLETS = "/tmp/lock-race-wallets.json";
+const SITE = process.env.PAYOUTFIRST_SITE || "https://payoutfirst.pages.dev";
+const WALLETS = process.env.PAYOUTFIRST_RACE_WALLETS || path.join(os.tmpdir(), "lock-race-wallets.json");
 const server = new S.rpc.Server(RPC);
 
 /* This script needs no account file, so it runs in a clean clone: it makes three wallets of its own
@@ -259,7 +259,9 @@ async function loadPageModule() {
   // path: a checkout on any machine, and any OS, can run this without a directory that already exists
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pf-race-"));
   const rewrite = (from, to) => {
-    let src = fs.readFileSync(`/tmp/pf-check/staging/${from}`, "utf8");
+    // the staging files come from this checkout, wherever it is: a fixed /tmp path only works on
+    // the machine that wrote it
+    let src = fs.readFileSync(new URL(`../staging/${from}`, import.meta.url), "utf8");
     src = src.replace(/from "\.\/pf-errors\.js"/g, 'from "./pf-errors.mjs"')
              .replace(/from "\.\/pf-units\.js"/g, 'from "./pf-units.mjs"');
     fs.writeFileSync(`${dir}/${to}`, src);

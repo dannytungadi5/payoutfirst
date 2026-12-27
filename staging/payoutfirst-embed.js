@@ -119,7 +119,9 @@ function readableError(e, knownOrigin) {
   const origin = knownOrigin
     || (cfg.account && text.includes(cfg.account) ? "account" : cfg.escrow && text.includes(cfg.escrow) ? "escrow" : null);
   const named = origin ? { escrow: ESCROW_ERRORS, account: ACCOUNT_ERRORS, token: TOKEN_ERRORS }[origin] : null;
-  if (named && named[n]) return named[n] + " (" + origin + " contract error " + n + ")";
+  // the sentence has to end: callers put their own sentence after it ("Nothing was sent by this
+  // click."), and without the full stop the two ran together
+  if (named && named[n]) return named[n] + " (" + origin + " contract error " + n + ").";
   if (named) return "the " + origin + " contract refused with error " + n + ", and this page has no sentence for that number (contract error " + n + ")";
   // The number on its own does not say which contract refused it, and a sentence borrowed from the
   // wrong one is worse than none: a failed balance transfer read as "not the sender" sends a reader

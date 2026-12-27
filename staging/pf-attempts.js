@@ -244,6 +244,9 @@ export function verdictOfGetTransaction(status) {
 export function stillHeld(flagFor, lastAttempt) {
   if (!lastAttempt) return true;
   if (lastAttempt.state === "pending") return true;
+  // the ledger answered and the transaction failed there: nothing was locked or settled, so the
+  // verdict is known and the control must follow it instead of going on saying it has no answer
+  if (lastAttempt.state === "landed" && lastAttempt.successful === false) return false;
   // a flag that does not name the attempt it belongs to cannot be matched to any verdict, so nothing
   // releases it: fail-closed beats a button that opens on a guess
   if (!flagFor || lastAttempt.id !== flagFor) return true;

@@ -116,6 +116,15 @@ jobs:
       - name: Guard checks (destination and balance before a lock)
         run: node scripts/guard_checks.mjs
 
+      - name: Receipts, the three states a checker can answer
+        run: node scripts/receipt_checks.mjs
+
+      - name: Attempts this page could not confirm
+        run: node scripts/attempt_checks.mjs
+
+      - name: The samples the pages print
+        run: node scripts/samples_checks.mjs
+
       - name: Decimal amounts to stroops, exactly
         run: node scripts/amount_checks.mjs
 

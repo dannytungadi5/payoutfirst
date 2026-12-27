@@ -203,6 +203,10 @@ check("the same attempt, proved not to have landed, releases the flag", stillHel
 check("an unresolved attempt keeps the flag", stillHeld("a1", P) === true);
 check("a verdict about another attempt keeps the flag", stillHeld("a1", OTHER) === true);
 check("a landed attempt keeps the flag: no second lock for that payment", stillHeld("a1", L) === true);
+// the ledger answered and the transaction failed there: the verdict is known, and nothing was locked
+const LF = { id: "a1", state: "landed", successful: false };
+check("a landed attempt the ledger says failed releases the flag", stillHeld("a1", LF) === false);
+check("a landed attempt the ledger says succeeded keeps it", stillHeld("a1", { id: "a1", state: "landed", successful: true }) === true);
 check("no verdict at all keeps the flag", stillHeld("a1", null) === true);
 check("an attempt with no id of its own is not released by any verdict", stillHeld(null, A) === true);
 check("send.js releases the flag only through that rule",

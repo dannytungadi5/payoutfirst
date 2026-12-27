@@ -13,6 +13,7 @@ const LS_DRIPPED = "pf.peer.dripped.";
 const LS_PAYMENT = "pf.peer.payment";
 
 const state = {
+  clockUnknown: false,
   wallet: null,
   keypair: null,
   request: null,
@@ -89,6 +90,25 @@ function card(id, st) {
 
 const fmtTime = (unix) => (!unix ? "—" : new Date(unix * 1000).toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "short" }));
 
+/* The escrow's clock, read twice before this page gives up on it.
+ *
+ * The deadline and the reclaim window are the escrow's, so this page measures the skew against the
+ * contract rather than assuming the browser is right. One failed read is retried; if both fail the
+ * page says so, because a browser clock standing in for the contract's is a guess about the one
+ * thing that decides whether a button should be offered. */
+async function readContractClock() {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const now = await PF.contractNow();
+      state.clockSkew = now - Math.floor(Date.now() / 1000);
+      state.clockUnknown = false;
+      return now;
+    } catch (e) { /* the second try is the retry */ }
+  }
+  state.clockUnknown = true;
+  return null;
+}
+
 function countdown(unix) {
   // the deadline is the escrow's, so the countdown is measured on the same clock: the skew this
   // page already read from the contract, not the browser's clock
@@ -144,7 +164,7 @@ setInterval(function () {
   Array.prototype.forEach.call(document.querySelectorAll("[data-tick-unix]"), paintLog);
   // a request can run out while this page is open. The line that says it is open has to stop saying
   // that the moment it does, with the sentence a page loaded after the deadline would show.
-  if (state.request && Number(state.request.deadline) && state.requestLive) {
+  if (state.request && Number(state.request.deadline) && state.requestLive && !state.clockUnknown) {
     const now = Math.floor(Date.now() / 1000) + (state.clockSkew || 0);
     if (Number(state.request.deadline) <= now) {
       state.requestLive = false;
@@ -495,7 +515,12 @@ async function readAnswer() {
     $("ans-read").hidden = lockable;
     // a request that is open in this browser is the check that matters; without one the terms are
     // shown and the sender decides, because nothing here can prove what they asked for
-    const blocked = !state.wallet || !!feeStops || !!short || settledHere || (!!state.request && problems.length > 0);
+    // a payment this browser already locked has nothing left to lock: a second press would be a
+    // second payment for the same answer, and the escrow would take its fee for it
+    const alreadyLocked = !!state.payment && state.payment.status === "LOCKED"
+      && String(state.payment.quoteHash || "") === String(terms.quoteHash || "");
+    const blocked = !state.wallet || !!feeStops || !!short || settledHere || alreadyLocked || (!!state.request && problems.length > 0);
+    state.alreadyLocked = alreadyLocked;
     // repainting the answer must not bring the general button back while a retry is waiting: that is
     // the one screen where two controls could both start a lock
     // one painter owns this button, so the page's own reasons are handed to it rather than written
@@ -663,6 +688,11 @@ function paintLockControls() {
   if (normal && (normal.textContent === "A lock of yours has no answer yet"
     || normal.textContent === "Checking whether an earlier send is still unanswered"
     || normal.textContent === "Storage is unreadable, so this page cannot check for an earlier send")) normal.textContent = "Lock and pay";
+  // the label names what is missing rather than offering the same button for a different situation:
+  // without a request this page has nothing to compare the answer against, and a payment it already
+  // locked has nothing left to lock
+  if (normal && !state.lockBlocked) normal.textContent = state.alreadyLocked ? "This payment is already locked"
+    : !state.request ? "Lock and pay (no request here to compare)" : "Lock and pay";
   if (state.lockAgain) {
     if (normal) { normal.hidden = true; normal.disabled = true; }
     if (again) { again.hidden = false; again.disabled = false; again.textContent = "Simulate and sign again"; }
@@ -934,10 +964,11 @@ async function refreshPayment() {
     // is the sender the payment recorded, and whether the ledger's clock has passed the deadline.
     // Neither the browser's clock nor the mere existence of a payment can answer either question.
     const mine = !!state.wallet && p.sender === state.wallet.publicKey;
-    let ledgerNow = Math.floor(Date.now() / 1000);
-    try { ledgerNow = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
+    const ledgerNow = await readContractClock();
     const held = p.status === "LOCKED" || p.status === "EXPIRED";
-    const pastDeadline = p.expiry <= ledgerNow;
+    // a reclaim is only offered once the escrow's own clock is past the deadline: a clock this page
+    // could not read is not the deadline passing
+    const pastDeadline = ledgerNow !== null && p.expiry <= ledgerNow;
     // a payment this browser already reclaimed has nothing left to reclaim: a greyed button
     // that still says "Reclaim after the deadline" reads as an offer that is unavailable
     $("reclaim").hidden = !(mine && held);
@@ -1074,7 +1105,12 @@ function startNewRound() {
  * the request and the payment record. The front page widget keeps its own wallets under different
  * keys, and those are not touched here. */
 function startClean() {
-  const keys = [PF.walletKey("sender"), LS_REQUEST, LS_PAYMENT];
+  // one press does not delete a key: the wallet's secret is in this browser and nothing can restore
+  // it, so the press is confirmed, and a declined one changes nothing
+  if (!confirm("Clear the demo wallet, the request and the payment record this browser kept? The wallet's secret key is deleted from this browser and cannot be recovered. Nothing on the chain changes: a payment already locked stays locked until it is claimed or reclaimed.")) return;
+  // the attempt records belong to the wallet being cleared: leaving them behind keeps the next
+  // round's Lock button off for a send the new wallet never made
+  const keys = [PF.walletKey("sender"), LS_REQUEST, LS_PAYMENT, "pf.attempts.v1"];
   for (const k of keys) { try { localStorage.removeItem(k); } catch (e) { /* the page still works */ } }
   try { for (const k of Object.keys(localStorage)) { if (k.indexOf(LS_DRIPPED) === 0) localStorage.removeItem(k); } } catch (e) { /* the page still works */ }
   location.replace(location.pathname);
@@ -1103,8 +1139,11 @@ async function boot() {
   // an attempt written down in another tab is this tab's business too: without this, a second tab
   // that loaded before the send would keep offering a lock it knows nothing about
   window.addEventListener("storage", (ev) => {
-    if (ev.key && ev.key !== "pf.attempts.v1") return;
+    if (ev.key && ev.key !== "pf.attempts.v1" && ev.key !== LS_PAYMENT) return;
     refreshAttempts().catch(() => {});
+    // the other tab may also have written the payment this one is showing: an attempt record alone
+    // leaves the card saying "not locked yet" about a payment that is on the chain
+    if (state.payment && state.payment.id) refreshPayment().catch(() => {});
   });
   $("create").addEventListener("click", createWallet);
   // the second attempt is a press of its own: nothing is simulated, signed or sent before it
@@ -1166,10 +1205,8 @@ async function boot() {
       }
     }
   }
-  let contractClock = null;
-  try { contractClock = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }
   // the request lines count against the contract's clock, not this browser's
-  if (contractClock !== null) state.clockSkew = contractClock - Math.floor(Date.now() / 1000);
+  const contractClock = await readContractClock();
 
   try {
     const raw = localStorage.getItem(LS_REQUEST);
@@ -1181,8 +1218,12 @@ async function boot() {
         $("req-out-wrap").hidden = false;
         // the deadline is the ledger's, so the page asks the contract whether the request still
         // stands instead of trusting the clock in this browser or a stored status
-        const now = contractClock === null ? Math.floor(Date.now() / 1000) : contractClock;
-        if (req.deadline - now > 0) {
+        if (contractClock === null) {
+          // the deadline is the escrow's, and this page could not read its clock: it says so instead
+          // of calling the request open or expired on the browser's clock
+          say($("req-log"), "this page could not read the escrow's clock after two tries, so it cannot say whether that earlier request is still open. Reload the page to try the read again.", "bad");
+          card("c-request", "done");
+        } else if (req.deadline - contractClock > 0) {
           state.requestLive = true;
           say($("req-log"), "an earlier request is still open: " + PF.pft(req.net) + " " + PF.CFG.tokenCode + " until " + fmtTime(req.deadline) + " (" + countdown(req.deadline) + "). Create a new one to replace it.");
           // the sentence carries a countdown and stays on screen until something replaces it, so it
