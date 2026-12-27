@@ -1,10 +1,9 @@
 // Checks the decimal-to-stroop conversion the pages use, offline and without a browser.
 //
-// The floor field was read with Number() and multiplied by 1e7. For "0.0000003" that is
-// 2.9999999999999996, and the rounding then signed a floor one stroop below the number on screen: the
-// page showed one amount and the signature covered another. This checks the conversion against the
-// digits, including the round trip back to what the page prints, for every place a seven-decimal
-// amount can go wrong.
+// The floor field was read with Number() and multiplied by 1e7. For "0.0000021" that is
+// 20.999999999999996, and the rounding then signed 20 stroops for an amount of 21: the page showed one
+// number and the signature covered another. Only some amounts do this (0.0000003 survives), so the
+// check below runs the values that do as well as the round trip back to what the page prints.
 import { stroopsFromDecimal, stroopsFromAmount, decimalFromStroops } from "../staging/pf-units.js";
 
 let failures = 0;
@@ -69,6 +68,14 @@ for (const stroops of [400000, 1000000, 1012500, 12345678, 70000001]) {
   try { back = stroopsFromAmount(text); } catch (e) { back = "threw: " + e.message; }
   check(back === stroops, `${stroops} prints as ${text} and reads back the same through stroopsFromAmount`, String(back));
   check(stroopsFromAmount(Number(text)) === stroops, `${text} as a number reads back the same too`, String(stroopsFromAmount(Number(text))));
+}
+
+// a number that is not already on seven decimals is refused, not rounded: 0.00000035 is 3.5e-7, and
+// rounding it to seven decimals signed 0.0000003 for a field that said 0.00000035
+for (const bad of [0.00000035, 3.5e-7, 0.10000005, 1.23456789]) {
+  let threw = false;
+  try { stroopsFromAmount(bad); } catch (e) { threw = true; }
+  check(threw, `${bad} is refused as a number, not rounded to seven decimals`);
 }
 
 for (const bad of ["", ".", "abc", "-1", 1e14, -0.5]) {

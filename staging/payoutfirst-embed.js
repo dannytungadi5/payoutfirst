@@ -535,7 +535,7 @@ async function readFees() {
   // read from the digits, like every other amount on the site: the float multiply signed a stroop
   // less than the field showed for values like 0.0000003
   let stroops = 0;
-  try { stroops = stroopsFromAmount(state.amount); } catch (e) { stroops = 0; }
+  try { stroops = stroopsFromAmount(state.amountText || state.amount); } catch (e) { stroops = 0; }
   if (!(stroops > 0)) { state.fees = {}; state.quote = null; return; }
   const out = {};
   await Promise.all(cfg.routes.map(async (route) => {
@@ -796,7 +796,8 @@ async function lock() {
   if (state.busy) return;
   const S = await sdk();
   let net = 0;
-  try { net = stroopsFromAmount(state.amount); } catch (e) { net = 0; }
+  try { net = stroopsFromAmount(state.amountText || state.amount); }
+  catch (e) { state.log = "this amount cannot be signed: " + e.message; paint(); return; }
   if (!(net > 0)) { state.log = "the amount must be greater than zero"; paint(); return; }
   if (!state.quote) { state.log = "the route fee has not been read from the contract yet"; paint(); return; }
   if (state.quote.blocked) { state.log = "this route is above your fee cap, so it cannot be locked"; paint(); return; }
@@ -1015,8 +1016,20 @@ async function boot() {
   view = createView(document);
   view.onAmount((raw) => {
     state.amountText = raw;
-    const v = Number(String(raw).trim().replace(",", "."));
-    state.amount = isFinite(v) && v > 0 ? v : 0;
+    // the text is what decides, not a number built from it: Number("0.00000035") is 3.5e-7, and
+    // rounding that to seven decimals signed 0.0000003 for a field that said 0.00000035
+    let stroops = 0;
+    try {
+      stroops = stroopsFromAmount(String(raw == null ? "" : raw).trim());
+      state.amountProblem = null;
+      // the line this reader wrote about the previous amount is not about this one: a valid amount
+      // typed after an invalid one must not keep the old sentence on screen
+      if (String(state.log || "").indexOf("this amount cannot be signed:") === 0) state.log = "";
+    } catch (e) {
+      state.amountProblem = e.message;
+      state.log = "this amount cannot be signed: " + e.message;
+    }
+    state.amount = stroops > 0 ? stroops / 1e7 : 0;
     // the old quote belongs to the old amount, so it goes now, not when the new one arrives
     state.quote = null;
     state.fees = {};

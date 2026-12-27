@@ -26,6 +26,22 @@ const state = {
 const settledPayment = () => !!state.payment && (state.payment.status === "CLAIMED" || state.payment.status === "RECLAIMED");
 const requestAllowed = () => !!state.wallet && !settledPayment();
 
+/* The request card's gate and the sentence next to it, in one place. Both depend on state.payment,
+ * and that status is read from the chain after the first paint: a gate set once at load stayed open on
+ * a payment that had already settled, because nothing ran again when the read landed. */
+function paintRequestGate() {
+  if ($("make")) $("make").disabled = !requestAllowed();
+}
+function sayRequestState() {
+  if (!$("req-log")) return;
+  if (!state.wallet) { say($("req-log"), "waiting for a wallet"); return; }
+  if (settledPayment()) {
+    say($("req-log"), "payment #" + state.payment.id + " is " + state.payment.status + ", so this round is finished. Press Start a new round below before making another request: a new request from this wallet would be refused when its answer came back.");
+    return;
+  }
+  say($("req-log"), "ready for a new request");
+}
+
 
 function card(id, st) {
   const el = $(id);
@@ -180,7 +196,7 @@ async function createWalletWork(note, live) {
   // offers a second wallet to someone who already has one
   $("create").hidden = !!state.wallet;
   $("fund").hidden = false;
-  $("make").disabled = !requestAllowed();
+  paintRequestGate();
 }
 
 async function createWallet() {
@@ -649,6 +665,10 @@ async function refreshPayment() {
     // longer showing, so it is dropped rather than painted
     if (!state.payment || String(state.payment.id) !== wanted) return;
     state.payment = p;
+    // the status decides whether another request may be made, and the first paint ran before this
+    // read landed: apply the gate again here rather than waiting for a second visit
+    paintRequestGate();
+    if (settledPayment()) sayRequestState();
     $("pay-kv").hidden = false;
     $("p-id").textContent = "#" + p.id + earlierPaymentNote(p);
     $("p-status").textContent = p.status;
@@ -778,12 +798,8 @@ function startNewRound() {
   say($("ans-log"), "no answer open");
   card("c-answer", "off");
   card("c-request", state.wallet ? "waiting" : "off");
-  say($("req-log"), !state.wallet
-    ? "waiting for a wallet"
-    : (settledPayment()
-      ? "payment #" + state.payment.id + " is " + state.payment.status + ", so this round is finished. Press Start a new round below before making another request: a new request from this wallet would be refused when its answer came back."
-      : "ready for a new request"));
-  $("make").disabled = !requestAllowed();
+  sayRequestState();
+  paintRequestGate();
   card("c-pay", open ? "waiting" : "off");
 
   if (open) {
@@ -795,8 +811,6 @@ function startNewRound() {
     $("carry-links").hidden = false;
   } else if (state.payment && state.payment.status === "LOCKED") {
     say($("pay-log"), "payment #" + state.payment.id + " is locked: the escrow holds it until the deadline, and the recipient can claim it until then", "good");
-  } else if (settledPayment()) {
-    say($("pay-log"), "payment #" + state.payment.id + " is " + state.payment.status + ": the escrow has nothing left for it, and this round is finished. Start a new round to make another request.", "good");
   } else {
     say($("pay-log"), "nothing locked yet");
     $("carry").hidden = true;
@@ -828,7 +842,7 @@ function unlockFlow() {
   card("c-request", hasWallet ? "waiting" : "off");
   card("c-answer", "off");
   card("c-pay", "off");
-  $("make").disabled = !requestAllowed();
+  paintRequestGate();
   $("create").hidden = hasWallet;
   refreshNewRound();
 }

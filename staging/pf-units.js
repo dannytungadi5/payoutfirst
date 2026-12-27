@@ -1,9 +1,10 @@
 /* Decimal amounts to the token's smallest unit, exactly.
  *
- * An amount typed as "0.0000003" is three stroops. Reading it with Number() and multiplying by 1e7
- * gives 2.9999999999999996, and Math.floor then takes a stroop off: the page shows the right number
- * and signs a different one. Everything here works on the digits of the string, so what is shown and
- * what is signed are the same number.
+ * An amount typed as "0.0000021" is 21 stroops. Reading it with Number() and multiplying by 1e7 gives
+ * 20.999999999999996, and Math.floor then takes a stroop off: the page shows the right number and
+ * signs a different one. Not every amount does this - 0.0000003 survives the multiply - which is what
+ * makes it worth fixing rather than noting: it bites some values and not others. Everything here works
+ * on the digits of the string, so what is shown and what is signed are the same number.
  *
  * Seven decimals is the token's precision. More than that is refused rather than rounded, because a
  * number the token cannot hold is not a number this page should quietly change.
@@ -39,9 +40,16 @@ export function stroopsFromDecimal(text) {
 export function stroopsFromAmount(value) {
   if (typeof value === "number") {
     // A number carries no digits of its own: 3e-7 is how JavaScript writes 0.0000003, and a decimal
-    // regex would refuse it. The page shows seven decimals, so that is what a number means here.
+    // regex would refuse it. Seven decimals is what the token holds, so a number is read at that
+    // precision - but only if it already sits on it. Rounding here would sign an amount the field did
+    // not say: 0.00000035 is not a number this token can hold, and it is refused, not turned into
+    // 0.0000003.
     if (!Number.isFinite(value) || value < 0 || value >= 1e14) throw new Error("this is not an amount");
-    return stroopsFromDecimal(value.toFixed(7));
+    const rounded = value.toFixed(7);
+    if (Number(rounded) !== value) {
+      throw new Error("this amount has more than 7 decimals, which is finer than the token can hold");
+    }
+    return stroopsFromDecimal(rounded);
   }
   return stroopsFromDecimal(String(value == null ? "" : value).replace(",", "."));
 }

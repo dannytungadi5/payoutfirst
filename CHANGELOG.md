@@ -1,21 +1,56 @@
 # Changelog
 
+## v1.0.44 - 2026-12-27
+
+- The one-browser demo rounded an amount it could not hold. A number was read at seven decimals with
+  `toFixed(7)`, so typing `0.00000035` signed `0.0000003` while the string path refused eight decimals.
+  A number is now accepted only when it already sits on seven decimals, and the demo signs the text
+  that was typed rather than a number built from it; anything finer says so instead of being rounded
+  (`staging/pf-units.js`, `staging/payoutfirst-embed.js`). `scripts/amount_checks.mjs` covers
+  `0.00000035`, `3.5e-7`, `0.10000005` and `1.23456789` as refusals.
+- `/policy` showed payment 8 and `receipt-8-v2.json` as "the settlement this account authorised", while
+  `policy.json` records payment 12 and that receipt is the broken fixture whose settlement is in ledger
+  6431727, before this escrow existed. The block now shows payment 12, its settlement `8fde7c3a…` in
+  ledger 6464971, its quote hash, and `receipt-12-v2.json` (`staging/policy.html`).
+- The judge page's hostile-input summary counted five items and then described the other four as being
+  about "the payment and the receipt", which left the page-only one unaccounted for. It now says what
+  the four are: two about a receipt, one about the payment, one about this site's own pages
+  (`staging/judge.html`).
+
 ## v1.0.43 - 2026-12-27
 
 - The one-browser demo on `/` had the same float multiply the floor field did, in the two places it turns the typed amount into stroops. It reads the amount through `staging/pf-units.js` now, so a lock signs the amount the field shows; `scripts/amount_checks.mjs` covers the number form too, including `3e-7`, which is how JavaScript writes `0.0000003` (`staging/payoutfirst-embed.js`).
 ## Unreleased
 
+- The list of things a judge can try still said every one of them is proven with transactions, while
+  the floor item has no transaction and cannot have one. The sentence now says which four are proven
+  with transactions and which one with the contract's own answer (`staging/judge.html`).
+- The payment card on `/send` had a branch for a settled payment in the function that clears the round,
+  where the payment has already been set to null: it could never run. Removed, and the sentence that
+  matters, the one beside the request button, is set where the status actually arrives
+  (`staging/send.js`).
+
+- The request button on `/send` was still live on a payment that had already settled. The gate was set
+  at paint time, and the payment's status arrives from the chain after that paint, so nothing ran again
+  when the read landed: the card said "start a new round" while the button still worked. The gate and
+  its sentence are one function now, called again the moment the status arrives (`staging/send.js`).
+- The comment in `staging/pf-units.js` gave `0.0000003` as the amount a float multiply loses, and that
+  one does not reproduce: `0.0000003 * 1e7` is exactly 3. The real case is `0.0000021`, which gives
+  20.999999999999996 and signs 20. The comment, the header of `scripts/amount_checks.mjs`, and the
+  v1.0.43 entries now carry the value that actually happens (`staging/pf-units.js`,
+  `scripts/amount_checks.mjs`, this file).
+
 - The first refusal bullet on the judge page said its transaction was "linked in this line" and carried no link: the hash was in the hostile-input list further down. The bullet now links `9da22a38…`, FAILED in ledger 6465446, itself (`staging/judge.html`).
 - `/send` let a finished payment make a new request, which was then refused when the answer came back. The request button stays off once the payment is CLAIMED or RECLAIMED, the card says to press Start a new round, and the action refuses too so a stale click cannot get past it (`staging/send.js`).
 - The judge page's opening paragraph could still read as if everything on the path were a transaction. It now says which parts are: the payment and the five refusals are, the floor refusal is a call that is never submitted, and the receipt verdicts are this site's arithmetic over transactions a reader can open (`staging/judge.html`).
 - The third kind of evidence was labelled "This page only" while it covers the receipt verdicts on `/receipt`. It is "This site only", and it names that page (`staging/judge.html`).
-- The amount field on `/send` was read with a float multiply, the same way the floor field was, so an amount like 0.0000003 could sign a stroop less than it showed. `PF.stroops` now reads the digits through `staging/pf-units.js`, still answers NaN for junk so the existing checks behave, and `scripts/amount_checks.mjs` covers the round trip for the amounts a payment uses (`staging/pf-peer.js`).
+- The amount field on `/send` was read with a float multiply, the same way the floor field was, so an amount like 0.0000021 could sign a stroop less than it showed. `PF.stroops` now reads the digits through `staging/pf-units.js`, still answers NaN for junk so the existing checks behave, and `scripts/amount_checks.mjs` covers the round trip for the amounts a payment uses (`staging/pf-peer.js`).
 - `.5` is an amount. The parser accepted `0.5` and refused `.5`, which was a rule this page made up: both now read as 5000000 stroops, and a bare `.` is still refused (`staging/pf-units.js`).
 
 ## v1.0.42 - 2026-12-27
 
 - The judge page opened with a paragraph a reader could take to mean that everything on it has a transaction behind it. It now names the three kinds of evidence it uses and keeps them apart: on chain (payment 9's lock and claim, and the five refusal cases), simulation (the floor refusal, which has no hash), and this page only (the receipt verdicts and the page's own refusals). Each step already said which it was; the opening now says the distinction exists (`staging/judge.html`).
-- The floor field was read with `Number()` and multiplied by 1e7, so "0.0000003" became 2.9999999999999996 and rounded down to two stroops: the page showed one amount and the signature covered another. Amounts are now read from their digits, in a module with no dependencies, and eight decimals are refused rather than rounded (`staging/pf-units.js`, `staging/receive.js`). `scripts/amount_checks.mjs` checks the conversion and the round trip back to what the page prints for seven-decimal amounts, and CI runs it.
+- The floor field was read with `Number()` and multiplied by 1e7, so "0.0000021" became 20.999999999999996 and rounded down to twenty stroops: the page showed one amount and the signature covered another. Amounts are now read from their digits, in a module with no dependencies, and eight decimals are refused rather than rounded (`staging/pf-units.js`, `staging/receive.js`). `scripts/amount_checks.mjs` checks the conversion and the round trip back to what the page prints for seven-decimal amounts, and CI runs it.
 - Step 8 said the note "below" explained the simulation and referred to "the refusal list above" for a transaction linked in its own line. The note is now an anchor the sentence links to, and the bullet says the link is in that line (`staging/judge.html`).
 - `check_repository_links` printed the number of distinct refs while calling them links: two links to the same wrong ref were counted once. It now counts links and says so, and still prints one line per file and ref (`scripts/check_deployment.py`).
 
