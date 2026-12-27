@@ -814,8 +814,20 @@ async function boot() {
   if (!state.wallet && PF.walletLoadProblem) say($("wallet-log"), PF.walletLoadProblem, "bad");
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
   if (state.wallet) {
-    state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
-    await showWallet();
+    const built = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
+    // A secret and a public key that both look like Stellar keys can still belong to different
+    // wallets: the pair is the only thing that tells them apart, and a mismatched pair would sign
+    // from an address the page is not showing.
+    const problem = PF.pairProblem(state.wallet, built);
+    if (problem) {
+      try { localStorage.removeItem(PF.walletKey("sender")); } catch (e) { /* the page still works */ }
+      state.wallet = null;
+      state.keypair = null;
+      say($("wallet-log"), problem, "bad");
+    } else {
+      state.keypair = built;
+      await showWallet();
+    }
   }
   let contractClock = null;
   try { contractClock = await PF.contractNow(); } catch (e) { /* the browser clock is the fallback */ }

@@ -21,9 +21,6 @@ const state = {
   keypair: null,
   request: null,
   route: "bank",
-  // nothing is picked until the reader picks it: a default channel shows a fee for a choice
-  // nobody made, and the fee is part of what they sign
-  routePicked: false,
   split: "off",
   fees: {},
   signed: null,        // {entry, code, terms}
@@ -116,7 +113,6 @@ async function createWallet() {
     state.keypair = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
     say($("wallet-log"), "wallet " + PF.short(state.wallet.publicKey) + " created in this browser");
     await showWallet();
-    renderChoice();
     say($("wallet-log"), "asking the friendbot for testnet XLM and opening a PFT trustline...");
     const b = await PF.ensureFunded(state.keypair, {
       withPft: false,
@@ -200,46 +196,9 @@ function restoreAnswer(sameRequest) {
   try {
     const link = localStorage.getItem(LS_ANSWER);
     if (!link || !state.request) return;
-    // the answer has to belong to the wallet on this page now, and its signature has to still
-    // verify: a wallet swapped in this browser, or a stored string that was edited, must not be
-    // put back as if this browser had just signed it.
-    // the stored value is the whole link the recipient sends back, so the code inside it is what
-    // gets decoded: decoding the link itself fails, and that failure used to look like "nothing
-    // was restored" instead of "the stored answer could not be read".
-    const code = PF.codeFromPasted(link, "choice") || link;
-    const answer = PF.codeToAnswer(code);
-    if (!answer || answer.legacy || !answer.terms || !answer.sig) {
-      say($("answer-log"), "an answer this browser saved earlier is not in the current format, so it was not put back. Sign the request again to get a fresh answer.", "bad");
-      return;
-    }
-    // the signer is the address in the entry's credentials, not a field on the terms: the terms
-    // this build signs carry escrow, sender, recipient, token, net, route, fee, total, quoteHash,
-    // deadline, legs and dest, and no signer at all. Reading terms.signer made every restored
-    // answer look like somebody else's.
-    const signer = PF.entryAddress(answer.entry) || String((answer.terms && answer.terms.signer) || "");
-    if (!signer) {
-      say($("answer-log"), "an answer this browser saved earlier does not name the wallet that signed it, so this page cannot tell whose it is. It was not put back. Sign the request again to get a fresh answer.", "bad");
-      return;
-    }
-    if (!state.wallet || !state.wallet.publicKey || signer !== state.wallet.publicKey) {
-      say($("answer-log"), "an answer this browser saved earlier was signed by " + PF.short(signer) + ", which is not the wallet on this page (" + PF.short((state.wallet && state.wallet.publicKey) || "none") + "), so it was not put back. Sign the request again with this wallet.", "bad");
-      return;
-    }
-    if (!PF.verifyTerms({ terms: answer.terms, sigHex: answer.sig, publicKey: signer })) {
-      say($("answer-log"), "an answer this browser saved earlier does not carry a valid signature from this wallet, so it was not put back. Sign the request again.", "bad");
-      return;
-    }
-    // the route on screen has to be the one the restored answer agreed to: leaving the picker on
-    // its default shows bank selected over an answer that signed e-wallet
-    if (answer.terms.route && PF.CFG.routes.includes(answer.terms.route)) {
-      state.route = answer.terms.route;
-      state.routePicked = true;
-      renderRoutes();
-      renderChoice();
-    }
     $("answer-link-wrap").hidden = false;
     $("answer-link").value = link;
-    say($("answer-log"), "this browser signed an answer to this request earlier, and its signature checks out against this wallet. The answer box above holds the link; sign again if the request has changed.", "good");
+    say($("answer-log"), "this browser signed an answer to this request earlier and the link is below. Sign again if the request has changed.", "good");
   } catch (e) { /* a broken entry must not break the page */ }
 }
 
@@ -266,10 +225,10 @@ function renderRoutes() {
     b.type = "button";
     b.className = "chip";
     b.dataset.route = route;
-    b.setAttribute("aria-pressed", route === state.route && state.routePicked ? "true" : "false");
+    b.setAttribute("aria-pressed", route === state.route ? "true" : "false");
     const fee = state.fees[route];
     b.textContent = PF.CFG.routeNames[route] + (fee === undefined || fee === null ? "" : " · " + (fee / 100).toFixed(2) + "%");
-    b.addEventListener("click", () => { state.route = route; state.routePicked = true; renderRoutes(); renderChoice(); });
+    b.addEventListener("click", () => { state.route = route; renderRoutes(); renderChoice(); });
     box.appendChild(b);
   });
 }
@@ -299,9 +258,7 @@ async function renderChoice() {
     $("leg2-log").textContent = "the other share pays to " + PF.short(second);
     $("leg2-log").removeAttribute("data-tone");
   } else {
-    // the same check the signature runs, so the hint and the refusal name the same problem
-    const bad = PF.addressProblem(second, "second address");
-    $("leg2-log").textContent = (bad || "that address cannot be used") + ", so signing is blocked until it is fixed";
+    $("leg2-log").textContent = "that is not a Stellar address (it starts with G and is 56 characters), so signing is blocked until it is fixed";
     $("leg2-log").setAttribute("data-tone", "bad");
   }
   if (state.wallet) {
@@ -320,14 +277,6 @@ async function renderChoice() {
   }
   if (wait) { wait.hidden = !!state.request; wait.textContent = WAIT_SENTENCE; }
   if (!state.request) return;
-  if (!state.routePicked) {
-    $("ch-fee").textContent = "pick a channel to see its fee";
-    $("ch-total").textContent = "\u2014";
-    $("choose-log").textContent = "no channel is picked yet: the fee depends on it, and the one you pick is the one you sign";
-    card("c-choose", "waiting");
-    $("sign").disabled = true;
-    return;
-  }
   const net = Number(state.request.net);
   const bps = state.fees[state.route];
   let fee = null;
@@ -346,10 +295,6 @@ async function renderChoice() {
 
 async function signLock(sendAnyway) {
   if (state.busy || !state.wallet || !state.request) return;
-  if (!state.routePicked) {
-    say($("answer-log"), "no channel is picked yet, so there is no fee to sign. Pick one above; the channel and its fee are part of what your signature covers.", "bad");
-    return;
-  }
   if (requestExpired()) {
     $("sign").disabled = true;
     $("sign").textContent = "Request expired, ask for a new link";
@@ -383,11 +328,8 @@ async function signLock(sendAnyway) {
     // a payout destination cannot be undone once the money is locked, so a mistyped address stops
     // the signature here instead of becoming a payment to a stranger
     const second = $("leg2").value.trim();
-    if (state.split !== "off" && second) {
-      // one check decides this, the same one the sender page and the widget run, so a bad address is
-      // described the same way wherever it was typed
-      const bad = PF.addressProblem(second, "second address");
-      if (bad) throw new Error(bad + ", so nothing was signed and nothing was sent. A payout to a mistyped address cannot be undone: fix it, or clear it to pay both legs to your own wallet.");
+    if (state.split !== "off" && second && !PF.isAccountId(second)) {
+      throw new Error("the second address is not a Stellar address, so nothing was signed and nothing was sent. A payout to a mistyped address cannot be undone: fix it, or clear it to pay both legs to your own wallet.");
     }
     const legs = PF.splitLegs(state.wallet.publicKey, state.split, second);
     if (total !== net + fee) {
@@ -642,13 +584,6 @@ async function claim() {
     const p = await PF.readPayment(state.payment.id);
     renderPayment(p);
     await showWallet();
-    // what landed, and what this wallet holds now: the card said what was signed, not what arrived,
-    // and a reader had to open the wallet card to find out
-    const mine = (p.legs || []).filter((l) => l.to === state.wallet.publicKey)
-      .reduce((sum, l) => sum + Math.floor(Number(p.net) * Number(l.bps) / 10000), 0);
-    let held = null;
-    try { const b = await PF.balanceOf(state.wallet.publicKey); held = b && !b.missing ? Number(b.pft) : null; } catch (e) { held = null; }
-    say($("claim-log"), "claimed by this browser: tx " + res.hash + ". " + PF.pft(mine) + " " + PF.CFG.tokenCode + " landed in this wallet" + (held === null ? "." : ", which now holds " + PF.pft(Math.round(held * 1e7)) + " " + PF.CFG.tokenCode + "."), "good");
   } catch (e) {
     // A refused claim is not always an error the reader can act on: the usual reason is that the
     // payment was already claimed, here or in another browser, or that the deadline passed. Read
@@ -774,9 +709,8 @@ async function boot() {
       renderChoice();
     });
   });
-  // a returning visitor inherits a wallet and a request this browser kept. That is useful, but it
-  // has to be visible and it has to be undoable, so the page says what it found and offers one
-  // control that starts from nothing.
+  $("leg2").addEventListener("input", () => { renderChoice(); });
+
   (function showInherited() {
     // only what this page itself keeps: the recipient wallet, the request it read, the answer it
     // signed and the payment it was reading. The front page widget keeps its own wallets under
@@ -804,33 +738,22 @@ async function boot() {
     });
   })();
 
-  $("leg2").addEventListener("input", () => { renderChoice(); });
-
   state.wallet = PF.loadWallet("recipient");
   if (!state.wallet && PF.walletLoadProblem) say($("wallet-log"), PF.walletLoadProblem, "bad");
   try { await PF.sdk(); } catch (e) { say($("wallet-log"), PF.readableError(e), "bad"); return; }
   if (state.wallet) {
-    // a secret can pass the shape check and still fail the keypair constructor (a wrong checksum
-    // throws there); that exception used to escape boot() and stop the page
-    let built = null;
-    try { built = PF.sdkSync().Keypair.fromSecret(state.wallet.secret); } catch (e) { built = null; }
-    if (!built) {
+    const built = PF.sdkSync().Keypair.fromSecret(state.wallet.secret);
+    // the saved secret and the saved address have to be the same key pair, or the page would show
+    // one address and sign from another
+    const problem = PF.pairProblem(state.wallet, built);
+    if (problem) {
       try { localStorage.removeItem(PF.walletKey("recipient")); } catch (e) { /* the page still works */ }
       state.wallet = null;
       state.keypair = null;
-      say($("wallet-log"), "the wallet this browser had saved does not pass its own checksum, so its secret key cannot sign anything and it has been cleared. Create a new wallet to carry on, or use start clean in this browser.", "bad");
+      say($("wallet-log"), problem, "bad");
     } else {
       state.keypair = built;
-      const pairProblem = PF.pairProblem(state.wallet, state.keypair);
-      if (pairProblem) {
-        try { localStorage.removeItem(PF.walletKey("recipient")); } catch (e) { /* the page still works */ }
-        state.wallet = null;
-        state.keypair = null;
-        say($("wallet-log"), pairProblem, "bad");
-      } else {
-        await showWallet();
-        renderChoice();
-      }
+      await showWallet();
     }
   }
   renderRoutes();
@@ -887,6 +810,4 @@ async function boot() {
   if (state.wallet && state.request) waitForLock();
 }
 
-boot().catch((e) => {
-  try { say($("wallet-log"), "this page stopped while starting up: " + PF.readableError(e) + ". Nothing was signed and nothing was sent. Reload the page, or use start clean in this browser.", "bad"); } catch (e2) { /* nothing left to say it with */ }
-});
+boot();
