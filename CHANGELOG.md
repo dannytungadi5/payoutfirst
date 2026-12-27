@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.53 - 2026-12-27
+
+- The embed's claim and reclaim gates were pasted on the wrong buttons: an unanswered claim or
+  reclaim blocked the lock button, while the claim button and the reclaim button stayed pressable
+  with a sentence that said otherwise. The lock is held off by an unanswered lock alone; the claim
+  button by an unanswered claim; and the reclaim button, through the view state, by an unanswered
+  reclaim (`staging/payoutfirst-embed.js`, `staging/pf-view.js`).
+- `scripts/attempt_checks.mjs` reads those three expressions and the view state that carries them, so
+  a gate that is pasted onto the wrong control fails a check instead of passing a grep.
+
 ## v1.0.52 - 2026-12-27
 
 - The attempt written down before a signature stored its hash as "32,84,116,...": the SDK answers

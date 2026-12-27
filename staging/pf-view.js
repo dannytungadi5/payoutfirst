@@ -254,7 +254,9 @@ const set = (sel, text) => { const el = $(sel); if (el && el.textContent !== tex
     set("[data-lock-hint]", lockWhy);
 
     reclaimBtn.hidden = !(state.phase === "expired" || state.phase === "locked" || state.phase === "reclaiming");
-    reclaimBtn.disabled = state.busy || state.phase !== "expired";
+    // an unanswered reclaim holds its own button off, and only that button: the lock has nothing to
+    // do with a reclaim that may be in flight
+    reclaimBtn.disabled = state.busy || state.phase !== "expired" || !!state.reclaimUnknown;
 
     claimBtn.disabled = state.busy || !state.canClaim;
 

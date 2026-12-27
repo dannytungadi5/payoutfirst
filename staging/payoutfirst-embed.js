@@ -256,14 +256,14 @@ function paint() {
     && !state.busy
     && !state.lockUnknown
     && !state.openAttempt
-    && !state.openClaim
-    && !state.openReclaim
     && !state.payment
     && quoteFresh
     && !quote.blocked
     && net > 0
     && (balance === null || quote.total <= balance + 1e-9);
-  const canClaim = held() && state.clock !== null && state.clock > 0 && !state.busy;
+  const canClaim = held() && state.clock !== null && state.clock > 0 && !state.busy
+    && !state.openClaim
+    && !state.openReclaim;
 
   view.update({
     phase: phase(),
@@ -280,6 +280,7 @@ function paint() {
     settled: settled(),
     lockAgain: !!state.lockAgain,
     lockUnknown: !!state.lockUnknown || !!state.openAttempt,
+    reclaimUnknown: !!state.openReclaim,
     canLock,
     canClaim,
     payment: state.payment,

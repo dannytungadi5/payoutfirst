@@ -109,5 +109,30 @@ check("the URL Horizon is asked for carries 64 hex, not a decimal list",
 check("an unanswered attempt with a passed time limit and complete history resolves to absent",
   res.absent.length === 1 && res.open.length === 0, JSON.stringify(res.open.map((a) => a.hashes)));
 
+/* The gates are only worth anything on the control they belong to. A gate that was pasted onto the
+ * lock button instead of the claim button reads as "done" in a source grep for the field name, so
+ * these read the expressions themselves and the view state that carries them. */
+const embedSrc = readFileSync(new URL("../staging/payoutfirst-embed.js", import.meta.url), "utf8");
+const viewSrc = readFileSync(new URL("../staging/pf-view.js", import.meta.url), "utf8");
+const blockOf = (src, startMarker, endMarker) => {
+  const i = src.indexOf(startMarker);
+  if (i < 0) return "";
+  const j = src.indexOf(endMarker, i);
+  return j < 0 ? src.slice(i, i + 400) : src.slice(i, j);
+};
+const canLockBlock = blockOf(embedSrc, "const canLock = walletsReady()", "const canClaim");
+const canClaimBlock = blockOf(embedSrc, "const canClaim = held()", "view.update({");
+check("the lock button is held off by an unanswered lock", /!state\.openAttempt/.test(canLockBlock));
+check("the lock button is NOT held off by a claim or a reclaim",
+  !/openClaim/.test(canLockBlock) && !/openReclaim/.test(canLockBlock), canLockBlock);
+check("the claim button is held off by an unanswered claim",
+  /!state\.openClaim/.test(canClaimBlock), canClaimBlock);
+check("the claim button is held off by an unanswered reclaim",
+  /!state\.openReclaim/.test(canClaimBlock), canClaimBlock);
+check("the view state carries the unanswered reclaim",
+  /reclaimUnknown: !!state\.openReclaim/.test(embedSrc));
+check("the reclaim button's own disabled condition reads it",
+  /reclaimBtn\.disabled = state\.busy \|\| state\.phase !== "expired" \|\| !!state\.reclaimUnknown/.test(viewSrc));
+
 console.log(failed ? failed + " check(s) failed" : "all attempt checks passed");
 process.exit(failed ? 1 : 0);
