@@ -17,6 +17,30 @@ const short = (a) => (a ? String(a).slice(0, 5) + "..." + String(a).slice(-4) : 
 
 const ROUTE_NAMES = { bank: "bank transfer", ewallet: "e-wallet", cash: "cash pickup", usdc: "keep as PFT" };
 
+/* Whether this page may offer a receipt for the payment on screen.
+ *
+ * A receipt is the record of one settlement. The link to it used to survive a move to another
+ * payment, so a payment still held by the escrow could sit under the words "The receipt for this
+ * payment" while the receipt that opened belonged to a different, already settled payment and read
+ * CHAIN-VERIFIED. A reader could only conclude the payment in front of them had settled. The offer
+ * therefore needs both facts: this payment settled, and a receipt built for this payment's own id. */
+export function receiptOffer({ status, viewingId, receiptId }) {
+  const settled = status === "CLAIMED" || status === "RECLAIMED";
+  const viewing = viewingId === null || viewingId === undefined ? "" : String(viewingId);
+  if (!settled || !viewing) return "none";
+  const built = receiptId === null || receiptId === undefined ? "" : String(receiptId);
+  if (!built) return "track";
+  return viewing === built ? "receipt" : "none";
+}
+
+/* What the link shows for that offer. Kept here, next to the rule, so a check drives the same words
+ * the page writes instead of matching them as text. */
+export function receiptLinkView({ offer, id, href }) {
+  if (offer === "receipt" && href) return { hidden: false, href, text: "The receipt for this payment" };
+  if (offer === "track") return { hidden: false, href: "./track.html?id=" + id, text: "Open payment " + id + " on Track" };
+  return { hidden: true, href: null, text: "The receipt appears here once this payment settles" };
+}
+
 /* The claim line, as a function so a check can run it. An earlier version built this sentence inside
  * the controller with a formatter that does not exist there: the ReferenceError it threw landed in the
  * claim's catch and turned a successful claim into "claim refused". A sentence built from numbers has

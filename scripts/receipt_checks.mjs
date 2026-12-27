@@ -69,5 +69,44 @@ check("the page's own lede describes both settlements, not only a claim",
 check("the embed carries no second copy of the receipt wording",
   !/paid .*to the legs|can be claimed after this check/.test(readFileSync(new URL("../staging/payoutfirst-embed.js", import.meta.url), "utf8")));
 
+/* The receipt link belongs to the payment on screen.
+ *
+ * It used to survive a move to another payment, so a payment the escrow still held could be shown
+ * under "The receipt for this payment" while the link opened a different, already settled payment's
+ * receipt, which read CHAIN-VERIFIED. The rule and the words are functions in staging/pf-view.js, so
+ * they are driven here rather than matched as text, and the page's own wiring is checked separately.
+ */
+const view = await import(new URL("../staging/pf-view.js", import.meta.url).href);
+const receiveSrc = readFileSync(new URL("../staging/receive.js", import.meta.url), "utf8");
+
+check("a payment the escrow still holds offers no receipt, whatever was built before",
+  view.receiptOffer({ status: "LOCKED", viewingId: 88, receiptId: 9 }) === "none");
+check("a settled payment with no receipt built yet points at Track",
+  view.receiptOffer({ status: "CLAIMED", viewingId: 9, receiptId: null }) === "track");
+check("a settled payment with its own receipt offers it",
+  view.receiptOffer({ status: "CLAIMED", viewingId: 9, receiptId: 9 }) === "receipt");
+check("a receipt built for another payment is not offered",
+  view.receiptOffer({ status: "CLAIMED", viewingId: 88, receiptId: 9 }) === "none");
+check("a reclaim follows the same rule",
+  view.receiptOffer({ status: "RECLAIMED", viewingId: 12, receiptId: 12 }) === "receipt");
+check("the same id as a number and as a string is the same payment",
+  view.receiptOffer({ status: "CLAIMED", viewingId: "9", receiptId: 9 }) === "receipt");
+check("with no payment on screen there is no offer",
+  view.receiptOffer({ status: "CLAIMED", viewingId: null, receiptId: 9 }) === "none");
+const hiddenView = view.receiptLinkView({ offer: "none", id: 88, href: "./receipt.html#r=x" });
+check("the link is hidden, not relabelled, when there is no offer",
+  hiddenView.hidden === true && hiddenView.href === null);
+const shownView = view.receiptLinkView({ offer: "receipt", id: 9, href: "./receipt.html#r=x" });
+check("the offered receipt keeps its own href",
+  shownView.hidden === false && shownView.href === "./receipt.html#r=x" && shownView.text === "The receipt for this payment");
+const trackView = view.receiptLinkView({ offer: "track", id: 9, href: null });
+check("track names the payment on screen", trackView.href === "./track.html?id=9" && /payment 9/.test(trackView.text));
+check("the page drops a receipt built for another payment",
+  /if \(state\.receipt && String\(state\.receipt\.id\) !== String\(p\.id\)\) state\.receipt = null;/.test(receiveSrc));
+check("the page clears it before it reads a new id",
+  /state\.claim = null;\n  state\.receipt = null;\n  paintReceiptLink\(null\);/.test(receiveSrc));
+check("the receipt link is written in one place",
+  (receiveSrc.match(/\$\("l-receipt"\)/g) || []).length === 1);
+
 console.log(failed ? failed + " check(s) failed" : "all receipt checks passed");
 process.exit(failed ? 1 : 0);

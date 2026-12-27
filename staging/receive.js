@@ -1,6 +1,6 @@
 import * as PF from "./pf-peer.js";
 import { stroopsFromDecimal } from "./pf-units.js";
-import { statusLabel } from "./pf-view.js";
+import { statusLabel, receiptOffer, receiptLinkView } from "./pf-view.js";
 import * as AT from "./pf-attempts.js";
 
 const $ = (id) => document.getElementById(id);
@@ -511,13 +511,14 @@ function renderPayment(p) {
   $("cl-dest").textContent = PF.short(p.dest);
   $("claim-links").hidden = false;
   $("l-track").href = "./track.html?id=" + p.id;
+  // The receipt belongs to one payment, so a card that moves to another id drops it before anything
+  // else is painted. What is left on screen is decided by the rule, never by what was there before.
+  if (state.receipt && String(state.receipt.id) !== String(p.id)) state.receipt = null;
   // "Check the receipt" used to open the empty checker, which fills its box with the sample receipt
   // for payment 109: the visitor asked about this payment and got a verdict about another one. The
   // link is built from this payment's own lock and settlement transactions, once per payment.
-  if (settled && state.receiptFor !== p.id) {
-    state.receiptFor = p.id;
-    buildReceiptLink(p);
-  }
+  paintReceiptLink(p);
+  if (settled && !state.receipt) buildReceiptLink(p);
   const claimable = p.status === "LOCKED" && p.recipient === (state.wallet && state.wallet.publicKey) && p.expiry > Date.now() / 1000;
   $("claim-do").hidden = false;
   $("claim-do").disabled = !claimable || !!state.openClaim;
@@ -559,16 +560,27 @@ function renderPayment(p) {
  * read from the contract and the two transactions, so the checker compares them with the chain
  * rather than with this page. If either transaction cannot be found, the link falls back to Track,
  * which builds the same receipt from the escrow's own events. */
-async function buildReceiptLink(p) {
-  // A receipt is a record of a settlement, so before the payment settles there is none to offer. The
-  // link is set with the words that describe it in one place, per state, so a label that promises a
-  // receipt can never sit on a link that opens the status page.
+/* The one place the receipt link is written. It shows a receipt only when the rule says this payment
+ * has one of its own; otherwise the link is hidden rather than left pointing at another payment. */
+function paintReceiptLink(p) {
   const link = $("l-receipt");
-  if (link && p.status !== "CLAIMED" && p.status !== "RECLAIMED") {
-    link.href = "./track.html?id=" + p.id;
-    link.textContent = "Payment " + p.id + " on Track (its receipt exists once it settles)";
-    return;
-  }
+  if (!link) return;
+  const offer = receiptOffer({
+    status: p && p.status,
+    viewingId: p && p.id,
+    receiptId: state.receipt && state.receipt.id,
+  });
+  const view = receiptLinkView({ offer, id: p && p.id, href: state.receipt && state.receipt.href });
+  link.hidden = view.hidden;
+  if (view.href) link.setAttribute("href", view.href);
+  else link.removeAttribute("href");
+  link.textContent = view.text;
+}
+
+async function buildReceiptLink(p) {
+  // A receipt is a record of a settlement, so before the payment settles there is none to offer, and
+  // the painter already says so. What is built here is stored with the id it was built for.
+  if (p.status !== "CLAIMED" && p.status !== "RECLAIMED") { paintReceiptLink(p); return; }
   try {
     const txs = await PF.findPaymentTxs(p);
     if (!txs.lock || !txs.settlement) throw new Error("the lock or the settlement transaction was not found");
@@ -596,12 +608,12 @@ async function buildReceiptLink(p) {
       lock_tx: txs.lock.hash,
       lock_ledger: txs.lock.ledger,
     };
-    $("l-receipt").href = location.origin + "/receipt#r=" + encodeURIComponent(JSON.stringify(receipt));
-    $("l-receipt").textContent = "The receipt for this payment";
+    state.receipt = { id: p.id, href: "./receipt.html#r=" + encodeURIComponent(JSON.stringify(receipt)) };
   } catch (e) {
-    $("l-receipt").href = "./track.html?id=" + p.id;
-    $("l-receipt").textContent = "Open payment " + p.id + " on Track";
+    // a receipt this page could not build is not offered at all; Track still reads the same payment
+    state.receipt = null;
   }
+  paintReceiptLink(p);
 }
 
 let statusPoll = null;
@@ -622,9 +634,10 @@ function watchStatus() {
 async function readClaimById(id) {
   if (!id) return;
   say($("claim-log"), "reading payment #" + id + " from the contract...");
-  // a claim outcome belongs to one payment: reading another must not inherit it
+  // a claim outcome and a receipt both belong to one payment: reading another must not inherit either
   state.claim = null;
-  state.receiptFor = null;
+  state.receipt = null;
+  paintReceiptLink(null);
   try {
     const p = await PF.readPayment(id);
     renderPayment(p);
@@ -635,6 +648,7 @@ async function readClaimById(id) {
     $("claim-kv").hidden = true;
     $("claim-do").hidden = true;
     $("claim-links").hidden = true;
+    paintReceiptLink(null);
   }
 }
 

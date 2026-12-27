@@ -66,6 +66,10 @@ check("a BelowFloor with no address in the text is named as the floor, not as a 
   /below the floor/.test(belowFloor) && !/balance/i.test(belowFloor), belowFloor);
 check("a leg floor with no address in the text is named the same way",
   /floor that leg was given/.test(mod.explainContractError("Error(Contract, #19)", { knownOrigin: "escrow" })));
+check("the floor refusal prints the name the judge page promises",
+  /refused the lock with BelowFloor/.test(belowFloor), belowFloor);
+check("the leg floor prints its own name",
+  /refused the lock with LegBelowFloor/.test(mod.explainContractError("Error(Contract, #19)", { knownOrigin: "escrow" })));
 const accountRefusal = mod.explainContractError("Error(Contract, #4)", { knownOrigin: "account" });
 check("a named account refusal still gets its sentence",
   /limit for this period/.test(accountRefusal) && /account contract error 4/.test(accountRefusal), accountRefusal);
