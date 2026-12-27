@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.78 - 2026-12-28
+
+- On a 390px screen the pilot's price table broke ordinary labels inside words: "Bank transfer
+  (simulated)" read "Bank transf er (simul ated)". The base rule lets every cell break anywhere, which
+  is what a transaction hash needs and what a label does not. In the narrow-screen block of
+  `staging/pilot.html` and `staging/pilot/differentiation.html`, cells that are not `.mono` keep their
+  words whole; hash cells still break, and the table's width and its scroll wrapper are unchanged. The
+  muted prose under the table uses `break-word` instead of `anywhere`, so "channel_bps" moves to the
+  next line instead of splitting.
+
 ## v1.0.77 - 2026-12-28
 
 - `/account` was served with no Content-Security-Policy while every page that signs had one, and three
