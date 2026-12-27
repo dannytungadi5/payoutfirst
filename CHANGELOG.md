@@ -1,5 +1,39 @@
 # Changelog
 
+## v1.0.59 - 2026-12-27
+
+- A lock refused by the floor said nothing about the floor: the number came back from a simulation
+  whose text did not name the contract, so it was read as an unknown origin and the page sent the
+  reader to check a balance that was fine. The lock's own refusals now carry the escrow as their
+  origin, on both the page and the drop-in (`staging/pf-peer.js`, `staging/payoutfirst-embed.js`).
+- The judge page's receipt link pointed at one host by name, so the evidence opened somewhere other
+  than the host being read. It is relative now, and opens the receipt on whichever host served the
+  page (`staging/judge.html`).
+- `/reconcile` offered a way back to "staging" on the production host; it says production
+  (`staging/reconcile.html`).
+- The wallet's "ready: N PFT to lock with" line was written once, when the wallet was funded, and
+  kept offering that number after a lock had spent part of it. It is rewritten with the balance the
+  page reads, and says there is nothing left to lock with when the wallet is empty (`staging/send.js`).
+- `/send` printed the claim link for every payment, including one already claimed or reclaimed,
+  where a claim link can only be refused. The row is the link while there is something to claim and
+  a sentence about the payment's state once there is not (`staging/send.js`).
+- The receipt's numbers carried no units: net and fee are stroops and each leg is basis points, and
+  a bare 10000 next to a bare 50000 invites a misreading. Each row prints its unit
+  (`staging/receipt.js`).
+- `/receive` promised "The receipt for this payment" before there was a settlement to receipt. The
+  link and its words are now set together per state, so a receipt is offered only once one exists
+  (`staging/receive.js`).
+- The control that clears this browser is labelled with what it clears, and says that a transaction
+  the page is still unsure about stays written down on purpose so it can be read back
+  (`staging/send.html`).
+- The three proof links on the front page wrapped one link onto a line of its own; they sit on one
+  row of three, and stack one per line when there is no room (`staging/index.html`).
+- The walkthrough named a fixed PFT balance as something a reader should expect; the figure depends
+  on the wallet, so it no longer states one (`staging/judge.html`). A stray full stop in the middle
+  of a sentence on the policy page is a comma (`staging/policy.html`).
+- The faucet checks signed with a key that was committed to the repository; they make one per run
+  (`scripts/faucet_checks.mjs`).
+
 ## v1.0.58 - 2026-12-27
 
 - `/receipt`'s verdict said the escrow "paid X to <payout address>" for every settlement, and it still
