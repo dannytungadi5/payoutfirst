@@ -165,6 +165,7 @@ async function createWalletWork(note, live) {
   } else {
     note("the wallet exists but the faucet has not sent PFT yet. It sends 0.15 PFT once per address and rate-limits by network, so it can refuse for a few minutes: press Retry funding.", "bad");
   }
+  if (!live()) return;
   card("c-wallet", "done");
   // the wallet exists now, so the button that makes one has done its job: leaving it on screen
   // offers a second wallet to someone who already has one
@@ -185,6 +186,8 @@ async function createWallet() {
     await Promise.race([createWalletWork(note, live), walletBudget()]);
   } catch (e) {
     if (!live()) return;
+    // this run is over: the work behind the budget keeps going, and it must not speak again
+    walletRuns += 1;
     say($("wallet-log"), PF.readableError(e), "bad");
     // the key was made before the funding step could fail, so the wallet exists either way: the
     // button that makes one has done its job, and Retry funding is the one that applies now.
