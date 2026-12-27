@@ -95,7 +95,7 @@
   <p>No key and no setup:</p>
   <pre><code>python3 scripts/policy_read.py CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M</code></pre>
   <p><a href="./account.html">Run the account side yourself: make a passkey and deploy an account with it in this browser, and see the lock and the claim that settled a payment through it</a>.</p>
-  <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>. This build has one policy account, the one named above: its last settlement is payment 12, locked with the account as the recipient and claimed with the account's passkey, and the receipt for it is <a href="./receipt-12-v2.json">receipt-12-v2.json</a>, which <code>scripts/verify_receipt.py</code> reads as VALID.</p>
+  <p class="fine">The spec another project would need to reuse the account is <code>docs/policy-account.md</code>. This build has one policy account, the one named above: its last settlement is payment 113, locked with the account as the recipient and claimed with the account's passkey, and the receipt for it is <a href="./receipt-113-v2.json">receipt-113-v2.json</a>, which <code>scripts/verify_receipt.py</code> reads as VALID. Payment 110, the settlement before it, has its own receipt in the same form. Payment 12, which earlier versions of this page showed, belongs to the account this build replaced (<code>CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU</code>), settled in ledger 6464971; it is not a settlement of the account above and <code>policy.json</code> does not record it.</p>
 </main>
 
 <script type="module">

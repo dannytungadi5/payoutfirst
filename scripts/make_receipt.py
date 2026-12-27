@@ -93,7 +93,10 @@ def main():
         "net": str(view["net_amount"]),
         "fee": str(view["fee"]),
         "payout_address": view["dest"] if isinstance(view["dest"], str) else str(view["dest"]),
-        "payout_id": view["dest_muxed_id"],
+        # The escrow records the payout id the lock was bound to; the muxed id on the destination is a
+        # different number and is usually zero. A receipt that carried the muxed id named 0 for a
+        # payment whose escrow record says 1336471718852391197, and verify_receipt refused it.
+        "payout_id": str(record.get("payout_id") or view.get("dest_muxed_id") or "") if (record.get("payout_id") or view.get("dest_muxed_id")) else "",
         "legs": [
             {"to": leg["to"] if isinstance(leg["to"], str) else str(leg["to"]),
              "bps": int(leg["bps"])}

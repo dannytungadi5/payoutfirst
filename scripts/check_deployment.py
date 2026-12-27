@@ -83,7 +83,14 @@ def note_not_checked(what, url, error):
     print("  NOT CHECKED  " + line)
 
 
-SITE = "https://payoutfirst-b-staging.pages.dev"
+# The host this build is served from. The default is production, because the check exists to answer
+# "is what people are reading this tree?"; a staging host answers a different question and used to be
+# the default, which made a clean clone of a release fail while production matched. PF_SITE or
+# --site=<url> points it elsewhere.
+SITE = os.environ.get("PF_SITE", "https://payoutfirst.pages.dev")
+for _arg in sys.argv[1:]:
+    if _arg.startswith("--site="):
+        SITE = _arg.split("=", 1)[1].rstrip("/")
 BUILD = os.path.join(ROOT, "staging", "build.json")
 README = os.path.join(ROOT, "README.md")
 JUDGE = os.path.join(ROOT, "staging", "judge.html")
@@ -635,6 +642,7 @@ def main():
                 if str(case.get("status", "")).upper() == "FAILED" and case.get("hash"):
                     expected_fail.add(case["hash"])
 
+    print("site                ", SITE)
     print("network             ", manifest["network"], "·", manifest["network_passphrase"])
     for key in ("escrow_contract", "account_contract", "token_contract"):
         entry = manifest.get(key, {})

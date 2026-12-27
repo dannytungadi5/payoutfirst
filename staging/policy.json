@@ -6,24 +6,24 @@
   "escrow": "<Address [type=CONTRACT, address=CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP]>",
   "how_to_recompute": "python3 scripts/policy_read.py CDIOWU4LNFWTV7GT5VNUKADH47NKQYOLZEPORPDZKGX6IAQ2ZWVIJS3M",
   "last_receipt": {
-    "payment_id": 110,
-    "net": "20000000",
-    "fee": "250000",
+    "payment_id": 113,
+    "net": "1000000",
+    "fee": "12500",
     "destination": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
-    "settlement_tx": "96a820411052421bce4aba9a2030bdf1216822761b50cb623ada5242f01c4385",
-    "lock_tx": "fec755f9696f4bd26ac80aabd803f6c4f61693fd8112cd872654baf5cfb05273",
-    "at": "2026-12-27T18:49:00Z",
-    "receipt": "receipt-110-v2.json"
+    "settlement_tx": "5ec96c15b033e0beb1178e76a6128f8dfd3f7b0201bcaf452161759126b6dba4",
+    "lock_tx": "b872644be78edce221f2f4e9ca144898698b05b5583c59400d57e20e87b36341",
+    "at": "2026-12-27T21:33:00Z",
+    "receipt": "receipt-113-v2.json"
   },
   "limit": 2000000000,
   "origin": "https://payoutfirst.pages.dev",
   "period": {
-    "spent": 20000000,
+    "spent": 22000000,
     "started_at": 1798397310
   },
   "period_len": 86400,
-  "read_at_ledger": 6474738,
-  "read_at_utc": "2026-12-27T18:49:10Z",
+  "read_at_ledger": 6477487,
+  "read_at_utc": "2026-12-27T22:38:33Z",
   "rp_id_hash": "5a162ce6e7ff3575275af3a673a70172622ae48a21422dfc255c32f7a86d054f",
   "signer": "049f1cae3fd80a0407f3fec973a92d23b85bf87d72c7563bc598a6660e8d9cee0ebad82c7c46d0b6b9c36f4041ee9e33562a9bd03635d9bf0c4ac55564d4a1c247"
 }

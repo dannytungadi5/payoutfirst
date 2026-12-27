@@ -9,26 +9,24 @@
     "net": "20000000",
     "fee": "250000",
     "payout_address": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
-    "payout_id": "",
+    "payout_id": "4462498109496464440",
     "legs": [
       {
         "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
-        "bps": 10000,
-        "min_net": "0"
+        "bps": 10000
       }
     ],
     "channel": "bank",
-    "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
+    "asset": "PFT",
     "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
     "settlement_kind": "claim",
     "settlement_tx": "96a820411052421bce4aba9a2030bdf1216822761b50cb623ada5242f01c4385",
     "settlement_ledger": 6474736,
-    "claim_closed_at": "2026-12-27T18:49:00Z",
-    "lock_tx": "fec755f9696f4bd26ac80aabd803f6c4f61693fd8112cd872654baf5cfb05273",
-    "lock_ledger": 6474734
+    "settlement_closed_at": "2026-12-27T18:49:00Z",
+    "claim_closed_at": "2026-12-27T18:49:00Z"
   },
-  "signature": "d069ec852a14db7da961bc34da507dd5c91800243c6b533ccd9c40b4fd28901e15d2593dc360171b0a1eb7157d7b2068f2d3bd98a03ba42f9b21f405f3cfcf4d",
+  "signature": "f7978add2d4cf6473d62ff4aa3e23a3f33b3f802ff109af6cc12c958e022cc410387624b079f85a838503b13ad1994fff34efdeca90da11ce0c7b0953f440aaf",
   "signer_public_key": "049f1cae3fd80a0407f3fec973a92d23b85bf87d72c7563bc598a6660e8d9cee0ebad82c7c46d0b6b9c36f4041ee9e33562a9bd03635d9bf0c4ac55564d4a1c247",
-  "signer_kind": "secp256r1-webauthn",
-  "canonicalization": "json-sorted-sha256"
+  "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
+  "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
 }
