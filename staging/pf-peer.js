@@ -1,5 +1,5 @@
 import { explainContractError } from "./pf-errors.js";
-import { recordAttempt, settle as settleAttempt } from "./pf-attempts.js";
+import { recordAttempt, settle as settleAttempt, verdictOfGetTransaction } from "./pf-attempts.js";
 import { stroopsFromAmount } from "./pf-units.js";
 
 /* PayoutFirst - the machinery behind the two peer pages.
@@ -286,9 +286,26 @@ export async function sendSigned(prepared, attempt = null) {
   let got = await server.getTransaction(sent.hash);
   for (let i = 0; i < 40 && got.status === "NOT_FOUND"; i++) {
     await sleep(1000);
-    got = await server.getTransaction(sent.hash);
+    try { got = await server.getTransaction(sent.hash); }
+    catch (e) {
+      // a read that fails inside the wait is not an answer either: the transaction may be on its way
+      const err = new Error("the send was accepted by the network, but this page could not read the transaction back: " + horizonErrorText(e) + ". It may still land, so nothing here will call it failed and nothing will send a second one.");
+      err.unknown = true;
+      if (attempt) settleAttempt(attempt.id, "pending", { why: "the read of the transaction failed after the send was accepted" });
+      throw err;
+    }
   }
-  if (got.status !== "SUCCESS") {
+  const verdict = verdictOfGetTransaction(got.status);
+  if (verdict.state === "unknown") {
+    // forty seconds of NOT_FOUND is not a failure: the transaction is either on its way or was never
+    // accepted, and this page cannot tell which, so the attempt stays open and the controls stay off
+    const err = new Error("the network accepted this send but the ledger did not show the transaction within forty seconds. It may still land, so this page will not call it failed and will not send a second one: the written-down attempt is checked against the ledger's history.");
+    err.unknown = true;
+    err.hash = sent.hash;
+    if (attempt) settleAttempt(attempt.id, "pending", { why: "the transaction was not in the ledger forty seconds after the send" });
+    throw err;
+  }
+  if (!verdict.successful) {
     // A failed transaction carries the contract's own number in its result. Without it three very
     // different refusals (a destination that does not exist, legs that do not add to 10000, a fee
     // over the ceiling) all read as "failed", which tells the reader nothing they can act on.

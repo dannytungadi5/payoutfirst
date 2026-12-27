@@ -31,6 +31,11 @@ const state = {
   saidAttempt: null,
   // the page's own reasons for keeping the lock button off, kept here so one painter owns the button
   lockBlocked: true,
+  // which written-down attempt raised lockUnknown, so only that attempt's verdict can clear it
+  lockUnknownFor: null,
+  // false until this tab has read the written-down attempts: a tab that has not looked yet cannot
+  // say that nothing is in flight, so it does not offer a lock
+  attemptsKnown: false,
   // the interval that watches an unanswered attempt, started when one appears rather than at load
   attemptPoll: null,
   poll: null,
@@ -599,6 +604,12 @@ async function lock() {
     // payment: the sentence says to read the status first, so the controls are turned off here and
     // the read that answers it (this page polls every few seconds) is what turns them back on
     state.lockUnknown = !!(e && e.unknown);
+    // the flag is raised against the attempt that was written down for this press, so a verdict
+    // about some other attempt can never release it
+    if (state.lockUnknown) {
+      const mine = AT.attemptsFor({ side: "lock", contract: PF.CFG.escrow, network: PF.CFG.passphrase }).slice(-1)[0];
+      state.lockUnknownFor = mine ? mine.id : null;
+    }
     paintLockControls();
     // the attempt was written down before the signature, so it is read from storage here: a page
     // that only remembered a flag in this tab would forget the press on reload
@@ -616,6 +627,16 @@ function paintLockControls() {
   // Nothing on this card may start a lock while a lock may be in flight. The attempt is read from
   // storage, so this holds after a reload; the sentence beside the button says what would open it.
   const open = state.openLock || null;
+  // A tab that has not read the record yet, or one whose storage is broken, does not know whether an
+  // earlier send is still unanswered. Not knowing is not permission: the button waits.
+  if (!state.attemptsKnown || AT.storageProblem()) {
+    if (again) { again.hidden = true; again.disabled = true; }
+    if (normal) {
+      normal.hidden = false; normal.disabled = true;
+      normal.textContent = AT.storageProblem() ? "Storage is unreadable, so this page cannot check for an earlier send" : "Checking whether an earlier send is still unanswered";
+    }
+    return;
+  }
   if (state.lockUnknown || open) {
     if (again) { again.hidden = true; again.disabled = true; }
     if (normal) {
@@ -624,7 +645,9 @@ function paintLockControls() {
     }
     return;
   }
-  if (normal && normal.textContent === "A lock of yours has no answer yet") normal.textContent = "Lock and pay";
+  if (normal && (normal.textContent === "A lock of yours has no answer yet"
+    || normal.textContent === "Checking whether an earlier send is still unanswered"
+    || normal.textContent === "Storage is unreadable, so this page cannot check for an earlier send")) normal.textContent = "Lock and pay";
   if (state.lockAgain) {
     if (normal) { normal.hidden = true; normal.disabled = true; }
     if (again) { again.hidden = false; again.disabled = false; again.textContent = "Simulate and sign again"; }
@@ -657,6 +680,7 @@ async function refreshAttempts() {
     $("reclaim").disabled = true;
     $("reclaim").textContent = "A reclaim of yours has no answer yet";
   }
+  state.attemptsKnown = true;
   paintLockControls();
   ensureAttemptPoll();
   if (state.openLock) {
@@ -664,6 +688,15 @@ async function refreshAttempts() {
     return state.openLock;
   }
   const last = AT.attemptsFor(Object.assign({ side: "lock" }, where)).slice(-1)[0];
+  // The flag that held the button is released by the verdict on the attempt it was raised for, and
+  // by nothing else. Unknown keeps holding, a verdict about another attempt keeps holding, and a
+  // landed one keeps holding as well: the lock did happen, so a second one is what must not be
+  // offered. Only "it did not land" lets the button and the sentence agree again.
+  if (state.lockUnknown && !AT.stillHeld(state.lockUnknownFor, last)) {
+    state.lockUnknown = false;
+    state.lockUnknownFor = null;
+    paintLockControls();
+  }
   if (last && last.state !== "pending" && last.state !== "refused" && state.saidAttempt !== last.id) {
     state.saidAttempt = last.id;
     say($("ans-log"), AT.resolutionSentence(last), "good");
@@ -1046,6 +1079,12 @@ async function boot() {
   // storage and asked about, so a reload lands on the same "unknown" the last visit ended on.
   await refreshAttempts();
   ensureAttemptPoll();
+  // an attempt written down in another tab is this tab's business too: without this, a second tab
+  // that loaded before the send would keep offering a lock it knows nothing about
+  window.addEventListener("storage", (ev) => {
+    if (ev.key && ev.key !== "pf.attempts.v1") return;
+    refreshAttempts().catch(() => {});
+  });
   $("create").addEventListener("click", createWallet);
   // the second attempt is a press of its own: nothing is simulated, signed or sent before it
   if ($("lock-again")) $("lock-again").addEventListener("click", () => {

@@ -29,11 +29,21 @@
 const KEY = "pf.attempts.v1";
 const KEEP = 40;
 
+/* Storage that cannot be read is not storage with nothing in it. The difference is the whole guard:
+ * "no attempts" is what lets a button open, so a broken read has to be said out loud and has to hold
+ * the controls, never be mistaken for a clean slate. */
+let STORAGE_PROBLEM = null;
+export function storageProblem() { return STORAGE_PROBLEM; }
+
 function readAll() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || "[]");
-    return Array.isArray(raw) ? raw.filter((a) => a && Array.isArray(a.hashes)) : [];
-  } catch (e) { return []; }
+    if (!Array.isArray(raw)) throw new Error("the record is not a list");
+    return raw.filter((a) => a && Array.isArray(a.hashes));
+  } catch (e) {
+    STORAGE_PROBLEM = "this browser's storage could not be read, so this page cannot tell whether a send of yours is still unanswered. Nothing here will open a button until it can be read again.";
+    return [];
+  }
 }
 
 function writeAll(list) {
@@ -41,7 +51,15 @@ function writeAll(list) {
   // flight, and dropping it would quietly release the control it holds.
   const open = list.filter((a) => a.state === "pending");
   const closed = list.filter((a) => a.state !== "pending").slice(-Math.max(0, KEEP - open.length));
-  try { localStorage.setItem(KEY, JSON.stringify(open.concat(closed))); } catch (e) { /* the page still works */ }
+  const body = JSON.stringify(open.concat(closed));
+  try {
+    localStorage.setItem(KEY, body);
+    // written and read back: a store that silently drops the write is the same as no store at all,
+    // and this record is the only thing standing between a reader and a second send
+    if (localStorage.getItem(KEY) !== body) throw new Error("the write did not stay");
+  } catch (e) {
+    STORAGE_PROBLEM = "this browser's storage refused the record of this send. Nothing will be signed here until it can be written, because an attempt that is not written down cannot be checked afterwards.";
+  }
 }
 
 function update(id, patch) {
@@ -86,6 +104,9 @@ export function recordAttempt({ side, contract, network, paymentId, quoteHash, a
     why: "nothing has been read back yet",
   };
   const list = readAll(); list.push(attempt); writeAll(list);
+  // fail-closed at the only moment it can be: this runs before the signature, so refusing here
+  // means nothing is signed without a record that can be checked later
+  if (STORAGE_PROBLEM) throw new Error(STORAGE_PROBLEM);
   return attempt;
 }
 
@@ -202,6 +223,31 @@ export async function resolveAttempts({ contract, network, horizon }) {
   }
   out.open = openAttempts({ contract, network });
   return out;
+}
+
+/* What the network's answer about one transaction means. NOT_FOUND after any amount of waiting is
+ * not a failure and not a landing: it is the absence of an answer, and treating it as "landed and
+ * failed" is how a first transaction that is still on its way gets a second one built beside it. */
+export function verdictOfGetTransaction(status) {
+  const s = String(status == null ? "" : status);
+  if (s === "SUCCESS") return { state: "landed", successful: true };
+  if (s === "FAILED") return { state: "landed", successful: false };
+  return { state: "unknown" };
+}
+
+/* Whether a flag raised by a send whose answer never came still holds its control.
+ *
+ * It is cleared only by the answer to that same attempt: the flag was raised for one written-down
+ * attempt, and a verdict about any other attempt (or no verdict at all) leaves it holding. A landed
+ * attempt keeps it holding too: the lock did happen, so a second lock for that payment is the one
+ * thing the button must not offer. Absent is the only verdict that releases it. */
+export function stillHeld(flagFor, lastAttempt) {
+  if (!lastAttempt) return true;
+  if (lastAttempt.state === "pending") return true;
+  // a flag that does not name the attempt it belongs to cannot be matched to any verdict, so nothing
+  // releases it: fail-closed beats a button that opens on a guess
+  if (!flagFor || lastAttempt.id !== flagFor) return true;
+  return lastAttempt.state !== "absent";
 }
 
 /* What the page says while an attempt is unresolved, and what it says once it is answered. The

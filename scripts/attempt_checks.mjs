@@ -192,5 +192,61 @@ const good = await mod.resolveAttempts({ contract: "CD", network: "net", horizon
 check("a complete history still reaches absent",
   good.absent.length === 1 && good.unknown.length === 0, JSON.stringify({ u: good.unknown.length, a: good.absent.length }));
 
+/* The flag a send raises is released only by the verdict on that same attempt: absent releases it,
+ * unknown keeps it, another attempt's verdict keeps it, and a landed one keeps it too. */
+const { stillHeld } = mod;
+const A = { id: "a1", state: "absent" };
+const P = { id: "a1", state: "pending" };
+const L = { id: "a1", state: "landed" };
+const OTHER = { id: "a2", state: "absent" };
+check("the same attempt, proved not to have landed, releases the flag", stillHeld("a1", A) === false);
+check("an unresolved attempt keeps the flag", stillHeld("a1", P) === true);
+check("a verdict about another attempt keeps the flag", stillHeld("a1", OTHER) === true);
+check("a landed attempt keeps the flag: no second lock for that payment", stillHeld("a1", L) === true);
+check("no verdict at all keeps the flag", stillHeld("a1", null) === true);
+check("an attempt with no id of its own is not released by any verdict", stillHeld(null, A) === true);
+check("send.js releases the flag only through that rule",
+  /!AT\.stillHeld\(state\.lockUnknownFor, last\)/.test(readFileSync(new URL("../staging/send.js", import.meta.url), "utf8")));
+check("send.js raises the flag against the attempt it wrote down",
+  /state\.lockUnknownFor = mine \? mine\.id : null;/.test(readFileSync(new URL("../staging/send.js", import.meta.url), "utf8")));
+
+/* The network's answer about one transaction: NOT_FOUND is not a failure, and calling it one is how
+ * a first transaction that is still on its way gets a second one built beside it. */
+const { verdictOfGetTransaction, storageProblem } = mod;
+check("SUCCESS is landed and successful", verdictOfGetTransaction("SUCCESS").state === "landed"
+  && verdictOfGetTransaction("SUCCESS").successful === true);
+check("FAILED is landed and failed, which is not unknown",
+  verdictOfGetTransaction("FAILED").state === "landed" && verdictOfGetTransaction("FAILED").successful === false);
+check("NOT_FOUND is unknown, never landed", verdictOfGetTransaction("NOT_FOUND").state === "unknown");
+check("an empty or missing status is unknown", verdictOfGetTransaction("").state === "unknown"
+  && verdictOfGetTransaction(null).state === "unknown" && verdictOfGetTransaction(undefined).state === "unknown");
+
+/* Storage that cannot be written is not a record: the attempt must refuse to exist rather than let a
+ * signature happen with nothing written down. */
+const goodStore = globalThis.localStorage;
+globalThis.localStorage = { getItem: () => null, setItem: () => { throw new Error("quota"); }, removeItem: () => {} };
+let threw = null;
+try { recordAttempt({ side: "lock", contract: "CS", network: "net", prepared: { hash: () => new Uint8Array(32).fill(1), timeBounds: { minTime: "0", maxTime: "1" } } }); }
+catch (e) { threw = e; }
+check("a store that refuses the write makes the attempt refuse to exist", !!threw);
+check("and the page is told storage is the problem", !!storageProblem());
+
+globalThis.localStorage = { getItem: () => "{not json", setItem: () => {}, removeItem: () => {} };
+const corrupt = attemptsFor({ contract: "CS", network: "net" });
+check("a store that cannot be read is not read as an empty one", corrupt.length === 0 && !!storageProblem());
+globalThis.localStorage = goodStore;
+
+/* The tab that has not read the record yet, and the tab where another one wrote it, are both cases
+ * where the lock button must not be offered. */
+const sendNow = readFileSync(new URL("../staging/send.js", import.meta.url), "utf8");
+check("the lock waits until this tab has read the written-down attempts",
+  /if \(!state\.attemptsKnown \|\| AT\.storageProblem\(\)\)/.test(sendNow)
+  && /state\.attemptsKnown = true;/.test(sendNow));
+check("a send written down in another tab reaches this one",
+  /window\.addEventListener\("storage"/.test(sendNow) && /refreshAttempts\(\)\.catch/.test(sendNow));
+check("the peer never settles a NOT_FOUND as landed",
+  /verdictOfGetTransaction\(got\.status\)/.test(readFileSync(new URL("../staging/pf-peer.js", import.meta.url), "utf8"))
+  && !/if \(got\.status !== "SUCCESS"\) \{/.test(readFileSync(new URL("../staging/pf-peer.js", import.meta.url), "utf8")));
+
 console.log(failed ? failed + " check(s) failed" : "all attempt checks passed");
 process.exit(failed ? 1 : 0);

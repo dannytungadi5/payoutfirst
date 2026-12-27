@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- On `/send`, a send whose answer never came raised a flag that held the lock button, and nothing
+  ever released it: when that same attempt was later proved not to have landed, the sentence said so
+  while the button stayed off. The flag now names the attempt it was raised for, and only that
+  attempt's verdict can clear it: "did not land" releases it, while unknown, a verdict about another
+  attempt, or a landed attempt keeps it holding (`staging/send.js`, `staging/pf-attempts.js`).
+
 ## v1.0.55 - 2026-12-27
 
 - The watch on an unanswered attempt started only on a load that already found one, so a send that

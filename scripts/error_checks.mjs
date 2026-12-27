@@ -172,8 +172,10 @@ check("send.js: the gate is the written-down attempt, read from storage",
   /const open = state\.openLock \|\| null;/.test(paintBlock)
   && /AT\.openAttempts\(/.test(sendSrc));
 check("send.js: a successful status read does not clear the gate",
-  !/state\.lockUnknown = false/.test(sendSrc)
-  && /if \(state\.lockUnknown \|\| state\.openLock\) await refreshAttempts\(\);/.test(sendSrc));
+  /if \(state\.lockUnknown \|\| state\.openLock\) await refreshAttempts\(\);/.test(sendSrc));
+check("send.js: the flag is cleared only by that attempt's own verdict",
+  (sendSrc.match(/state\.lockUnknown = false/g) || []).length === 1
+  && /if \(state\.lockUnknown && !AT\.stillHeld\(state\.lockUnknownFor, last\)\) \{\n    state\.lockUnknown = false;/.test(sendSrc));
 check("send.js: an unknown send reads the attempt back instead of trusting a flag",
   /if \(state\.lockUnknown\) await refreshAttempts\(\);/.test(sendSrc));
 check("send.js: the attempt is read before the page offers a lock",
