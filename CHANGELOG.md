@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.0.75 - 2026-12-28
+
+- `/policy` showed the SDK's own printing of an address where an address belongs: `staging/policy.json`
+  carried `<Address [type=CONTRACT, address=CA7HPFOA…]>` for the escrow and the same form for the
+  allowlist, because `scripts/policy_read.py` printed `str()` of the value. The script now converts both
+  through `plain_contract_value()`, so it prints strkeys, and `policy.json` is taken from that read
+  again: escrow `CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP`, allowlist the one payout
+  address, everything else unchanged at ledger 6477827.
+- On a 390px screen the two label/value tables on that page squeezed the label column until a monospace
+  uppercase label broke one letter per line. Below 600px each row stacks, label above value.
+- `check_policy_values()` rejects a string value in `policy.json` that carries the debug form and any
+  file in `staging/` that prints one; `check_policy_read_output()` runs `scripts/policy_read.py` and fails
+  if its output carries the debug form or disagrees with `policy.json` on the escrow, the allowlist or the
+  limit. The offline half runs in `scripts/check_evidence.py`, so CI runs it on every push.
+- `/pilot` and `/pilot/differentiation` keep their wide tables scrolling sideways inside their own boxes,
+  with the hint they already print; those tables are comparisons, not label/value pairs, so stacking them
+  would lose the comparison.
+
 ## v1.0.74 - 2026-12-28
 
 - The front page's "Two functions" card linked payment 12's claim, made through the account this build
