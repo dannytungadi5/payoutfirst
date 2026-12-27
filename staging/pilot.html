@@ -44,6 +44,13 @@
        "Bank transfer (simulated)" was breaking mid-word ("transf er") because the base rule lets
        every cell break anywhere. Cells marked .mono keep that, so a transaction hash still wraps. */
     .doc td:not(.mono) { overflow-wrap: normal; word-break: normal; }
+    /* the same for the prose: a paragraph inherits .doc's anywhere, so <code>channel_bps</code> was
+       splitting across lines. break-word moves the word whole and still breaks something longer
+       than the column, which is what an address in a sentence needs. */
+    .doc p, .doc li { overflow-wrap: break-word; }
+    /* a <code> in a sentence is set to break-all for the hash-like ones; in prose that splits
+       "channel_bps" mid-word, so inside a paragraph or a list item it keeps its words whole */
+    .doc p code, .doc li code { word-break: normal; overflow-wrap: break-word; }
     .tablewrap table { min-width: 560px; }
     .scrollhint { display: block; color: var(--muted); font-size: 12px; margin: 0 0 10px; }
   }
