@@ -64,7 +64,7 @@
     <button id="sample-bad">Try a tampered one</button>
     <button id="sample-chain">Try a real chain receipt</button>
   </div>
-  <p class="fine">The first two buttons load a signed receipt and check its signature as well as the chain: one is genuine, and the other has one value changed after it was signed, so its signature no longer covers it. The third loads a v1 receipt, which names neither the asset it paid nor the settlement that closed it: this page refuses it by name and asks for a v2 receipt, the same answer the verifier gives. The last loads a chain receipt from a real payment, which carries no signature at all and is checked only against the escrow contract and the two transactions it names. That difference is the point of the two kinds, not a gap in one of them.</p>
+  <p class="fine">The first button loads a genuine v2 receipt and checks its signature as well as the chain. The second loads a v1 receipt, which names neither the asset it paid nor the settlement that closed it: this page refuses it by name and asks for a v2 receipt, the same answer the verifier gives. The third loads the same v2 receipt with one value changed after it was signed, so its signature no longer covers it. The last loads a chain receipt from a real payment, which carries no signature at all and is checked only against the escrow contract and the two transactions it names. That difference is the point of the two kinds, not a gap in one of them.</p>
   <div class="row">
     <select id="tamper-field" aria-label="Which field to change">
       <option value="net">net</option>

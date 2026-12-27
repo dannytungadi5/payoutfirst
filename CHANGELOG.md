@@ -2,6 +2,11 @@
 
 # Changelog
 
+## v1.0.39 - 2026-12-27
+
+- The pilot page widened past the phone it was read on: the escrow id in section 4 is one 56-character token, and with the page's default wrapping it could not break, so at 390px the document laid out at 506px and the browser scaled the whole page down. Long tokens now break inside their column, so the page stays at the width it is given (`staging/pilot.html`).
+- The receipt page's sentence about its own buttons named the wrong order: it said the third button loads a v1 receipt while the v1 button is the second. The words now follow the buttons, and the buttons are unchanged (`staging/receipt.html`).
+
 ## v1.0.38 - 2026-12-27
 
 - With the payout id read from the right field, the chain receipt on this page had one line left to fix: it carries no payout id, while the contract records one, so comparing the two failed a receipt that claims nothing. A chain receipt is built from the contract and carries only the fields it shows, so one that names no payout id now says what the contract records instead of failing; a signed receipt still has to carry it, because there it is part of what was signed (`staging/receipt.js`).
