@@ -119,16 +119,32 @@ export function decideAttempt(attempt, seen) {
     return { state: "unknown", why: "the transaction carries no time limit this page can check, so nothing can prove it will never land" };
   }
   if (!history) return { state: "unknown", why: "the ledger's own history could not be read" };
-  if (!(Number(history.latestCloseTime) > maxTime)) {
+  // Coverage has to be proved, never assumed. Every field below is a fact that must be present and
+  // readable; a missing field used to skip its test, and skipping every test ended in "it did not
+  // land", which is the one conclusion this rule must never reach without evidence.
+  const latestClose = Number(history.latestCloseTime);
+  if (!Number.isFinite(latestClose) || latestClose <= 0) {
+    return { state: "unknown", why: "the newest ledger's closing time could not be read, so nothing shows the transaction's time limit has passed" };
+  }
+  if (!(latestClose > maxTime)) {
     return { state: "unknown", why: "no confirmed ledger has closed after this transaction's own time limit yet" };
   }
-  if (history.earliestLedger && Number(history.earliestLedgerCloseTime) && Number(history.earliestLedgerCloseTime) > Math.floor(Number(attempt.createdAt) / 1000)) {
+  const createdAt = Number(attempt.createdAt);
+  if (!Number.isFinite(createdAt) || createdAt <= 0) {
+    return { state: "unknown", why: "this attempt does not say when it was written down, so it cannot be shown to fall inside the history that was searched" };
+  }
+  const earliest = Number(history.earliestLedger);
+  if (!Number.isFinite(earliest) || earliest <= 0) {
+    return { state: "unknown", why: "the history did not say how far back it reaches, so it cannot be shown to cover this attempt" };
+  }
+  const earliestClose = Number(history.earliestLedgerCloseTime);
+  if (!Number.isFinite(earliestClose) || earliestClose <= 0) {
+    return { state: "unknown", why: "the oldest ledger the history still holds could not be dated, so its coverage cannot be shown" };
+  }
+  if (earliestClose > Math.floor(createdAt / 1000)) {
     return { state: "unknown", why: "the history that can be searched no longer reaches back to this attempt" };
   }
-  if (history.earliestLedger && !Number(history.earliestLedgerCloseTime)) {
-    return { state: "unknown", why: "the history's oldest ledger could not be dated, so it cannot be shown to cover this attempt" };
-  }
-  return { state: "absent", why: "the transaction's own time limit has passed on confirmed ledgers, the history searched covers the whole time it could have landed in, and it is not there" };
+  return { state: "absent", why: "the transaction's own time limit has passed on confirmed ledgers, the history searched reaches back past the attempt, and it is not there" };
 }
 
 /* Read the answer from the ledger's history. Horizon keeps failed transactions too, which is the

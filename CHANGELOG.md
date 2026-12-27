@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.0.54 - 2026-12-27
+
+- The rule that decides "it did not land" could reach that conclusion without proof of coverage: a
+  history that did not say how far back it reaches skipped the coverage test, and skipping every test
+  ended in "absent". Coverage is now something the answer has to state, not something the code
+  assumes: the newest ledger's closing time, the time the attempt was written down, the oldest ledger
+  the history holds and that ledger's own closing time must all be present and readable, and the
+  history must reach back past the attempt. Anything missing is unknown, which keeps the control off
+  (`staging/pf-attempts.js`).
+- `scripts/attempt_checks.mjs` drives each of those missing-field cases and requires unknown from
+  every one of them.
+
 ## v1.0.53 - 2026-12-27
 
 - The embed's claim and reclaim gates were pasted on the wrong buttons: an unanswered claim or

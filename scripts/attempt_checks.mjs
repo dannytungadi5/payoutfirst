@@ -56,6 +56,21 @@ check("not found, time passed, history does not reach back is unknown",
 check("not found, time passed, oldest ledger undated is unknown",
   decideAttempt(base, { txs: { aa: { found: false } }, history: { latestLedger: 100, latestCloseTime: NOW + 60, earliestLedger: 900, earliestLedgerCloseTime: null } }).state === "unknown");
 check("no hash at all is unknown", decideAttempt(Object.assign({}, base, { hashes: [] }), { txs: {}, history }).state === "unknown");
+/* Every one of these is a field the rule needs and cannot have: not one of them may fall through to
+ * "it did not land". A history that does not say how far back it reaches is not a complete history. */
+const noEarliest = { latestLedger: 100, latestCloseTime: NOW + 60, earliestLedger: null, earliestLedgerCloseTime: 1_600_000_000 };
+check("history with no earliest ledger is unknown, not absent",
+  decideAttempt(base, { txs: { aa: { found: false } }, history: noEarliest }).state === "unknown");
+const undatedEarliest = { latestLedger: 100, latestCloseTime: NOW + 60, earliestLedger: 128, earliestLedgerCloseTime: null };
+check("history whose oldest ledger cannot be dated is unknown",
+  decideAttempt(base, { txs: { aa: { found: false } }, history: undatedEarliest }).state === "unknown");
+const noLatest = { latestLedger: 100, latestCloseTime: null, earliestLedger: 128, earliestLedgerCloseTime: 1_600_000_000 };
+check("history with no newest close time is unknown",
+  decideAttempt(base, { txs: { aa: { found: false } }, history: noLatest }).state === "unknown");
+check("an attempt with no createdAt is unknown",
+  decideAttempt(Object.assign({}, base, { createdAt: null }), { txs: { aa: { found: false } }, history }).state === "unknown");
+check("a history that is an empty object is unknown",
+  decideAttempt(base, { txs: { aa: { found: false } }, history: {} }).state === "unknown");
 
 const two = Object.assign({}, base, { hashes: ["aa", "bb"] });
 check("two hashes, one found, is landed",
@@ -133,6 +148,49 @@ check("the view state carries the unanswered reclaim",
   /reclaimUnknown: !!state\.openReclaim/.test(embedSrc));
 check("the reclaim button's own disabled condition reads it",
   /reclaimBtn\.disabled = state\.busy \|\| state\.phase !== "expired" \|\| !!state\.reclaimUnknown/.test(viewSrc));
+
+/* The same question asked through the reader that talks to Horizon: a response that simply does not
+ * carry the coverage field, and a coverage request that fails, must both leave the attempt unknown. */
+const askWith = async (root, ledgerStatus) => {
+  const seen = [];
+  globalThis.fetch = async (url) => {
+    seen.push(String(url));
+    if (String(url).includes("/transactions/")) return { status: 404, ok: false, json: async () => ({}) };
+    if (String(url).endsWith("/")) return { status: 200, ok: true, json: async () => root };
+    if (String(url).includes("/ledgers/")) return ledgerStatus === 200
+      ? { status: 200, ok: true, json: async () => ({ closed_at: new Date(1_600_000_000 * 1000).toISOString() }) }
+      : { status: ledgerStatus, ok: false, json: async () => ({}) };
+    return { status: 500, ok: false, json: async () => ({}) };
+  };
+  return seen;
+};
+const fresh = (contract) => recordAttempt({ side: "lock", contract, network: "net", prepared: { hash: () => new Uint8Array(32).fill(0x11), timeBounds: { minTime: "0", maxTime: String(NOW) } } });
+
+await askWith({ history_latest_ledger: 100, history_latest_ledger_closed_at: new Date((NOW + 60) * 1000).toISOString() }, 200);
+fresh("CA");
+const noField = await mod.resolveAttempts({ contract: "CA", network: "net", horizon: "https://horizon.example" });
+check("a Horizon root without history_elder_ledger leaves the attempt unknown",
+  noField.unknown.length === 1 && noField.absent.length === 0 && noField.open.length === 1,
+  JSON.stringify({ u: noField.unknown.length, a: noField.absent.length }));
+
+await askWith({ history_latest_ledger: 100, history_latest_ledger_closed_at: new Date((NOW + 60) * 1000).toISOString(), history_elder_ledger: 128 }, 500);
+fresh("CB");
+const failedElder = await mod.resolveAttempts({ contract: "CB", network: "net", horizon: "https://horizon.example" });
+check("a failed request for the history's oldest ledger leaves the attempt unknown",
+  failedElder.unknown.length === 1 && failedElder.absent.length === 0 && failedElder.open.length === 1,
+  JSON.stringify({ u: failedElder.unknown.length, a: failedElder.absent.length }));
+
+await askWith({ history_latest_ledger: 100, history_latest_ledger_closed_at: new Date((NOW + 60) * 1000).toISOString(), history_elder_ledger: null }, 200);
+fresh("CC");
+const nullElder = await mod.resolveAttempts({ contract: "CC", network: "net", horizon: "https://horizon.example" });
+check("history_elder_ledger null leaves the attempt unknown",
+  nullElder.unknown.length === 1 && nullElder.absent.length === 0, JSON.stringify({ u: nullElder.unknown.length, a: nullElder.absent.length }));
+
+await askWith({ history_latest_ledger: 100, history_latest_ledger_closed_at: new Date((NOW + 60) * 1000).toISOString(), history_elder_ledger: 128 }, 200);
+fresh("CD");
+const good = await mod.resolveAttempts({ contract: "CD", network: "net", horizon: "https://horizon.example" });
+check("a complete history still reaches absent",
+  good.absent.length === 1 && good.unknown.length === 0, JSON.stringify({ u: good.unknown.length, a: good.absent.length }));
 
 console.log(failed ? failed + " check(s) failed" : "all attempt checks passed");
 process.exit(failed ? 1 : 0);
