@@ -87,6 +87,8 @@ pub const BPS_DENOM: u32 = 10_000;
 pub struct Leg {
     pub to: Address,
     pub bps: u32,
+    /// The least this leg is allowed to receive, as the escrow records it.
+    pub min_net: i128,
 }
 
 #[contracttype]
@@ -356,8 +358,8 @@ fn apply_policy(
                 }
                 if call.fn_name == lock {
                     // lock(sender, recipient, token, net_amount, route, quote_hash, deadline,
-                    //      legs, dest)
-                    if call.args.len() < 9 {
+                    //      legs, dest, floor, payout_id)
+                    if call.args.len() < 11 {
                         return Err(Error::BadClaimArgs);
                     }
                     // This account may only co-sign a lock as the recipient. If it were allowed to
@@ -381,9 +383,26 @@ fn apply_policy(
                     let legs = Vec::<Leg>::try_from_val(env, &call.args.get(7).unwrap())
                         .map_err(|_| Error::BadClaimArgs)?;
                     check_legs(&legs, allowlist)?;
+                    // The floor this account co-signs has to be a real floor, and the payment has
+                    // to be able to meet it: the account refuses to sign a lock whose net is
+                    // below the floor it is being asked to accept.
+                    let floor = i128::try_from_val(env, &call.args.get(9).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    if floor < 0 || net_amount < floor {
+                        return Err(Error::BadClaimArgs);
+                    }
+                    let payout_id = u64::try_from_val(env, &call.args.get(10).unwrap())
+                        .map_err(|_| Error::BadClaimArgs)?;
+                    if payout_id == 0 {
+                        return Err(Error::BadClaimArgs);
+                    }
                     authorized += 1;
                 } else if call.fn_name == claim_to {
-                    // claim_to(id, to, quote_hash, net, fee, expiry, legs)
+                    // The settlement co-sign: claim_to is authorised over the payment id, the
+                    // destination, the quote hash, the net, the fee, the expiry and the payout id.
+                    // The legs and the token are not in this signature; the escrow pays only the
+                    // legs it locked, and this account allowed every one of them at lock time.
+                    // claim_to(id, to, quote_hash, net, fee, expiry, payout_id)
                     if call.args.len() < 7 {
                         return Err(Error::BadClaimArgs);
                     }
@@ -399,9 +418,9 @@ fn apply_policy(
                         .map_err(|_| Error::BadClaimArgs)?;
                     let expiry = u64::try_from_val(env, &call.args.get(5).unwrap())
                         .map_err(|_| Error::BadClaimArgs)?;
-                    let legs = Vec::<Leg>::try_from_val(env, &call.args.get(6).unwrap())
+                    let payout_id = u64::try_from_val(env, &call.args.get(6).unwrap())
                         .map_err(|_| Error::BadClaimArgs)?;
-                    if net <= 0 || fee < 0 {
+                    if net <= 0 || fee < 0 || payout_id == 0 {
                         return Err(Error::BadClaimArgs);
                     }
                     // The escrow settles the destination and the legs it locked. The account holds
@@ -410,7 +429,6 @@ fn apply_policy(
                     if !allowed(&destination, allowlist) {
                         return Err(Error::DestinationNotAllowed);
                     }
-                    check_legs(&legs, allowlist)?;
                     outgoing = match outgoing.checked_add(net) {
                         Some(total) => total,
                         None => return Err(Error::BadClaimArgs),

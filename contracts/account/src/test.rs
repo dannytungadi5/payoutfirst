@@ -63,14 +63,14 @@ fn setup() -> Account {
 
 fn legs_to(env: &Env, to: &Address) -> Vec<Leg> {
     let mut legs = Vec::new(env);
-    legs.push_back(Leg { to: to.clone(), bps: 10_000 });
+    legs.push_back(Leg { to: to.clone(), bps: 10_000, min_net: 0 });
     legs
 }
 
 fn split_legs(env: &Env, first: &Address, second: &Address) -> Vec<Leg> {
     let mut legs = Vec::new(env);
-    legs.push_back(Leg { to: first.clone(), bps: 9_500 });
-    legs.push_back(Leg { to: second.clone(), bps: 500 });
+    legs.push_back(Leg { to: first.clone(), bps: 9_500, min_net: 0 });
+    legs.push_back(Leg { to: second.clone(), bps: 500, min_net: 0 });
     legs
 }
 
@@ -98,6 +98,8 @@ fn claim_context(
     expiry: u64,
     legs: &Vec<Leg>,
 ) -> Context {
+    let payout_id = 1_000 + id;
+    let _ = legs;
     let env = &a.env;
     Context::Contract(ContractContext {
         contract: a.escrow.clone(),
@@ -111,7 +113,7 @@ fn claim_context(
                 net.into_val(env),
                 fee.into_val(env),
                 expiry.into_val(env),
-                legs.clone().into_val(env),
+                payout_id.into_val(env),
             ],
         ),
     })
@@ -141,6 +143,8 @@ fn lock_context(
                 1_000_600u64.into_val(env),
                 legs.clone().into_val(env),
                 to.clone().into_val(env),
+                0i128.into_val(env),
+                (1_000 + net as u64).into_val(env),
             ],
         ),
     })
@@ -264,13 +268,15 @@ fn policy_refuses_a_destination_outside_the_allowlist() {
 }
 
 #[test]
-fn policy_refuses_a_leg_outside_the_allowlist() {
+fn policy_refuses_a_settlement_to_a_destination_outside_the_allowlist() {
     let a = setup();
     let allowed = a.allowlist.get(0).unwrap();
     let stranger = Address::generate(&a.env);
-    let to = MuxedAddress::from(allowed.clone());
-    // The destination itself is allowed; the second leg is not.
-    let legs = split_legs(&a.env, &allowed, &stranger);
+    // The co-signed settlement names a destination the account never allowed. The legs are not in
+    // the co-signature: the escrow pays only the legs it locked, and every one of them was held to
+    // this allowlist at lock time.
+    let to = MuxedAddress::from(stranger);
+    let legs = split_legs(&a.env, &allowed, &allowed);
     let contexts =
         one_context(&a.env, claim_context(&a, 10, &to, 4, 1_000_000_000, 0, 1_002_000, &legs));
 
