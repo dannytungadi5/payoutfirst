@@ -32,6 +32,12 @@ account exists without a signer.
 - It does not hold or move money by itself; it authorises calls, and the escrow does the paying.
 - It does not decide *which* payments are legitimate beyond the allowlist and the limit. Policy
   about who may pay the account lives in the escrow, not here.
+- It does not read the user-presence and user-verification bits in `authenticatorData`. The auth check
+  reads the relying-party hash, the origin, the challenge and the signature over
+  `sha256(authenticatorData || sha256(clientDataJSON))`. The signature covers the whole of
+  `authenticatorData`, so those bits cannot be altered after the assertion is signed, and whether an
+  authenticator performed a presence check or a user verification is the authenticator's own policy on
+  the client. On-chain authorisation rests on the signature, not on those flags.
 - `last_auth_error()` is not a record of why a call was refused: a refused auth check is rolled back
   with the rest of its transaction, so the value stays 0. A policy refusal does surface in the
   simulation's diagnostic events; a passkey signature that fails verification does not, because it
