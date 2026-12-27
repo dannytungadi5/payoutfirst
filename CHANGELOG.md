@@ -2,6 +2,11 @@
 
 # Changelog
 
+## v1.0.33 - 2026-12-27
+
+- The README names the tag this branch is built on again. It said v1.0.30 while the build stamped v1.0.32, because only `staging/build.json` moved when the tag moved: the file a reader is told to check out is now checked against the stamp, so it cannot fall a release behind in silence (`scripts/check_deployment.py`, `check_build_stamp`).
+- Everything else that names a tag or a host was swept: the only files still naming an earlier tag are the changelog entries for those releases, and the only files naming the earlier host are the evidence records that belong to the earlier deployment.
+
 ## v1.0.32 - 2026-12-27
 
 - The same rule now holds on every read the verifier makes, not only on the escrow record. The settlement transaction's events, the Horizon transaction read and the token's `name()` read no longer turn a dead endpoint into a problem with the receipt: they retry, and a read that still does not answer ends the run UNRESOLVED instead of INVALID (`scripts/verify_receipt.py`, `legs_problems`, `claim_tx_check`, `_verify_chain`).

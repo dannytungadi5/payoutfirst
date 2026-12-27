@@ -26,6 +26,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -44,6 +45,7 @@ def get(url):
 
 SITE = "https://payoutfirst-b-staging.pages.dev"
 BUILD = os.path.join(ROOT, "staging", "build.json")
+README = os.path.join(ROOT, "README.md")
 JUDGE = os.path.join(ROOT, "staging", "judge.html")
 
 
@@ -182,6 +184,23 @@ def check_build_stamp():
     else:
         print("  live build stamp: %s, this clone is %s" % (live.get("tag"), local.get("tag")))
         failures += 1
+
+    # The README tells a reader which tag to check out. It is not the stamp, so nothing rewrote it
+    # when the stamp moved, and it fell one release behind twice. It is checked here instead.
+    tag = str(local.get("tag") or "")
+    try:
+        with open(README) as handle:
+            readme = handle.read()
+    except Exception as error:
+        print("  README.md could not be read: %s" % error)
+        failures += 1
+    else:
+        if tag and ("`%s`" % tag) in readme and ("git checkout %s" % tag) in readme:
+            print("  README.md names the same tag the stamp does (%s)" % tag)
+        else:
+            print("  README.md does not name %s, which is the tag this clone stamps: it says %s"
+                  % (tag, ", ".join(sorted(set(re.findall(r"v1\.0\.[0-9]+", readme))) or ["no tag"])))
+            failures += 1
 
     try:
         live_judge = fetch_bytes(SITE + "/judge")   # /judge.html answers 308 to this canonical URL
