@@ -2,6 +2,12 @@
 
 # Changelog
 
+## v1.0.32 - 2026-12-27
+
+- The same rule now holds on every read the verifier makes, not only on the escrow record. The settlement transaction's events, the Horizon transaction read and the token's `name()` read no longer turn a dead endpoint into a problem with the receipt: they retry, and a read that still does not answer ends the run UNRESOLVED instead of INVALID (`scripts/verify_receipt.py`, `legs_problems`, `claim_tx_check`, `_verify_chain`).
+- A Horizon read that never answers is no longer reported as "there is no transaction on testnet", which is a claim about the chain the run had not established.
+- Two more cases pin it: an overload injected into the settlement-events read, and a Horizon that never answers, must both end in no verdict rather than in INVALID (17 tests).
+
 ## v1.0.31 - 2026-12-27
 
 - A verifier read that does not answer is no longer a wrong receipt. `scripts/verify_receipt.py` retries the escrow, account and transaction reads with a short backoff, and the RPC's own overload answer ("preflight queue full; retry later") counts as a busy endpoint rather than a contract saying no. When the retries run out the run ends UNRESOLVED and exits 2, a third outcome beside VALID and INVALID, instead of blaming the receipt for the network.

@@ -322,6 +322,9 @@ def legs_problems(payload, view, escrow, payment_id, tx_hash):
     token = read_payment(escrow, payment_id).get("token") or payload.get("token")
     try:
         events = settlement_events(tx_hash)
+    except UpstreamError:
+        # the endpoint never answered: no verdict, rather than a problem with the receipt
+        raise
     except Exception as exc:
         return problems + ["the settlement transaction's events could not be read (%s)" % short(exc)]
     transfers = []
@@ -398,8 +401,13 @@ def claim_tx_check(payload, view):
     """The transaction must be the escrow's own settlement of this payment."""
     tx_hash = payload["settlement_tx"]
     payment_id = int(payload["payment_id"])
+    url = "%s/transactions/%s" % (HORIZON, tx_hash)
     try:
-        tx = http_json("%s/transactions/%s" % (HORIZON, tx_hash))
+        # a busy Horizon is not a missing transaction: the read retries, and only a real answer
+        # that there is no such transaction is a problem with the receipt
+        tx = with_retry(http_json, "horizon (transaction %s)" % tx_hash, url)
+    except UpstreamError:
+        raise
     except Exception:
         return False, "there is no transaction %s on testnet" % tx_hash
 
@@ -590,6 +598,8 @@ def _verify_chain(receipt):
                     if not same:
                         failures.append("the receipt calls the asset %r but token contract %s calls "
                                         "itself %r" % (asset, token, on_chain))
+                except UpstreamError:
+                    raise
                 except Exception as exc:
                     print("note: the token contract did not answer name() (%s), so only its address "
                           "was checked" % short(exc), file=sys.stderr)
@@ -612,6 +622,8 @@ def _verify_chain(receipt):
             try:
                 failures.extend(legs_problems(payload, view, payload["escrow"],
                                               int(payload["payment_id"]), payload["settlement_tx"]))
+            except UpstreamError:
+                raise
             except Exception as exc:
                 failures.append("the payout legs could not be checked (%s)" % short(exc))
 

@@ -148,6 +148,50 @@ class CanonicalReceiptTest(unittest.TestCase):
         self.assertIn("no verdict", reason)
         self.assertIn("preflight queue full", reason)
 
+    def test_a_busy_endpoint_in_the_settlement_events_is_not_a_wrong_receipt(self):
+        """The legs check reads the settlement's events; a dead endpoint there is no verdict.
+
+        This is the second leak the audit found: the events read sat inside a try that turned any
+        failure into a problem, and a problem is an INVALID.
+        """
+        real = verifier.settlement_events
+
+        def busy(*args, **kwargs):
+            raise verifier.UpstreamError(
+                "soroban-testnet (getTransaction) did not answer after 4 attempts: "
+                "preflight queue full; retry later")
+
+        verifier.settlement_events = busy
+        try:
+            ok, reason = verifier.verify(self.receipt)
+        finally:
+            verifier.settlement_events = real
+        print("busy settlement events: %s - %s"
+              % ("no verdict" if ok is None else ("VALID" if ok else "INVALID"), reason))
+        self.assertIsNone(ok, reason)
+        self.assertIn("no verdict", reason)
+
+    def test_a_busy_horizon_is_not_a_missing_transaction(self):
+        """A Horizon read that never answers must not be reported as "there is no transaction"."""
+        import urllib.error
+        real_json = verifier.http_json
+        real_backoff = verifier.RETRY_BACKOFF
+
+        def dead(*args, **kwargs):
+            raise urllib.error.URLError("connection reset by peer")
+
+        verifier.http_json = dead
+        verifier.RETRY_BACKOFF = (0, 0, 0)  # the retry still happens; the test just does not wait
+        try:
+            ok, reason = verifier.verify(self.receipt)
+        finally:
+            verifier.http_json = real_json
+            verifier.RETRY_BACKOFF = real_backoff
+        print("busy horizon: %s - %s"
+              % ("no verdict" if ok is None else ("VALID" if ok else "INVALID"), reason))
+        self.assertIsNone(ok, reason)
+        self.assertNotIn("there is no transaction", reason)
+
     def test_resigned_payload_is_refused(self):
         signature, signer = resign(self.payload)
         forged = dict(self.receipt, signature=signature, signer_public_key=signer)
