@@ -16,8 +16,9 @@
   pilot and the policy pages, and called that host the canonical URL. All of them, and the canonical
   URL itself, point at https://payoutfirst.pages.dev (`README.md`).
 - The judge page's track example named payment 1 while every other example on the page is payment 9
-  (`staging/judge.html`), and the front page's proof block carried its comment twice
-  (`staging/index.html`).
+  (`staging/judge.html`), and the front page's proof block dropped a comment that only repeated what
+  the block is for (`staging/index.html`). That block still carried its underline comment twice; the
+  duplicate is removed in v1.0.61.
 - `scripts/receipt_checks.mjs` drives the new rule over every state and checks that the page drops a
   receipt built for another payment; `scripts/error_checks.mjs` checks both floor names.
 

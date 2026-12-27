@@ -5,7 +5,7 @@ without a line here saying why.
 
 > **Scope.** This file is the record of the earlier homepage migration, on the deployment at
 > `payoutfirst-staging.pages.dev`. It is not a description of this build. This build's page is
-> `staging/index.html`, served at `payoutfirst-b-staging.pages.dev`, and the floor it describes is
+> `staging/index.html`, served at `payoutfirst.pages.dev`, and the floor it describes is
 > enforced inside the escrow contract. Where this file says a host is canonical or that the floor
 > does not exist, it is describing that earlier deployment, not this one.
 
