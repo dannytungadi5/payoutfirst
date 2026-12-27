@@ -100,65 +100,77 @@ const CHAIN_SAMPLE = {
   "lock_tx": "9081756216fdebaa3f1ef1542ea28ad94a39d1fd98d84ef95074f2cfdf9092c7",
   "lock_ledger": 6438760
 };
-// payoutfirst.receipt.v2, signed by the recipient's passkey for payment 8: it names the asset, the
-// token contract and the settlement that closed the payment. evidence/receipt-8-v2.json
+// payoutfirst.receipt.v2 for payment 12, signed by the policy account's passkey: it names the asset,
+// the token contract and the settlement that closed the payment. This is evidence/receipt-12-v2.json,
+// the receipt the verifier reads as VALID, so the button that loads it shows a verdict that holds.
 const VALID_RECEIPT = {
   "payload": {
     "kind": "payoutfirst.receipt.v2",
     "network": "testnet",
     "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
     "account": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
-    "payment_id": 8,
-    "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
-    "net": "30000000",
-    "fee": "375000",
-    "payout_address": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
-    "payout_id": null,
+    "payment_id": 12,
+    "quote_hash": "70987d2af8054405d864daa5599b328b1f5efa20e02c93938c12d1cd31f54c9e",
+    "net": "20000000",
+    "fee": "250000",
+    "payout_address": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+    "payout_id": "6380568563804616564",
     "legs": [
       {
-        "to": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
-        "bps": 10000
+        "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+        "bps": 10000,
+        "min_net": "0"
       }
     ],
     "channel": "bank",
     "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
     "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
     "settlement_kind": "claim",
-    "settlement_tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
-    "settlement_ledger": 6431727,
-    "claim_closed_at": "2026-12-25T07:04:54Z"
+    "settlement_tx": "8fde7c3a70888d514f1379db9c14562fb484bc28ae092488cc573890ff2d5f0a",
+    "settlement_ledger": 6464971,
+    "claim_closed_at": "2026-12-27T05:15:15Z",
+    "lock_tx": "ac4bfc2caadf1faab48d898ff486f108f1ff1d869bc9bcc4198ce77b3bf353fc",
+    "lock_ledger": 6464970
   },
-  "signature": "f6fd653f25f74be24850a27c88af4f81077a2377bf15e12cd351daebc5d0479f141c3ef1f78f8a34247665904660c7537b71ad03e280b3d8d53b8f296d12f315",
-  "signer_public_key": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87",
+  "signature": "932fe3e77b4678b8eb9dc57eaea42947b299772b9ca4b6ec38d9fe5564ed0f4c686b3dc09a7af887354045fc8ad6d5464d7599ca4f2aa73fea05fe461d610a62",
+  "signer_public_key": "0410d14f3bf77c709ac7f76aa4b0c4c8482a56cf96bc1543b90fa154981a486ff30b4c87d0661758e75a14fe4b8e8151d817e9a59b1534c546fd481000bccefcaa",
   "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
   "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
 };
 
+// The same receipt with one value changed after it was signed (the net, by one unit). The signature
+// covers the payload, so it no longer matches: this is what a receipt edited in transit looks like.
 const TAMPERED_RECEIPT = {
   "payload": {
-    "kind": "payoutfirst.receipt.v1",
+    "kind": "payoutfirst.receipt.v2",
     "network": "testnet",
     "escrow": "CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP",
     "account": "CCPMCXKHUK2ZEO34S4RVVJDPLAVRHWLEI7CTF6ZR2ZCUY74VEI7VALSU",
-    "payment_id": 8,
-    "quote_hash": "31fa2d4f94557dce25b2b844d50ac6719b55f98952ca5f9b659b2dcfb8e0c698",
-    "net": "30000001",
-    "fee": "375000",
-    "payout_address": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
-    "payout_id": null,
+    "payment_id": 12,
+    "quote_hash": "70987d2af8054405d864daa5599b328b1f5efa20e02c93938c12d1cd31f54c9e",
+    "net": "20000001",
+    "fee": "250000",
+    "payout_address": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+    "payout_id": "6380568563804616564",
     "legs": [
       {
-        "to": "GBI3BKGIA53KOOS7HZZHM2VWMEF5QAEKXA2WNZGO3GM4AGOR7ZPZHRC7",
-        "bps": 10000
+        "to": "GDS7PPH7GYFT5V4L42E52TPTPMXPNUZSN6VVQWY3YHSHTREVQJG7YSAW",
+        "bps": 10000,
+        "min_net": "0"
       }
     ],
     "channel": "bank",
-    "claim_tx": "4e3d8b5950a627bbfdeb28b13fc401b83204688abce4b6258fd5f846567da43a",
-    "claim_ledger": 6431727,
-    "claim_closed_at": "2026-12-25T07:04:54Z"
+    "asset": "PFT:GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC",
+    "token": "CBON6ENOEJVAR57UDUDMRWR5VMP6V5CYPXAC2SZ7HBPMTWAXX3ASLK6C",
+    "settlement_kind": "claim",
+    "settlement_tx": "8fde7c3a70888d514f1379db9c14562fb484bc28ae092488cc573890ff2d5f0a",
+    "settlement_ledger": 6464971,
+    "claim_closed_at": "2026-12-27T05:15:15Z",
+    "lock_tx": "ac4bfc2caadf1faab48d898ff486f108f1ff1d869bc9bcc4198ce77b3bf353fc",
+    "lock_ledger": 6464970
   },
-  "signature": "b7bca1b173c6bc007d318a425efc03a04d4c2cad27ff389a926fefe0549d8e7c41e445be65f26a15f46636e26217a23844abdb7e0b53c12c2fe8b3c73e766a00",
-  "signer_public_key": "045b76e5a7d8f7725849488ed37c37218099bc7f4cc6fbe9d9ecd848ead750f04e444ac2ae462157f277ef675f654ff9ade829f9adff574283df2f9ac557f82d87",
+  "signature": "932fe3e77b4678b8eb9dc57eaea42947b299772b9ca4b6ec38d9fe5564ed0f4c686b3dc09a7af887354045fc8ad6d5464d7599ca4f2aa73fea05fe461d610a62",
+  "signer_public_key": "0410d14f3bf77c709ac7f76aa4b0c4c8482a56cf96bc1543b90fa154981a486ff30b4c87d0661758e75a14fe4b8e8151d817e9a59b1534c546fd481000bccefcaa",
   "signer_kind": "passkey P-256 (secp256r1), ECDSA over sha256 of the canonical payload",
   "canonicalization": "json.dumps(payload, sort_keys=True, separators=(',', ':'))"
 };
@@ -414,17 +426,21 @@ async function run() {
   }
   const p = chain ? receipt : receipt.payload;
   const kind = String(p.kind || "");
-  // v2 binds the asset and the settlement kind; v1 does not, so a v1 receipt is read as a payment
-  // proof with those two checks named as missing, never as a full v2 and never as a refusal.
-  const legacy = kind === "payoutfirst.receipt.v1";
-  if (!chain && !legacy && kind !== "payoutfirst.receipt.v2") {
+  // A v1 receipt names neither the asset it paid nor the settlement that closed it, so nothing on
+  // this page can tie it to the chain record. It is refused by name, with the same sentence the
+  // verifier prints, instead of being run through checks whose real failure is its version.
+  if (!chain && kind === "payoutfirst.receipt.v1") {
+    line("info", "This is a v1 receipt",
+      "v1 proves the payment, the signer and the claim transaction, but it does not name the asset it paid or the kind of settlement that closed it, so there is nothing here to tie it to the chain.");
     verdict(false, "INVALID",
-      "This receipt says " + (kind ? "\"" + kind + "\"" : "nothing about its version") + ", and this page reads payoutfirst.receipt.v1, payoutfirst.receipt.v2 and payoutfirst.receipt.chain.v1. Ask for a receipt in one of those versions.");
+      "This receipt says \"payoutfirst.receipt.v1\". This page reads payoutfirst.receipt.v2, which names the asset it paid and the settlement that closed it; a v1 receipt names neither, so it cannot be tied to the chain record. Ask for a v2 receipt.");
+    $("verify").disabled = false;
     return;
   }
-  if (legacy) {
-    line("info", "This is a v1 receipt",
-      "v1 proves the payment, the signer and the claim transaction, but it does not name the asset it paid or the kind of settlement that closed it, so those two checks are not run here. A v2 receipt binds both.");
+  if (!chain && kind !== "payoutfirst.receipt.v2") {
+    verdict(false, "INVALID",
+      "This receipt says " + (kind ? "\"" + kind + "\"" : "nothing about its version") + ", and this page reads payoutfirst.receipt.v2 and payoutfirst.receipt.chain.v1. Ask for a receipt in one of those versions.");
+    return;
   }
   if (chain) {
     line("info", "Chain receipt, no attestor signature",
@@ -524,18 +540,14 @@ async function run() {
     const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
     matches = compare("Payout legs (the whole split, compared as a list; the destination above is the separate top-level field)", legsKey(p.legs), legsKey(view.legs)) && matches;
     matches = compare("Recipient account", p.account, view.recipient) && matches;
-    if (legacy) {
-      matches = compare("Status", "CLAIMED", view.status) && matches;
-    } else {
-      // the settlement kind the receipt claims has to be the state the contract records
-      const kindState = p.settlement_kind === "claim" ? "CLAIMED" : p.settlement_kind === "reclaim" ? "RECLAIMED" : "unknown";
-      matches = compare("Status", kindState, view.status) && matches;
-    }
+    // the settlement kind the receipt claims has to be the state the contract records
+    const kindState = p.settlement_kind === "claim" ? "CLAIMED" : p.settlement_kind === "reclaim" ? "RECLAIMED" : "unknown";
+    matches = compare("Status", kindState, view.status) && matches;
 
 
     // the asset: the token contract the escrow recorded is the chain fact, and the code the
     // receipt names has to be the name that token contract answers with
-    if (!legacy) try {
+    try {
       const record = await withRetry(() => readEscrowRecord(p.escrow, p.payment_id));
       const token = record && record.token ? String(record.token) : null;
       if (!token) {
@@ -569,16 +581,15 @@ async function run() {
   }
 
   // 3. the settlement transaction on Horizon: the one that closed this payment, claim or reclaim
-  // (a v1 receipt names it claim_tx and has no settlement kind)
-  const txHash = legacy ? p.claim_tx : p.settlement_tx;
-  const txLedger = legacy ? p.claim_ledger : p.settlement_ledger;
+  const txHash = p.settlement_tx;
+  const txLedger = p.settlement_ledger;
   let txOk = false;
   try {
     const res = await withRetry(() => fetch(`${HORIZON}/transactions/${txHash}`));
     if (!res.ok) throw new Error("Horizon answered " + res.status);
     const tx = await res.json();
     txOk = tx.successful === true && Number(tx.ledger) === Number(txLedger);
-    line(txOk ? "pass" : "fail", legacy ? "Claim transaction" : "Settlement transaction (" + String(p.settlement_kind || "unknown") + ")",
+    line(txOk ? "pass" : "fail", "Settlement transaction (" + String(p.settlement_kind || "unknown") + ")",
       `tx ${String(txHash).slice(0, 16)}… · ledger ${tx.ledger} · successful ${tx.successful} · receipt says ledger ${txLedger}`);
   } catch (e) {
     unreadable = true;
@@ -724,10 +735,7 @@ async function run() {
     $("verify").disabled = false;
     return;
   }
-  if (matches && txOk && bindOk && legacy) {
-    verdict(true, "VALID (v1 receipt)",
-      `This receipt is real for the payment it names: payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} in token units to ${String(p.payout_address).slice(0, 8)}…, the contract records it as CLAIMED, and claim transaction ${String(txHash).slice(0, 10)}… succeeded in ledger ${txLedger}. It is a v1 receipt, so it does not name the asset it paid or the kind of settlement that closed it; a v2 receipt binds both.`);
-  } else if (matches && txOk && bindOk) {
+  if (matches && txOk && bindOk) {
     verdict(true, "VALID",
       `This receipt is real. Payment ${p.payment_id} on the escrow contract paid ${Number(p.net) / 1e7} ${String(p.asset || "").split(":")[0]} to ${String(p.payout_address).slice(0, 8)}…, the contract records it as ${p.settlement_kind === "reclaim" ? "RECLAIMED" : "CLAIMED"}, and the ${p.settlement_kind} transaction ${String(p.settlement_tx).slice(0, 10)}… succeeded in ledger ${p.settlement_ledger}.`);
   } else {

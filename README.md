@@ -169,13 +169,13 @@ Prerequisites, in the versions this was run with:
 - Stellar CLI 30.1.0. A plain `cargo build --target wasm32v1-none --release` stops with "soroban-sdk requires stellar-cli v30.0.0+ to build a contract", so build with `stellar contract build`.
 - Python 3.10 with `python3 -m pip install -r requirements.txt` (stellar-sdk 17.1.0). The verifier also imports `cryptography` (51.0.1 here) for the P-256 check.
 
-Clone the repository and check out the tag this branch is built on, `v1.0.34`. The branch
+Clone the repository and check out the tag this branch is built on, `v1.0.35`. The branch
 `feat/net-floor-contract-v1.0.28` is pushed and carries this tag, so the tag is the tree below:
 
 ```
 git clone https://github.com/dannytungadi5/payoutfirst
 cd payoutfirst
-git checkout v1.0.34
+git checkout v1.0.35
 ```
 
 Build both contracts:
@@ -202,7 +202,7 @@ Check the receipts, including the forged one:
 python3 scripts/test_verify_receipt.py
 ```
 
-Expected: `Ran 14 tests` then `OK`. The suite builds its tamper cases from the real payment 9 receipt and prints a line for each one. The good case reads `case: VALID - signature, escrow record and settlement transaction all agree, and the settlement binds this payment`. Each tampered case reads `case: INVALID - signature does not verify against the signer recorded in account contract ...` and then names the disagreement: a changed net, a leg paid to another address, legs that add up to 9000 bps instead of 10000, a settlement transaction that is not this payment's claim. The v1 receipts in `evidence/` are refused earlier, because the verifier reads v2. These tests read testnet RPC and Horizon. They sign nothing and send nothing.
+Expected: `Ran 17 tests` then `OK`. The suite builds its tamper cases from the real payment 9 receipt and prints a line for each one. The good case reads `case: VALID - signature, escrow record and settlement transaction all agree, and the settlement binds this payment`. Each tampered case reads `case: INVALID - signature does not verify against the signer recorded in account contract ...` and then names the disagreement: a changed net, a leg paid to another address, legs that add up to 9000 bps instead of 10000, a settlement transaction that is not this payment's claim. The v1 receipts in `evidence/` are refused earlier, because the verifier reads v2. These tests read testnet RPC and Horizon. They sign nothing and send nothing.
 
 One receipt at a time:
 
@@ -212,6 +212,14 @@ python3 scripts/verify_receipt.py evidence/receipt-8.json
 ```
 
 Expected output: `VALID: signature, escrow record and settlement transaction all agree, and the settlement binds this payment` for the first. For the second, `INVALID: this verifier reads payoutfirst.receipt.v2 ... this receipt says 'payoutfirst.receipt.v1'`: it predates the v2 format, so the verifier cannot tie it to the escrow's token or to the settlement, and says that instead of guessing.
+
+The page's own receipt samples are checked offline, without a browser:
+
+```
+node scripts/samples_checks.mjs
+```
+
+Expected: `samples checks: all passed`. It reads `staging/receipt.js`, takes the canonicalization and the signature check the page uses, and holds each planted sample to what its button promises: the valid v2 sample verifies, the tampered one fails on the one field that was changed and keeps the original signature, the v1 sample is refused for its version rather than its signature, and both chain samples name this build's escrow. No network is used.
 
 Check the deployment this submission names, with no keys and no setup:
 

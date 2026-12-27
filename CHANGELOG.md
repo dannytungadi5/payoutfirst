@@ -2,6 +2,14 @@
 
 # Changelog
 
+## v1.0.35 - 2026-12-27
+
+- The receipt page's "valid v2 receipt" button showed INVALID, and had since it was written: its sample was a copy of `evidence/receipt-8-v2.json`, whose escrow field had been rewritten to this build's escrow without re-signing, so the signature covered neither the payload in the file nor the v1 one. The button now loads payment 12's signed receipt, the one the verifier reads as VALID, and its comment says so (`staging/receipt.js`).
+- The "tampered" sample is now the same payment 12 receipt with one value changed and the original signature kept, so the verdict it shows is the edit and not a different key.
+- The page refuses a v1 receipt by name, with the sentence the verifier prints, instead of reporting a signature mismatch for a receipt whose real problem is its version; the v1 support that followed from reading v1 as a partial proof is gone with it.
+- `scripts/samples_checks.mjs` checks every planted sample offline against what its button promises, so a sample that stops being what it says cannot sit on the page again. It reads the page's own canonicalization and signature check.
+- `evidence/README.md` records what `receipt-8-v2.json` actually is: a fixture whose escrow field was rewritten, not evidence about this build.
+
 ## v1.0.34 - 2026-12-27
 
 - The receipt page's last read path follows the same rule as the rest of it. When the account contract's signer could not be read, the page said INVALID while every other unreadable source said "COULD NOT FINISH"; the escrow-read branch on a signed receipt had the same split. Both now end with no verdict and keep their wording, so a busy endpoint cannot tell the holder of a valid receipt that their receipt is wrong (`staging/receipt.js`).
