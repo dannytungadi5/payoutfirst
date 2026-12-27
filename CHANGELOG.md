@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.79 - 2026-12-28
+
+- In the pilot's prose, an identifier split across lines: "read from cha / nnel_bps". `<code>` is set to
+  `break-all` for the hash-like strings the pages print, so a `<code>` in a sentence broke its word too.
+  Inside a paragraph or a list item a `<code>` now keeps its words whole and still breaks something
+  longer than the column; the hash cells keep `break-all`. Found in the live page after v1.0.78 was
+  deployed, and fixed in its own release rather than left in the pin.
+
 ## v1.0.78 - 2026-12-28
 
 - On a 390px screen the pilot's price table broke ordinary labels inside words: "Bank transfer
