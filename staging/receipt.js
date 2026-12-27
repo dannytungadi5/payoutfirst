@@ -530,8 +530,11 @@ async function run() {
   };
   let matches = true;
   if (view) {
-    matches = compare("Net amount", p.net, view.net_amount) && matches;
-    matches = compare("Fee", p.fee, view.fee) && matches;
+    // the stored values are stroops and basis points, and a bare number next to a bare number is a
+    // reading error waiting to happen: each row prints the unit the value is in
+    const stroops = (v) => String(v) + " stroops";
+    matches = compare("Net amount", p.net, view.net_amount, stroops) && matches;
+    matches = compare("Fee", p.fee, view.fee, stroops) && matches;
     matches = compare("Channel", p.channel, view.route, routeName) && matches;
     matches = compare("Quote hash", p.quote_hash, view.quote_hash) && matches;
     matches = compare("Payout address (the destination the lock records, and the field the verdict keys on)", p.payout_address, view.dest) && matches;
@@ -549,7 +552,7 @@ async function run() {
     } else {
       matches = compare("Payout id (or the muxed id an older build folded into the destination)", receiptPayoutId, chainPayoutId) && matches;
     }
-    const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + "@" + String(l.to)).join(",");
+    const legsKey = (legs) => (legs || []).map((l) => Number(l.bps) + " bps to " + String(l.to)).join("; ");
     matches = compare("Payout legs (the whole split, compared as a list; the destination above is the separate top-level field)", legsKey(p.legs), legsKey(view.legs)) && matches;
     matches = compare("Recipient account", p.account, view.recipient) && matches;
     // the settlement kind the receipt claims has to be the state the contract records

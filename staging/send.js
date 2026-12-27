@@ -166,6 +166,16 @@ async function showWallet() {
     $("w-xlm").textContent = b.missing ? "not on chain yet" : b.xlm.toFixed(2);
     $("w-pft").textContent = b.missing ? "—" : b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "");
     $("w-line").textContent = b.trustline ? "yes" : "no";
+    // The ready line is a claim about the balance, so it is written again with the balance just read.
+    // It used to be one sentence from the moment the wallet was funded, and it kept saying the wallet
+    // held what it held then: after a lock spent the quoted amount the page still offered the old
+    // number to lock with. Only that one line is rewritten; every other sentence in this log stands.
+    const walletLog = $("wallet-log");
+    if (walletLog && /^ready: .* PFT to lock with$/.test(String(walletLog.textContent || ""))) {
+      walletLog.textContent = Number(b.pft) > 0
+        ? "ready: " + b.pft.toFixed(7).replace(/0+$/, "").replace(/\.$/, "") + " PFT to lock with"
+        : "ready: this wallet holds 0 " + PF.CFG.tokenCode + " now, so there is nothing left to lock with: the lock spent what it quoted. Start a new round for a fresh wallet, or reclaim this payment.";
+    }
     // A wallet that holds no PFT cannot lock anything, and the retry that fixes it was only offered
     // in the session that made the wallet: a reload left a wallet with nothing to lock and no
     // button to ask for more. The retry stays while the balance is zero.
@@ -898,7 +908,13 @@ async function refreshPayment() {
       say($("ans-log"), "payment #" + p.id + " " + statusLine(p.status) + ": the escrow settled the terms this answer agreed to. There is nothing left to sign here; start a new round for another payment.", "good");
     }
     setCountdown($("p-deadline"), p.expiry, fmtTime(p.expiry), settled);
-    $("p-claim").textContent = location.origin + "/receive.html#claim=" + p.id;
+    // A claim link is only a claim link while there is something left to claim. A payment that has
+    // been claimed or reclaimed has nothing, and printing the same address there sends the recipient
+    // to a page that can only refuse them: the row says what the payment's state is instead.
+    const claimableNow = p.status === "LOCKED" || p.status === "EXPIRED";
+    $("p-claim").textContent = claimableNow
+      ? location.origin + "/receive.html#claim=" + p.id
+      : "— (this payment is " + String(statusLabel(p.status)).toLowerCase() + ", so its claim link has nothing left to claim)";
     $("pay-links").hidden = false;
     $("l-track").href = "./track.html?id=" + p.id;
     // the receipt CTA must never open the empty checker: until a receipt is built for this

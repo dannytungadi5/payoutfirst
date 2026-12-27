@@ -10,9 +10,13 @@
  *
  * This is a code-level proof of the ordering, not a live one.
  */
+import { Keypair } from "@stellar/stellar-sdk";
 import { onRequestPost } from "../functions/api/faucet.js";
 
-const SEED = "SAAACAQDAQCQMBYIBEFAWDANBYHRAEISCMKBKFQXDAMRUGY4DUPB6NKI";
+// A keypair made for this run, not a key kept in the repository. The handler only has to sign a
+// transaction the fake Horizon accepts, so nothing here needs a fixed key, and a private key
+// committed to a public repository is a finding even when it is a throwaway.
+const SEED = Keypair.random().secret();
 const DEST = "GAQCCIRDEQSSMJZIFEVCWLBNFYXTAMJSGM2DKNRXHA4TUOZ4HU7D6R3A";
 const ISSUER = "GAXV423REMYNXMMT4RAZYRPE3MRBALCPOL24SHBDNXW2POCPXINMR7ZC";
 // The faucet the handler pays from, copied from functions/api/faucet.js: the fake Horizon has to

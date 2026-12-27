@@ -560,6 +560,15 @@ function renderPayment(p) {
  * rather than with this page. If either transaction cannot be found, the link falls back to Track,
  * which builds the same receipt from the escrow's own events. */
 async function buildReceiptLink(p) {
+  // A receipt is a record of a settlement, so before the payment settles there is none to offer. The
+  // link is set with the words that describe it in one place, per state, so a label that promises a
+  // receipt can never sit on a link that opens the status page.
+  const link = $("l-receipt");
+  if (link && p.status !== "CLAIMED" && p.status !== "RECLAIMED") {
+    link.href = "./track.html?id=" + p.id;
+    link.textContent = "Payment " + p.id + " on Track (its receipt exists once it settles)";
+    return;
+  }
   try {
     const txs = await PF.findPaymentTxs(p);
     if (!txs.lock || !txs.settlement) throw new Error("the lock or the settlement transaction was not found");

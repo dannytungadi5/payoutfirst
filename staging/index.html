@@ -10,9 +10,23 @@
 <link rel="stylesheet" href="./app.css" />
 <style>
   /* the three links that let a reader check the proof without running the demo */
-  .proof { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin: 10px 0 0; }
-  .proof .cap { margin: 0; }
-  .proof a { font-size: 12px; text-decoration: none; border-bottom: 1px solid var(--ink); }
+  /* Three links on one line, each one a whole link. As a wrapping row the third link, which carries a
+   * long receipt URL, dropped onto a line of its own; as equal columns the second and third wrapped
+   * inside their column and the row came out ragged. The columns are sized to their text and spread
+   * across the row, and the type is one step down so all three fit on one line at this width. Below
+   * 1250px there is not room for that, so the three become a stack of one per line. */
+  .proof { display: grid; grid-template-columns: repeat(3, max-content); justify-content: space-between; align-items: baseline; gap: 6px 18px; margin: 10px 0 0; }
+  .proof .cap { grid-column: 1 / -1; margin: 0; }
+  .proof a { white-space: nowrap; font-size: 11px; }
+  @media (max-width: 1250px) {
+    .proof { grid-template-columns: 1fr; gap: 4px; }
+    .proof a { white-space: normal; }
+  }
+  /* the underline follows the words, not the column: a border on a grid item drew a rule across the
+   * whole column, which read as a divider between the links instead of an underline under each */
+  /* the underline follows the words, not the column: a border on a grid item drew a rule across the
+   * whole column, which read as a divider between the links instead of an underline under each */
+  .proof a { justify-self: start; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
   .proof a:hover { background: var(--acid); }
 
   /* the selling block: one amount, the four routes it can take, the rules, the two endings */

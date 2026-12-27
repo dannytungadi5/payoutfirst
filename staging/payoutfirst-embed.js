@@ -315,7 +315,8 @@ async function readCall(method, args, contractId = cfg.escrow) {
   const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: cfg.passphrase })
     .addOperation(contract.call(method, ...args)).setTimeout(60).build();
   const sim = await server.simulateTransaction(tx);
-  if (S.rpc.Api.isSimulationError(sim)) throw new Error(readableError(sim.error));
+  // the caller knows which contract it called, so the origin does not depend on the text carrying it
+  if (S.rpc.Api.isSimulationError(sim)) throw new Error(readableError(sim.error, contractId === cfg.escrow ? "escrow" : contractId === cfg.account ? "account" : null));
   return S.scValToNative(sim.result.retval);
 }
 
@@ -897,7 +898,7 @@ async function lock() {
       state.log = state.openAttempt ? AT.attemptSentence(state.openAttempt)
         : "the network did not answer this lock, so this page cannot tell whether it was sent: it may already be on its way to the escrow. Read the payment's status below before pressing again.";
     } else {
-      state.log = "lock refused: " + readableError(e);
+      state.log = "lock refused: " + readableError(e, "escrow");
     }
   }
   state.busy = null;

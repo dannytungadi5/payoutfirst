@@ -58,6 +58,14 @@ check("the embed does not borrow a named meaning for an unattributed error",
 const escrowRefusal = mod.explainContractError("Error(Contract, #6)", { knownOrigin: "escrow" });
 check("a named escrow refusal still gets its sentence",
   /already claimed or already reclaimed/.test(escrowRefusal) && /escrow contract error 6/.test(escrowRefusal), escrowRefusal);
+// The lock knows which contract refused it, so a number that arrives without an address in the text
+// still gets the escrow's sentence. BelowFloor read as a balance problem is the exact mistake the
+// unattributed fallback exists to avoid, and it is avoidable on a path that made the call itself.
+const belowFloor = mod.explainContractError("HostError: Error(Contract, #18)", { knownOrigin: "escrow" });
+check("a BelowFloor with no address in the text is named as the floor, not as a balance problem",
+  /below the floor/.test(belowFloor) && !/balance/i.test(belowFloor), belowFloor);
+check("a leg floor with no address in the text is named the same way",
+  /floor that leg was given/.test(mod.explainContractError("Error(Contract, #19)", { knownOrigin: "escrow" })));
 const accountRefusal = mod.explainContractError("Error(Contract, #4)", { knownOrigin: "account" });
 check("a named account refusal still gets its sentence",
   /limit for this period/.test(accountRefusal) && /account contract error 4/.test(accountRefusal), accountRefusal);
@@ -117,6 +125,12 @@ check("the claim button is left off after an unknown send",
  * the reader to the payment before another press.
  */
 const peerSrc = readFileSync(new URL("../staging/pf-peer.js", import.meta.url), "utf8");
+// The lock knows which contract refused it, so the origin travels with the call instead of being
+// recovered from the text. These read the page, so they run here, after peerSrc is loaded.
+check("the lock passes the escrow as the origin of its own refusals",
+  /readableError\(skeleton\.error, "escrow"\)/.test(peerSrc) && /readableError\(final\.error, "escrow"\)/.test(peerSrc));
+check("a read from the escrow passes the escrow as the origin",
+  /readableError\(sim\.error, contractOrigin\(contractId\)\)/.test(peerSrc));
 check("pf-peer.js marks a send whose answer never came", /err\.unknown = true;/.test(peerSrc));
 const readers = ["send.js", "receive.js", "payoutfirst-embed.js"]
   .map((f) => readFileSync(new URL("../staging/" + f, import.meta.url), "utf8"));

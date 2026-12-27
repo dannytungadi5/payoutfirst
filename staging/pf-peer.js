@@ -99,6 +99,19 @@ export function sdkSync() {
 export function rpcServer() { return new (sdkSync().rpc.Server)(CFG.rpc); }
 export function horizon() { return new (sdkSync().Horizon.Server)(CFG.horizon); }
 
+/* Which contract a refusal came from, when this page made the call itself.
+ *
+ * A simulation error's text does not always carry the address of the contract that refused it. A
+ * number read through the wrong map is worse than no sentence at all, so on a path where the caller
+ * knows which contract it called, the origin travels with the call instead of being recovered from
+ * the text: the floor's refusal (BelowFloor, escrow error 18) otherwise arrives looking like a
+ * balance problem. */
+function contractOrigin(contractId) {
+  if (contractId === CFG.escrow) return "escrow";
+  if (contractId === CFG.account) return "account";
+  return null;
+}
+
 /* A read-only call: simulate and take the contract's answer. No signing, no state change. */
 export async function readCall(method, args, contractId = CFG.escrow) {
   const S = sdkSync();
@@ -108,7 +121,7 @@ export async function readCall(method, args, contractId = CFG.escrow) {
   const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: CFG.passphrase })
     .addOperation(contract.call(method, ...args)).setTimeout(60).build();
   const sim = await server.simulateTransaction(tx);
-  if (S.rpc.Api.isSimulationError(sim)) throw new Error(readableError(sim.error));
+  if (S.rpc.Api.isSimulationError(sim)) throw new Error(readableError(sim.error, contractOrigin(contractId)));
   return S.scValToNative(sim.result.retval);
 }
 
@@ -149,7 +162,7 @@ export async function submit(method, args, signers, contractId = CFG.escrow, met
     paymentId: meta && meta.paymentId, quoteHash: meta && meta.quoteHash, amount: meta && meta.amount, prepared,
   });
   prepared.sign(signers[0]);
-  return sendSigned(prepared, attempt);
+  return sendSigned(prepared, attempt, contractOrigin(contractId));
 }
 
 /* A transaction this session already submitted. The escrow settles a payment once, but a second
@@ -257,7 +270,7 @@ export function readHostFailure(got) {
   return out;
 }
 
-export async function sendSigned(prepared, attempt = null) {
+export async function sendSigned(prepared, attempt = null, origin = null) {
   const S = sdkSync();
   const server = rpcServer();
   // The one call whose failure is ambiguous. If the request never reached the network nothing was
@@ -275,7 +288,7 @@ export async function sendSigned(prepared, attempt = null) {
     throw err;
   }
   if (sent.status === "ERROR") {
-    const error = new Error(readableError(JSON.stringify(sent.errorResult || sent.status)));
+    const error = new Error(readableError(JSON.stringify(sent.errorResult || sent.status), origin));
     // a duplicate of a transaction this session already sent is not a new send: say so, and let the
     // page name the transaction it already has instead of implying this click produced it
     if (sent.hash && SENT.has(String(sent.hash))) { error.hash = sent.hash; error.alreadySent = true; }
@@ -1073,7 +1086,8 @@ async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddre
   // 1. the entries. A simulation is how the SDK learns which auth entries the call asks for; it is
   //    read for that list alone, and the footprint it returns is thrown away.
   const skeleton = await server.simulateTransaction(tx);
-  if (S.rpc.Api.isSimulationError(skeleton)) throw new Error(readableError(skeleton.error));
+  // this call is the escrow's, so its refusal is the escrow's whatever the text carries
+  if (S.rpc.Api.isSimulationError(skeleton)) throw new Error(readableError(skeleton.error, "escrow"));
   const head = await server.getLatestLedger();
   if (entryExpiry(recipientEntry) !== null && entryExpiry(recipientEntry) <= head.sequence) {
     throw new Error("the recipient's signature has expired; ask for a fresh answer from their page");
@@ -1093,7 +1107,7 @@ async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddre
 
   // 2. the footprint, from a simulation of this exact envelope, immediately before the signature.
   const final = await server.simulateTransaction(tx);
-  if (S.rpc.Api.isSimulationError(final)) throw new Error(readableError(final.error));
+  if (S.rpc.Api.isSimulationError(final)) throw new Error(readableError(final.error, "escrow"));
   const built = S.rpc.assembleTransaction(tx, final);
   const prepared = typeof built.build === "function" ? built.build() : built;
   // assembling fills the entries from the simulation; the signed ones go back, so what is signed
@@ -1107,7 +1121,7 @@ async function lockAttempt({ args, recipientEntry, senderKeypair, recipientAddre
     paymentId: null, quoteHash: meta && meta.quoteHash, amount: meta && meta.amount, prepared: covered,
   });
   covered.sign(senderKeypair);
-  return sendSigned(covered, attempt);
+  return sendSigned(covered, attempt, "escrow");
 }
 
 export async function submitLock({ args, recipientEntry, senderKeypair, meta }) {
