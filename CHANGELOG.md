@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.61 - 2026-12-28
+
+- The front page's proof block carried the same comment twice, one copy directly above the other. It
+  carries it once (`staging/index.html`).
+- The v1.0.60 entry below said this block's comment had been doubled and fixed. What that release
+  removed was a different comment, the one that only repeated what the block is for. The entry says
+  what it removed, and this one records where the duplicate went (`CHANGELOG.md`).
+- `PAGE-ONE.md` said this build's page is served at the staging host. It names
+  https://payoutfirst.pages.dev (`PAGE-ONE.md`).
+
 ## v1.0.60 - 2026-12-28
 
 - `/receive` kept the receipt link when the card moved to another payment. A payment the escrow still
