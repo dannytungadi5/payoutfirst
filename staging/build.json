@@ -1,6 +1,6 @@
 {
-  "tag": "v1.0.72",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.72",
-  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release corrects the PFT figures the site printed by hand: PFT has seven decimals, so the account's three settlements are 2 PFT, 0.1 PFT and 0.1 PFT (2.2 PFT in all), not 20, 1 and 1. It also refreshes one stale hash in evidence/manifest.json and adds the checks that keep both from drifting. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
-  "commit": "02c5408f10812acedd4188fc11a66978f587ec57"
+  "tag": "v1.0.73",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.73",
+  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release stops the evidence manifest from carrying hand-written PFT amounts: the four amounts in testnet-state-manifest.json were a hundred times too small, and they are now stored as token units and rendered by the checker with the same money() the pages use. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
+  "commit": "c632503ffcbbeafd4d54a85f98393156f3c25bf5"
 }

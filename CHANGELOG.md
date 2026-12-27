@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.0.73 - 2026-12-28
+
+- Four amounts in `evidence/testnet-state-manifest.json` were written by hand a hundred times too
+  small: payment 1 as "net 2 PFT against a 1.5 PFT floor" where the escrow records 2000000000 and
+  1500000000 units, payment 3 as "0.5 / 0.4" for 500000000 and 400000000, payment 4 as "2.5 / 2" for
+  250000000 and 200000000, and payment 6 as "3 PFT" for 300000000. `check_deployment.py` printed one of
+  them, so the same payment read as 2 PFT in its table and 200 PFT on the front page.
+- Those entries now carry `net_units` and `floor_units` and print no amount: `check_deployment.py`
+  renders the amount with `money_units()`, the same rendering the pages use, so the file cannot
+  disagree with the number printed from it. The four figures come from the escrow's own
+  `payment_view` for payments 1, 3, 4 and 6, not from an earlier note.
+- `check_manifest_amounts()` fails if any PFT figure in that file is not an amount an entry's units
+  render, if an entry that names a payment carries no `net_units`, or if the units differ from
+  `evidence/b-net-floor.json`; `scripts/check_evidence.py` runs it with the other two checks, in CI and
+  from a clean clone.
+- `evidence/manifest.json` carries the new byte count and hash for the file. The manifest check failed
+  on the changed bytes before the fix was committed, which is that check working.
+
 ## v1.0.72 - 2026-12-28
 
 - PFT has seven decimals, and the figures written by hand in v1.0.71 were read off the token units as if
