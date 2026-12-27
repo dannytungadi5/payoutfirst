@@ -1,6 +1,6 @@
 {
-  "tag": "v1.0.73",
-  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.73",
-  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release stops the evidence manifest from carrying hand-written PFT amounts: the four amounts in testnet-state-manifest.json were a hundred times too small, and they are now stored as token units and rendered by the checker with the same money() the pages use. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
-  "commit": "c632503ffcbbeafd4d54a85f98393156f3c25bf5"
+  "tag": "v1.0.74",
+  "release_url": "https://github.com/dannytungadi5/payoutfirst/tree/v1.0.74",
+  "note": "jalur B build: the net-floor escrow deployed as CA7HPFOADHANYKL2W5KWGRD57VMRAATDMWA4SNM77UCS6R54ZTUMQWMP, with the staging folder in this tree served at https://payoutfirst.pages.dev. This release points the front page's two-functions card at this policy account's own claim, payment 110, instead of payment 12's claim through the account it replaced. The commit named here is the one that carries this round's changes; the tag points at the commit that stamps it, because a commit cannot name itself.",
+  "commit": "a9548c81979d804d1b248b28adb0ffa1ec007c52"
 }

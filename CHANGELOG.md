@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.74 - 2026-12-28
+
+- The front page's "Two functions" card linked payment 12's claim, made through the account this build
+  replaced, while the paragraph under it says payment 12 is not a settlement of the account on this
+  page. It now links payment 110's claim, `96a820411052…` in ledger 6474736, with the visible text to
+  match; the policy-claim card keeps `5ec96c15…`, payment 113, the account's last settlement.
+
 ## v1.0.73 - 2026-12-28
 
 - Four amounts in `evidence/testnet-state-manifest.json` were written by hand a hundred times too
