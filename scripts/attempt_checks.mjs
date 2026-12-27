@@ -66,7 +66,10 @@ check("two hashes, both absent, is absent",
   decideAttempt(two, { txs: { aa: { found: false }, bb: { found: false } }, history }).state === "absent");
 
 // what is written down, and where
-const prepared = { hash: () => ({ toString: () => "ab".repeat(32) }), timeBounds: { minTime: "0", maxTime: String(NOW) } };
+/* The SDK's tx.hash() returns a Uint8Array, and Uint8Array.toString ignores its argument: a fake
+ * that returned a hex string is exactly why the first version stored "32,84,116,..." and every
+ * attempt stayed unknown for ever. This fake is the shape the SDK really returns. */
+const prepared = { hash: () => new Uint8Array(32).fill(0xab), timeBounds: { minTime: "0", maxTime: String(NOW) } };
 const rec = recordAttempt({ side: "lock", contract: "C1", network: "net", paymentId: null, quoteHash: "q", amount: 10, prepared });
 check("the record keeps the transaction's own hash", rec.hashes[0] === "ab".repeat(32));
 check("the record keeps the transaction's own time limit, not a deadline", rec.maxTime === NOW);
@@ -79,11 +82,32 @@ check("a record for another contract or network is not this page's",
 check("an open attempt is what blocks", openAttempts({ contract: "C1", network: "net" }).length === 1);
 settle(rec.id, "absent", { why: "not there" });
 check("a settled attempt stops blocking", openAttempts({ contract: "C1", network: "net" }).length === 0);
-const noTime = recordAttempt({ side: "claim", contract: "C1", network: "net", paymentId: 7, prepared: { hash: () => ({ toString: () => "cd".repeat(32) }), timeBounds: { minTime: "0", maxTime: "0" } } });
+const noTime = recordAttempt({ side: "claim", contract: "C1", network: "net", paymentId: 7, prepared: { hash: () => new Uint8Array(32).fill(0xcd), timeBounds: { minTime: "0", maxTime: "0" } } });
 check("a transaction with no time limit is stored as having none", noTime.maxTime === null);
 check("a claim is filtered by side",
   openAttempts({ contract: "C1", network: "net", side: "claim" }).length === 1
   && openAttempts({ contract: "C1", network: "net", side: "lock" }).length === 0);
+
+/* The whole rule depends on the hash that is written down being the 64 hex characters Horizon
+ * accepts. This drives resolveAttempts against a fake Horizon and reads the URL it asked for. */
+const asked = [];
+globalThis.fetch = async (url) => {
+  asked.push(String(url));
+  if (String(url).includes("/transactions/")) return { status: 404, ok: false, json: async () => ({}) };
+  if (String(url).endsWith("/")) return { status: 200, ok: true, json: async () => ({ history_latest_ledger: 100, history_latest_ledger_closed_at: new Date((NOW + 60) * 1000).toISOString(), history_elder_ledger: 128 }) };
+  if (String(url).includes("/ledgers/")) return { status: 200, ok: true, json: async () => ({ closed_at: new Date(1_600_000_000 * 1000).toISOString() }) };
+  return { status: 500, ok: false, json: async () => ({}) };
+};
+const rec2 = recordAttempt({ side: "lock", contract: "C9", network: "net", prepared: { hash: () => new Uint8Array(32).fill(0x5a), timeBounds: { minTime: "0", maxTime: String(NOW) } } });
+check("the stored hash is 64 hex characters", /^[0-9a-f]{64}$/.test(rec2.hashes[0]), rec2.hashes[0]);
+const res = await mod.resolveAttempts({ contract: "C9", network: "net", horizon: "https://horizon.example" });
+const txAsk = asked.find((u) => u.includes("/transactions/")) || "";
+check("Horizon is asked about that exact hash",
+  txAsk.endsWith("/transactions/" + rec2.hashes[0]), txAsk);
+check("the URL Horizon is asked for carries 64 hex, not a decimal list",
+  /\/transactions\/[0-9a-f]{64}$/.test(txAsk), txAsk);
+check("an unanswered attempt with a passed time limit and complete history resolves to absent",
+  res.absent.length === 1 && res.open.length === 0, JSON.stringify(res.open.map((a) => a.hashes)));
 
 console.log(failed ? failed + " check(s) failed" : "all attempt checks passed");
 process.exit(failed ? 1 : 0);

@@ -52,9 +52,19 @@ function update(id, patch) {
 /* Written before the signature. If nothing can be computed the attempt is still written, with no
  * hash, because "there is an attempt and this page cannot name it" also blocks the controls: the
  * alternative is a page that forgets it pressed something. */
+/* The SDK answers tx.hash() with a Uint8Array, and Uint8Array.toString ignores its argument: it
+ * returns "32,84,116,...", not hex. Asking Horizon about that string is a 400, which this module
+ * reads as "not answered yet", so every attempt would have stayed unknown for ever. Hex is built
+ * byte by byte, and anything that is not a 64-character hash is refused rather than stored. */
+function hexOf(bytes) {
+  try { return Array.from(bytes || []).map((b) => Number(b).toString(16).padStart(2, "0")).join(""); }
+  catch (e) { return null; }
+}
+const isHash = (h) => typeof h === "string" && /^[0-9a-f]{64}$/.test(h);
+
 export function recordAttempt({ side, contract, network, paymentId, quoteHash, amount, prepared }) {
   let hash = null;
-  try { hash = prepared.hash().toString("hex"); } catch (e) { hash = null; }
+  try { const h = hexOf(prepared.hash()); hash = isHash(h) ? h : null; } catch (e) { hash = null; }
   const tb = prepared && prepared.timeBounds ? prepared.timeBounds : null;
   const maxTime = tb && tb.maxTime !== undefined && tb.maxTime !== null ? Number(tb.maxTime) : null;
   const attempt = {

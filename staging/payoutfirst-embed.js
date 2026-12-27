@@ -162,6 +162,8 @@ const state = {
   // the written-down lock attempt this browser cannot answer yet, or null: it is what holds the
   // button off, and it survives a reload where a flag in memory does not
   openAttempt: null,
+  openClaim: null,
+  openReclaim: null,
   // no channel is picked here: the reader picks one, and until then the page shows no fee for a
   // choice that has not been made
   route: null,
@@ -254,6 +256,8 @@ function paint() {
     && !state.busy
     && !state.lockUnknown
     && !state.openAttempt
+    && !state.openClaim
+    && !state.openReclaim
     && !state.payment
     && quoteFresh
     && !quote.blocked
@@ -340,46 +344,9 @@ function payoutIdFor(quoteHex) {
   return value === 0n ? 1n : value;
 }
 
-async function submit(method, args, signers) {
-  const S = await sdk();
-  const server = rpcServer();
-  const source = await server.getAccount(signers[0].publicKey());
-  const contract = new S.Contract(cfg.escrow);
-  const tx = new S.TransactionBuilder(source, { fee: S.BASE_FEE, networkPassphrase: cfg.passphrase })
-    .addOperation(contract.call(method, ...args)).setTimeout(180).build();
-  const prepared = await server.prepareTransaction(tx);
-  const op = prepared.operations[0];
-  if (op.auth) {
-    const latest = await server.getLatestLedger();
-    for (let i = 0; i < op.auth.length; i++) {
-      const cred = op.auth[i].credentials;
-      if (cred.type === "sorobanCredentialsSourceAccount") continue;
-      const node = cred.addressV2 || cred.address;
-      if (!node || !node.address) continue;
-      const who = S.Address.fromScAddress(node.address).toString();
-      const kp = signers.find((k) => k.publicKey() === who);
-      if (kp && who !== signers[0].publicKey()) {
-        op.auth[i] = await S.authorizeEntry(op.auth[i], kp, latest.sequence + 100, cfg.passphrase);
-      }
-    }
-  }
-  prepared.sign(signers[0]);
-  const sent = await server.sendTransaction(prepared);
-  if (sent.status === "ERROR") throw new Error(readableError(JSON.stringify(sent.errorResult || sent.status)));
-  let got = await server.getTransaction(sent.hash);
-  for (let i = 0; i < 40 && got.status === "NOT_FOUND"; i++) {
-    await sleep(1000);
-    got = await server.getTransaction(sent.hash);
-  }
-  if (got.status !== "SUCCESS") {
-    const err = new Error("the transaction landed on chain and failed: " + txLink(sent.hash));
-    err.hash = sent.hash;
-    throw err;
-  }
-  let returned = null;
-  try { if (got.returnValue) returned = S.scValToNative(got.returnValue); } catch (e) { returned = null; }
-  return { hash: sent.hash, returned };
-}
+/* The embed used to carry its own submit(): no attempt was written down, a send whose answer never
+ * came had no unknown state, and forty seconds of NOT_FOUND was reported as "landed and failed".
+ * Both of its transactions go through the module that owns that rule, so there is one answer. */
 
 /* ------------------------------------------------------------------ wallets */
 
@@ -659,6 +626,14 @@ async function refreshAttempts() {
   catch (e) { /* an unreadable history leaves the attempt pending */ }
   const open = AT.openAttempts(Object.assign({ side: "lock" }, where));
   state.openAttempt = open.length ? open[0] : null;
+  const oc = AT.openAttempts(Object.assign({ side: "claim" }, where));
+  const orc = AT.openAttempts(Object.assign({ side: "reclaim" }, where));
+  state.openClaim = oc.length ? oc[0] : null;
+  state.openReclaim = orc.length ? orc[0] : null;
+  if (state.openClaim || state.openReclaim) {
+    const a = state.openClaim || state.openReclaim;
+    state.claimLog = AT.attemptSentence(a);
+  }
   if (state.openAttempt) state.log = AT.attemptSentence(state.openAttempt);
   paint();
   return state.openAttempt;
@@ -929,17 +904,7 @@ async function claim() {
   try {
     const p = await readPayment(state.payment.id);
     const legs = p.legs.map((l) => [l.to, l.bps]);
-    const res = await submit("claim_to", [
-      u64(Number(p.id)),
-      addr(p.dest),
-      state.S.nativeToScVal(Uint8Array.from(p.quoteHash.match(/../g).map((h) => parseInt(h, 16))), { type: "bytes" }),
-      i128(p.net),
-      i128(p.fee),
-      u64(p.expiry),
-      legsScVal(legs.map(([to, bps]) => [to, bps, 0])),
-      addr(cfg.token),
-      u64(p.payoutId),
-    ], [S.Keypair.fromSecret(state.wallet.recipient.secret)]);
+    const res = await PF.claimPayment({ id: state.payment.id, keypair: S.Keypair.fromSecret(state.wallet.recipient.secret) });
     addTx("claim", res.hash);
     state.log = "the recipient claimed payment #" + p.id + " - tx " + res.hash.slice(0, 10) + "...";
     // the money has moved at this point, so nothing after it may report a refusal: a failed read is
@@ -961,7 +926,11 @@ async function claim() {
     // and the cards go back to real numbers instead of sitting on "reading..." for the next round
     try { await readFees(); } catch (e) { /* the cards say the fee could not be read */ }
   } catch (e) {
-    state.claimLog = "claim refused: " + readableError(e);
+    if (e && e.unknown) {
+      await refreshAttempts();
+      state.claimLog = state.openClaim ? AT.attemptSentence(state.openClaim)
+        : "the claim may or may not have been sent, so this page is reading it back before you press anything. " + readableError(e);
+    } else state.claimLog = "claim refused: " + readableError(e);
   }
   state.busy = null;
   paint();
@@ -974,13 +943,17 @@ async function reclaim() {
   state.log = "signing the reclaim with the sender wallet...";
   paint();
   try {
-    const res = await submit("reclaim", [u64(Number(state.payment.id))], [S.Keypair.fromSecret(state.wallet.sender.secret)]);
+    const res = await PF.reclaimPayment({ id: state.payment.id, keypair: S.Keypair.fromSecret(state.wallet.sender.secret) });
     addTx("reclaim", res.hash);
     state.log = "reclaimed payment #" + state.payment.id + " - tx " + res.hash.slice(0, 10) + "...";
     await refreshPayment();
     await refreshBalances();
   } catch (e) {
-    state.log = "reclaim refused: " + readableError(e);
+    if (e && e.unknown) {
+      await refreshAttempts();
+      state.log = state.openReclaim ? AT.attemptSentence(state.openReclaim)
+        : "the reclaim may or may not have been sent, so this page is reading it back before you press anything. " + readableError(e);
+    } else state.log = "reclaim refused: " + readableError(e);
   }
   state.busy = null;
   paint();

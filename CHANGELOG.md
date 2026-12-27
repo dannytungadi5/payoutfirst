@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.0.52 - 2026-12-27
+
+- The attempt written down before a signature stored its hash as "32,84,116,...": the SDK answers
+  tx.hash() with a Uint8Array, whose toString ignores the argument it is given. Horizon answers a
+  request for that string with 400, which this module read as "not answered yet", so every send whose
+  answer never came would have held its button off for ever, with a sentence promising the ledger
+  would answer. The hash is now built byte by byte and refused unless it is 64 hex characters
+  (`staging/pf-attempts.js`).
+- The embed still carried its own submit() for its claim and reclaim: it wrote no attempt down, it
+  had no unknown state for a send whose answer never came, and forty seconds of NOT_FOUND was
+  reported as "landed and failed". Both go through the module that owns that rule now, and the
+  embed's claim and reclaim buttons are held off by an unanswered attempt like every other surface
+  (`staging/payoutfirst-embed.js`).
+- `/reconcile` says so when the newest ledger's closing time could not be read, instead of quietly
+  calling every payment LOCKED again (`staging/reconcile.js`). The receive page's claim sentences use
+  the status label instead of the raw enum (`staging/receive.js`).
+- `scripts/attempt_checks.mjs` builds the fake transaction hash the way the SDK really returns it, and
+  drives resolveAttempts against a fake Horizon to check the URL carries 64 hex.
+
 ## v1.0.51 - 2026-12-27
 
 - A lock, claim or reclaim whose send never answered was held off by a flag in memory, and any

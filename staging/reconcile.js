@@ -314,7 +314,10 @@ function render(events, escrow, treasury, nowSec) {
     `<span>expired, not reclaimed yet <b>${XLM(expiredTotal)}</b></span>` +
     `<span>reclaimed <b>${XLM(reclaimedTotal)}</b></span>` +
     (treasury ? `<span>fee to the treasury <b>${XLM(feePaid)}</b></span>` : "") +
-    `<span>records <b>${rows.length}</b></span>`;
+    `<span>records <b>${rows.length}</b></span>` +
+    (nowSec === null
+      ? `<span>deadline comparison not run: the newest ledger's closing time could not be read, so EXPIRED and LOCKED are not separated here</span>`
+      : "");
 
   for (const [id, l] of locks) lines.push(`lock     ledger ${l.ledger}  payout ${id}  net ${XLM(l.net)}  fee ${l.fee === null ? "—" : XLM(l.fee)}  route ${l.route}  legs ${l.legs.map((x) => x.bps + "@" + x.to).join(", ")}  tx ${l.tx}`);
   for (const [id, c] of claims) lines.push(`claimto  ledger ${c.ledger}  payout ${id}  dest ${c.dest}  muxed ${c.muxedId === null ? "none" : c.muxedId}  payout ${XLM(c.amount)}  fee ${XLM(c.fee)}  legs ${c.legs.map((x) => x.bps + "@" + x.to).join(", ")}  tx ${c.tx}`);

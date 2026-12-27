@@ -529,16 +529,16 @@ function renderPayment(p) {
     // click reads as if the click worked. The claim outcome decides the sentence.
     const c = state.claim;
     if (c && c.mine) {
-      say($("claim-log"), "payment #" + p.id + " is CLAIMED: the claim this browser signed is the one that settled it" + (c.hash ? " (tx " + String(c.hash).slice(0, 10) + "…)" : "") + ", and the escrow paid the legs on chain, to the address each leg names", "good");
+      say($("claim-log"), "payment #" + p.id + " " + statusLabel("CLAIMED") + ": the claim this browser signed is the one that settled it" + (c.hash ? " (tx " + String(c.hash).slice(0, 10) + "…)" : "") + ", and the escrow paid the legs on chain, to the address each leg names", "good");
     } else if (c && c.reason === "already") {
-      say($("claim-log"), "payment #" + p.id + " is CLAIMED, but not by the click you just made: a claim was recorded before it, so the escrow refused yours. Nothing was paid out of the escrow by this click; the only cost a refused claim can carry is the network fee for the attempt, and that fee is spent only if the attempt reached the network. The claim that settled it was signed by " + PF.short(p.recipient) + ", the address this payment pays to. Check the settlement transaction on Track before treating this payment as yours.", "bad");
+      say($("claim-log"), "payment #" + p.id + " " + statusLabel("CLAIMED") + ", but not by the click you just made: a claim was recorded before it, so the escrow refused yours. Nothing was paid out of the escrow by this click; the only cost a refused claim can carry is the network fee for the attempt, and that fee is spent only if the attempt reached the network. The claim that settled it was signed by " + PF.short(p.recipient) + ", the address this payment pays to. Check the settlement transaction on Track before treating this payment as yours.", "bad");
     } else if (state.wallet && p.recipient === state.wallet.publicKey) {
       // the payment pays to this wallet, and only that address can claim it: so this wallet signed
       // the claim, and this page simply was not open when it landed. Saying "someone else claimed
       // it" here would read as if the money had been taken by a stranger.
-      say($("claim-log"), "payment #" + p.id + " is CLAIMED: this wallet signed the claim and this page was reloaded after it landed. The escrow paid the legs on chain, to the address each leg names.", "good");
+      say($("claim-log"), "payment #" + p.id + " " + statusLabel("CLAIMED") + ": this wallet signed the claim and this page was reloaded after it landed. The escrow paid the legs on chain, to the address each leg names.", "good");
     } else {
-      say($("claim-log"), "payment #" + p.id + " is CLAIMED: the escrow paid the legs on chain, to the address each leg names. This page did not sign that claim; it was signed by " + PF.short(p.recipient) + ", the address this payment pays to.", "good");
+      say($("claim-log"), "payment #" + p.id + " " + statusLabel("CLAIMED") + ": the escrow paid the legs on chain, to the address each leg names. This page did not sign that claim; it was signed by " + PF.short(p.recipient) + ", the address this payment pays to.", "good");
     }
   } else if (p.status === "RECLAIMED") {
     say($("claim-log"), "payment #" + p.id + " was reclaimed by the sender after the deadline", "bad");
